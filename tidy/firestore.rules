@@ -246,6 +246,23 @@ service cloud.firestore {
         allow update, delete: if isAdmin();
       }
 
+      // الأجل: الموظف بيسجّل حاجة اشتراها من المحل (اسم + مبلغ) بعد ما يكتب رقمه السري، وبتتخصم من مرتبه تلقائي. المدير بس هو اللي يعدّل أو يشيل
+      match /credits/{id} {
+        allow read: if true;
+        allow create: if isAdmin() || open() && (
+          request.resource.data.keys().hasOnly(['staffId','staffName','item','amount','date','month','status','by','ts'])
+          && request.resource.data.staffId is string && request.resource.data.by == request.resource.data.staffId
+          && exists(/databases/$(database)/documents/tenants/$(tid)/staff/$(request.resource.data.staffId))
+          && request.resource.data.staffName is string && request.resource.data.staffName.size() < 80
+          && request.resource.data.item is string && request.resource.data.item.size() > 0 && request.resource.data.item.size() <= 60
+          && request.resource.data.amount is number && request.resource.data.amount > 0 && request.resource.data.amount <= 2000
+          && request.resource.data.date is string && request.resource.data.date.size() == 10
+          && request.resource.data.month is string && request.resource.data.month.size() == 7
+          && request.resource.data.status == 'open'
+          && request.resource.data.ts == request.time);
+        allow update, delete: if isAdmin();
+      }
+
       // سجل الباريستا والموظف المثالي: الكل يقرا، المدير بس يكتب (من غير مرتبات)
       match /pub/{id} {
         allow read: if true;

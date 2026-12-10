@@ -264,8 +264,42 @@ async function leaveGo(){
   if(ok){push('🏖️ '+w.name+' طلب إجازة يوم '+fmtDate(d)+' ('+w.kind+')','leave');toast('اتبعت الطلب للمدير');await leaveOpen(w.id)}else if(btn)btn.disabled=false;
 }
 
+
+/* ---------- أجل: الموظف يسجّل اللي اشتراه من المحل وبيتخصم من مرتبه تلقائي ---------- */
+async function creditOpen(id){
+  const t=T(),{S}=t;const st=S.staff.find(x=>x.id===id);if(!st)return;
+  state.cr={id,name:st.name,mine:null,busy:false};creditDraw();
+  try{const q=await S.db.collection('credits').where('staffId','==',id).get();state.cr.mine=t.mapDocs(q).filter(r=>r.month===S.today.slice(0,7)).sort((a,b)=>(a.ts&&a.ts.toMillis?a.ts.toMillis():0)<(b.ts&&b.ts.toMillis?b.ts.toMillis():0)?1:-1)}catch(e){state.cr.mine=[]}
+  if(state.cr&&state.cr.id===id)creditDraw();
+}
+function creditDraw(){
+  const t=T(),{esc,openModal,fmtDate}=t,w=state.cr;if(!w)return;
+  const mine=w.mine,tot=(mine||[]).reduce((a,r)=>a+(+r.amount||0),0);
+  const nf=v=>(Math.round(v*100)/100).toLocaleString('en-US');
+  const keep=(i)=>{const e=document.getElementById(i);return e?e.value:''};
+  const it=keep('cr-i'),am=keep('cr-a');
+  openModal('<h2>أجل — '+esc(w.name)+'</h2><small>سجّل اللي خدته من المحل. بيتخصم من مرتبك آخر الشهر، والمدير بيشوفه من غير ما تبعتله.</small>'+
+    '<label class="f">اللي خدته<input id="cr-i" class="inp" maxlength="60" autocomplete="off" placeholder="مثلاً: علبة آيس كريم"></label>'+
+    '<label class="f">المبلغ (ج)<input id="cr-a" class="inp num" type="number" inputmode="decimal" min="1" max="2000" step="any"></label>'+
+    '<div class="err" id="cr-err"></div><div class="actions"><button class="btn pri" data-xa="cr-go" style="min-height:52px">سجّل</button><button class="btn" data-act="close">رجوع</button></div>'+
+    '<section class="sec"><h3>أجل الشهر ده'+(mine&&mine.length?' · '+nf(tot)+' ج':'')+'</h3>'+(mine==null?'<small class="muted">بيحمّل…</small>':mine.length?'<div class="list">'+mine.map(r=>'<div class="item"><div class="who"><div><b>'+esc(r.item||'')+'</b><small>'+esc(fmtDate(r.date))+'</small></div></div><div class="st"><span class="num">'+nf(+r.amount||0)+' ج</span></div></div>').join('')+'</div>':'<small class="muted">مفيش حاجة متسجلة الشهر ده.</small>')+'</section>');
+  const i=document.getElementById('cr-i'),a=document.getElementById('cr-a');if(i)i.value=it;if(a)a.value=am;
+}
+async function creditGo(){
+  const t=T(),{S,wr,toast,uid}=t,w=state.cr;if(!w||w.busy)return;
+  const err=m=>{const e=document.getElementById('cr-err');if(e)e.textContent=m};
+  const item=((document.getElementById('cr-i')||{}).value||'').trim().slice(0,60),amt=Math.round(parseFloat((document.getElementById('cr-a')||{}).value)*100)/100;
+  if(!item)return err('اكتب اللي خدته');
+  if(!(amt>0))return err('اكتب المبلغ');
+  if(amt>2000)return err('المبلغ كبير. كلّم المدير');
+  w.busy=true;const btn=document.querySelector('[data-xa=cr-go]');if(btn)btn.disabled=true;
+  const ok=await wr(()=>S.db.doc('credits/'+uid('cr')).set({staffId:w.id,staffName:w.name,item,amount:amt,date:S.today,month:S.today.slice(0,7),status:'open',by:w.id,ts:firebase.firestore.FieldValue.serverTimestamp()}));
+  w.busy=false;
+  if(ok){toast('اتسجّل ✓');await creditOpen(w.id)}else if(btn)btn.disabled=false;
+}
+
 /* ---------- نسخة احتياطية ---------- */
-const COLS=['config','staff','attendance','alerts','closings','expenses','orders','ingredients','recipes','recipebook','costcfg','pay','payitems','paycfg','paymonths','acfg','swapreqs','leavereqs','pub','audit','inv_batches','inv_moves','inv_cfg'];
+const COLS=['credits','config','staff','attendance','alerts','closings','expenses','orders','ingredients','recipes','recipebook','costcfg','pay','payitems','paycfg','paymonths','acfg','swapreqs','leavereqs','pub','audit','inv_batches','inv_moves','inv_cfg'];
 function curTheme(){try{return localStorage.getItem('tidyrun.theme')==='dark'?'dark':'light'}catch(e){return 'light'}}
 function setTheme(v){try{localStorage.setItem('tidyrun.theme',v)}catch(e){}document.documentElement.setAttribute('data-theme',v);const m=document.querySelector('meta[name=theme-color]');if(m)m.content=v==='dark'?'#231C1A':'#FCF6EC'}
 function themeBox(){
@@ -297,14 +331,14 @@ async function backup(){
 function whoOpen(kind){
   const t=T(),{S,esc,openModal}=t;
   const list=S.staff.filter(s=>s.active!==false&&(S.branch==='all'||s.branch===S.branch)).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
-  const WT={swap:'تبديل شيفت',rec:'سجلي',inv:'استلام خامات',leave:'طلب إجازة'};
+  const WT={swap:'تبديل شيفت',rec:'سجلي',inv:'استلام خامات',leave:'طلب إجازة',credit:'أجل (مشتريات)'};
   openModal('<h2>'+(WT[kind]||'سجلي')+'</h2><small>اختار اسمك وبعدين اكتب رقمك السري.</small><div class="grid" style="grid-template-columns:1fr 1fr">'+
     (list.length?list.map(s=>'<button class="tile" data-xa="who-pick" data-kind="'+kind+'" data-id="'+esc(s.id)+'"><span class="av">'+esc(Array.from(s.name)[0]||'؟')+'</span><span class="tname">'+esc(s.name)+'</span></button>').join(''):'<div class="empty">مفيش موظفين.</div>')+
     '</div><div class="actions"><button class="btn" data-act="close">إلغاء</button></div>','wide');
 }
 function whoPick(kind,id){
   const t=T(),st=t.S.staff.find(x=>x.id===id);if(!st)return;
-  t.openPin({key:id,name:st.name,title:kind==='swap'?'تبديل شيفت':kind==='inv'?'استلام خامات':kind==='leave'?'طلب إجازة':'سجلي',verify:p=>t.hashPin(st.id,p).then(h=>h===st.pinHash),onOk:()=>{if(kind==='swap')swapOpen(id);else if(kind==='leave')leaveOpen(id);else if(kind==='inv'){if(window.ThrillsStock)window.ThrillsStock.kioskOpen(id)}else myRecord(id)}});
+  t.openPin({key:id,name:st.name,title:kind==='swap'?'تبديل شيفت':kind==='inv'?'استلام خامات':kind==='leave'?'طلب إجازة':kind==='credit'?'أجل (مشتريات)':'سجلي',verify:p=>t.hashPin(st.id,p).then(h=>h===st.pinHash),onOk:()=>{if(kind==='swap')swapOpen(id);else if(kind==='leave')leaveOpen(id);else if(kind==='credit')creditOpen(id);else if(kind==='inv'){if(window.ThrillsStock)window.ThrillsStock.kioskOpen(id)}else myRecord(id)}});
 }
 
 /* ---------- أحداث ---------- */
@@ -316,6 +350,8 @@ document.addEventListener('click',async e=>{
     case 'who-rec':whoOpen('rec');break;
     case 'who-inv':whoOpen('inv');break;
     case 'who-leave':whoOpen('leave');break;
+    case 'who-cr':whoOpen('credit');break;
+    case 'cr-go':await creditGo();break;
     case 'leave-me':leaveOpen(t.S.me);break;
     case 'lv-kind':if(state.lv){state.lv.kind=b.dataset.k;document.querySelectorAll('#lv-k .chip').forEach(c=>c.setAttribute('aria-pressed',String(c===b)))}break;
     case 'lv-go':await leaveGo();break;

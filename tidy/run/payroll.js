@@ -69,6 +69,7 @@ function compute(st,pay,recs,items,cfg,month,env){
   its.forEach(i=>{
     const a=c100(n(i.amount));
     if(i.type==='advance')L('advance','سلفة'+(i.note?' - '+i.note:''),-a,i.date);
+    else if(i.type==='credit')L('credit','أجل: '+(i.note||''),-a,i.date);
     else if(i.type==='shortage')L('shortage','عجز كاشير'+(i.note?' - '+i.note:''),-a,i.date);
     else if(i.type==='penalty')L('penalty','جزاء'+(i.note?' - '+i.note:''),-a,i.date);
     else if(i.type==='bonus')L('bonus','مكافأة'+(i.note?' - '+i.note:''),a,i.date);
@@ -85,7 +86,7 @@ function compute(st,pay,recs,items,cfg,month,env){
     const pen=lines.reduce((a,l)=>a+(l.k==='late'||l.k==='forgot'||l.k==='penalty'?-l.c:l.k==='absent'?Math.max(0,-l.c-dc):0),0);
     if(pen>5*dc)warns.push('الخصومات الجزائية '+(Math.round(pen/dc*10)/10)+' يوم، وده أكتر من الحد القانوني (5 أيام أجر في الشهر). راجعها قبل الصرف')}}
   return {id:st.id,name:st.name,branch:st.branch,salary,base,day:c100(day),hour:c100(hour),days,lines,warns,net,
-    late:sum(['late']),absent:sum(['absent']),forgot:sum(['forgot']),adv:sum(['advance']),short:sum(['shortage']),pen:sum(['penalty']),
+    late:sum(['late']),absent:sum(['absent']),forgot:sum(['forgot']),adv:sum(['advance','credit']),short:sum(['shortage']),pen:sum(['penalty']),
     ot:sum(['ot']),bonus:sum(['bonus']),cover:sum(['cover']),
     cnt:{warn:days.filter(d=>d.lateWarn).length,late:days.filter(d=>d.lateDays&&!d.lateWaived).length,absent:days.filter(d=>d.status==='absent').length,leave:leaves.length,forgot:forgot.length}};
 }
@@ -94,17 +95,20 @@ function compute(st,pay,recs,items,cfg,month,env){
 function env(){
   const t=T();return {today:t.dkey(Date.now()),now:Date.now(),openMax:t.OPEN_MAX,shiftHours:Number(t.S.cfg&&t.S.cfg.shiftHours)||9,offsetOf:t.offsetOf,addDays:t.addDays,dkey:t.dkey,dow:k=>t.fromKey(k).getDay(),isOff:t.isOffOn,hoursOf:t.hoursOf};
 }
+/* الأجل (credits) بيتدمج مع بنود المرتب كنوع 'credit' وبيتحسب ضمن السلف */
+function mergeItems(){P.items=(P.raw||[]).concat((P.cr||[]).map(c=>({id:'cr:'+c.id,type:'credit',staffId:c.staffId,month:c.month,date:c.date,amount:c.amount,note:c.item})))}
 function sub(){
   const t=T(),S=t.S;const u=S.fbUser&&S.fbUser.uid;if(!S.db||!u||P.uid===u)return;
   P.unsubs.forEach(f=>{try{f()}catch(e){}});P.unsubs=[];P.uid=u;P.ok={p:false,i:false,m:false,c:false};if(!P.month)P.month=defMonth();
   const fail=()=>{P.uid=null};
   P.unsubs.push(S.db.collection('pay').onSnapshot(q=>{P.pay={};q.docs.forEach(d=>{P.pay[d.id]=d.data()});P.ok.p=true;refresh()},()=>{P.ok.p=true;fail();refresh()}));
-  P.unsubs.push(S.db.collection('payitems').onSnapshot(q=>{P.items=t.mapDocs(q);P.ok.i=true;refresh()},()=>{P.ok.i=true;fail();refresh()}));
+  P.unsubs.push(S.db.collection('payitems').onSnapshot(q=>{P.raw=t.mapDocs(q);mergeItems();P.ok.i=true;refresh()},()=>{P.ok.i=true;fail();refresh()}));
+  P.unsubs.push(S.db.collection('credits').onSnapshot(q=>{P.cr=t.mapDocs(q);mergeItems();refresh()},()=>{}));
   P.unsubs.push(S.db.collection('paymonths').onSnapshot(q=>{P.months={};q.docs.forEach(d=>{P.months[d.id]=d.data()});P.ok.m=true;refresh()},()=>{P.ok.m=true;fail();refresh()}));
   P.unsubs.push(S.db.doc('paycfg/main').onSnapshot(s=>{P.cfg=Object.assign({},DEF,s.exists?s.data():{});P.ok.c=true;refresh()},()=>{P.ok.c=true;fail();refresh()}));
 }
 function clear(){
-  P.unsubs.forEach(f=>{try{f()}catch(e){}});P.unsubs=[];P.uid=null;P.pay={};P.items=[];P.months={};P.recs=null;P.recsFor='';P.cfg=Object.assign({},DEF);P.openId=null;P.month='';
+  P.unsubs.forEach(f=>{try{f()}catch(e){}});P.unsubs=[];P.uid=null;P.pay={};P.items=[];P.raw=[];P.cr=[];P.months={};P.recs=null;P.recsFor='';P.cfg=Object.assign({},DEF);P.openId=null;P.month='';
   P.ok={p:false,i:false,m:false,c:false};
 }
 const ready=()=>P.ok.p&&P.ok.i&&P.ok.m&&P.ok.c;
@@ -192,7 +196,7 @@ function openDetail(id){
     table='<h3>الأيام اللي محتاجة نظرة</h3>'+(vis.length?'<div class="scroll"><table class="tbl" style="min-width:0"><tbody>'+vis.map(d=>'<tr><td>'+esc(d.k.slice(8))+'/'+esc(d.k.slice(5,7))+'</td><td>'+esc(ST[d.status]||'')+'</td><td style="white-space:normal">'+esc(det(d))+'</td><td>'+act(d)+'</td></tr>').join('')+'</tbody></table></div>':'<div class="muted">كل الأيام تمام.</div>');
   }
   const its=P.items.filter(i=>i.month===P.month&&(i.staffId===id||i.coverId===id||i.lateId===id)).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
-  const TL={advance:'سلفة',shortage:'عجز كاشير',bonus:'مكافأة',penalty:'جزاء',leave:'إجازة بإذن',absent_ok:'إعفاء غياب',late_ok:'إعفاء تأخير',ot:'إضافي',cover:'تغطية'};
+  const TL={credit:'أجل',advance:'سلفة',shortage:'عجز كاشير',bonus:'مكافأة',penalty:'جزاء',leave:'إجازة بإذن',absent_ok:'إعفاء غياب',late_ok:'إعفاء تأخير',ot:'إضافي',cover:'تغطية'};
   const itemsHTML=its.length&&!locked?'<h3>اللي اتسجّل</h3><div class="list">'+its.map(i=>'<div class="fr"><b>'+esc(TL[i.type]||i.type)+(i.date?' <small class="muted">'+esc(i.date.slice(5))+'</small>':'')+'</b><span>'+(i.amount?nf(i.amount):i.mins?i.mins+' د':i.hours?i.hours+' س':'')+(i.note?' · '+esc(i.note):'')+'</span><button class="btn sm bad" data-pa="delitem" data-id="'+esc(i.id)+'">شيل</button></div>').join('')+'</div>':'';
   const adds=locked?'':'<div class="actions"><button class="btn sm" data-pa="add" data-t="advance">+ سلفة</button><button class="btn sm" data-pa="add" data-t="shortage">+ عجز كاشير</button><button class="btn sm" data-pa="add" data-t="bonus">+ مكافأة</button><button class="btn sm" data-pa="add" data-t="penalty">+ جزاء</button><button class="btn sm" data-pa="add" data-t="leave">+ إجازة بإذن</button><button class="btn sm" data-pa="add" data-t="ot">+ إضافي</button></div>';
   const snap=P.months[P.month],paid=snap&&snap.paid&&snap.paid[id];
@@ -316,7 +320,7 @@ document.addEventListener('click',async e=>{
       const doc={staffId:id,month:d.slice(0,7),type:ty,date:d};if(ty==='ot')doc.mins=Number(el.dataset.m)||0;
       await addItem(doc);break;
     }
-    case 'delitem':await wr(()=>S.db.doc('payitems/'+el.dataset.id).delete());break;
+    case 'delitem':{const di=el.dataset.id;await wr(()=>S.db.doc(di.indexOf('cr:')===0?'credits/'+di.slice(3):'payitems/'+di).delete());break}
     case 'lock':{
       if(P.sure!=='lock'){P.sure='lock';el.textContent='دوس تاني للتأكيد';break}
       P.sure=null;const rs=rows().map(r=>({id:r.id,name:r.name,branch:r.branch||'',salary:r.salary,base:r.base,day:r.day,hour:r.hour,lines:r.lines,warns:r.warns||[],net:r.net,late:r.late,absent:r.absent,forgot:r.forgot,adv:r.adv,short:r.short,pen:r.pen,ot:r.ot,bonus:r.bonus,cover:r.cover,cnt:r.cnt}));
