@@ -343,7 +343,7 @@ document.addEventListener('click',async e=>{
       if(!(c.divisor>=1))return toast('أيام الشهر لازم تكون 1 أو أكتر');
       if(c.grace>c.fullAfter)return toast('السماح لازم يكون أقل من حد اليوم الكامل');
       if(c.halfAfter>0&&c.halfAfter>c.fullAfter)return toast('حد الخصم لازم يكون أقل من حد اليوم الكامل');
-      if(await wr(()=>S.db.doc('paycfg/main').set(c))){P.cfg=Object.assign({},DEF,c);toast('اتحفظت القواعد')}
+      if(await wr(()=>S.db.doc('paycfg/main').set(c))){P.cfg=Object.assign({},DEF,c);toast('اتحفظت القواعد');publish().catch(()=>{})}
     }break;
   }
   if(a!=='lock'&&a!=='unlock')P.sure=null;
@@ -388,7 +388,7 @@ async function publish(){
   const rs=rows().filter(r=>!r.snap||r.lines);const b=S.db.batch();
   rs.forEach(r=>{
     const lines=(r.lines||[]).filter(l=>l.k==='bonus'||l.k==='penalty').map(l=>({k:l.k,label:String(l.label||'').slice(0,120),c:l.c,date:l.date||null}));
-    b.set(S.db.doc('pub/'+r.id),{name:r.name,month:P.month,late:(r.cnt&&r.cnt.late)||0,absent:(r.cnt&&r.cnt.absent)||0,leave:(r.cnt&&r.cnt.leave)||0,forgot:(r.cnt&&r.cnt.forgot)||0,
+    b.set(S.db.doc('pub/'+r.id),{name:r.name,month:P.month,ff:P.cfg.forgotFree,late:(r.cnt&&r.cnt.late)||0,absent:(r.cnt&&r.cnt.absent)||0,leave:(r.cnt&&r.cnt.leave)||0,forgot:(r.cnt&&r.cnt.forgot)||0,
       present:(r.days||[]).filter(d=>d.status==='present').length,bonus:(r.bonus||0)/100,penalty:Math.abs(r.pen||0)/100,lines,upd:Date.now()});
   });
   return t.wr(()=>b.commit());

@@ -426,7 +426,22 @@ async function punchIn(st,sh,swapped){
   if(!(await wr(()=>ref.set(rec))))return showResult({kind:'err'});
   showResult({kind:'in',st,rec,undo:()=>ref.delete()});
   afterIn(st,rec);
+  forgotNotice(st).catch(()=>{});
   if(swapped&&sh)push('🔄 '+st.name+' بدّل شيفته النهارده لشيفت '+sh.name+' ('+fmtHM(sh.start)+')'+(brName(rec.branch)?' ('+brName(rec.branch)+')':''),'swap');
+}
+
+/* لو الموظف نسي يسجّل انصراف قبل كده: أول ما يسجّل حضور يتنبّه، ويعرف حسب كام مرة ونسبة المسموح في الشهر */
+async function forgotNotice(st){
+  const q=await S.db.collection('attendance').where('staffId','==',st.id).get();
+  const today=S.today,ym=today.slice(0,7),now=Date.now(),days={};
+  mapDocs(q).forEach(r=>{if(!r.date||r.date.slice(0,7)!==ym||r.outAt||!r.inAt)return;if(r.date<today||now-r.inAt>=OPEN_MAX){(days[r.date]=days[r.date]||[]).push(r)}});
+  const ks=Object.keys(days).sort();if(!ks.length)return;
+  const k=ks[ks.length-1],rid=days[k][0].id;let seen='';try{seen=localStorage.getItem('tidyrun.fg.'+rid)||''}catch(e){}
+  if(seen)return;try{localStorage.setItem('tidyrun.fg.'+rid,'1')}catch(e){}
+  const pb=S.pub[st.id],free=pb&&typeof pb.ff==='number'?pb.ff:5,n=ks.length,left=Math.max(0,free-n);
+  const yday=addDays(today,-1),when=k===yday?'امبارح':'يوم '+fmtDate(k);
+  const tail=n>free?'وده بعد ما عدّيت المسموح ('+free+' مرات في الشهر)، فهيتحسب عليك خصم. افتكر تسجّل انصرافك كل يوم.':'باقيلك '+left+(left===1?' مرة':' مرات')+' بس الشهر ده ('+free+' مرات مسموحة)، وبعدها كل نسيان بيتخصم.';
+  openModal('<h2>⚠️ نسيت تسجّل انصراف</h2><p style="font-size:1.1rem;line-height:1.8;margin:0"><b>'+esc(st.name)+'</b>، إنت نسيت تسجّل انصراف '+esc(when)+'، واتحسبت عليك مرة نسيان (رقم '+n+' الشهر ده).<br>'+tail+'</p><div class="actions"><button class="btn pri" data-act="close" style="min-height:52px">تمام، فهمت</button></div>');
 }
 function shiftEndOf(o){
   if(!o||!o.shiftStart)return null;const off=offsetOf(o.inAt,o.shiftStart);if(off==null)return null;
