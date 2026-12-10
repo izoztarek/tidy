@@ -718,8 +718,7 @@ input[type=checkbox]{accent-color:var(--acc-t);border-radius:8px}
 
 /* --- حركة لطيفة عند الدخول --- */
 @keyframes tidyIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-.panel>*{animation:tidyIn .32s cubic-bezier(.2,.8,.3,1) both}
-.panel>*:nth-child(2){animation-delay:.04s}.panel>*:nth-child(3){animation-delay:.08s}.panel>*:nth-child(4){animation-delay:.12s}.panel>*:nth-child(n+5){animation-delay:.16s}
+/* الحركة اتشالت: كانت بتتكرر مع كل تحديث بيانات وبتعمل رعشة في الصفحة */
 @media (prefers-reduced-motion:reduce){.panel>*{animation:none!important}.tile:hover,.btn:hover,.nv:hover{transform:none}}
 :root[data-theme="dark"] body::before{opacity:.35}
 
@@ -1007,3 +1006,8 @@ body.adm{margin:0}
 .toast{border-radius:14px!important;font-size:.85rem;line-height:1.45;text-align:center;width:max-content;max-width:min(86vw,320px);padding:8px 14px}
 .sheet .f[style*="gap:6px"]{display:flex;flex-direction:column;gap:8px!important}
 .sheet .f[style*="gap:6px"]>button{align-self:flex-start;margin-top:2px}
+
+/* منع قفزة الصفحة وقت التحميل */
+.panel{min-height:70vh}
+.empty.cloading,.panel>.empty{min-height:160px}
+html{scrollbar-gutter:stable}
