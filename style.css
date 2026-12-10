@@ -70,3 +70,4 @@ img,svg{-webkit-user-drag:none}
 .hd nav a.lgn:hover{background:var(--yellow)}
 @media (max-width:640px){.hd nav{flex-wrap:nowrap;gap:0;padding:6px 8px}.hd nav a{padding:8px 10px;font-size:15px;white-space:nowrap}.hd nav a.lgn{margin-inline-start:auto;padding:8px 14px}}
 @media (max-width:400px){.hd nav a{padding:8px 7px;font-size:14px}.hd nav a.lgn{padding:7px 11px}}
+@media (max-width:640px){.hd .logo{margin-inline-start:auto;border-inline-end:0;border-inline-start:2.5px solid var(--ink)}}
