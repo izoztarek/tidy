@@ -1011,3 +1011,6 @@ body.adm{margin:0}
 .panel{min-height:70vh}
 .empty.cloading,.panel>.empty{min-height:160px}
 html{scrollbar-gutter:stable}
+
+.lk{display:inline-block;vertical-align:-2px;margin-inline-start:5px;opacity:.7;flex:none}
+.nv .lk{margin-inline-start:3px}
