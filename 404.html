@@ -1,0 +1,11 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tidy</title>
+<style>:root{--bg:#FCF6EC;--fg:#1B1416}@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#FCF6EC;--fg:#1B1416}}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;text-align:center;padding:24px}a{color:var(--fg);font-weight:700}</style></head>
+<body><div><h1 id="t">جاري فتح شاشة الحضور…</h1><p id="m"></p><p><a href="/">الصفحة الرئيسية لـ Tidy</a></p></div>
+<script>
+(function(){var m=location.pathname.match(/^\/k\/([a-z0-9]{8})\/?$/);var T=document.getElementById('t'),M=document.getElementById('m');
+if(!m){T.textContent='الصفحة مش موجودة';return}
+fetch('https://firestore.googleapis.com/v1/projects/tidy-platform/databases/(default)/documents/kiosks/'+m[1]+'?key=AIzaSyCJ--nVfnahtk96RaGPk-QAm2Q2iEyB0Vk').then(function(r){return r.json()}).then(function(d){
+var t=d&&d.fields&&d.fields.tid&&d.fields.tid.stringValue;
+if(t&&/^[A-Za-z0-9]{10,40}$/.test(t))location.replace('/tidy/run/?t='+encodeURIComponent(t));else{T.textContent='الرابط ده مش شغال';M.textContent='اطلب من صاحب المحل الرابط الجديد.'}
+}).catch(function(){T.textContent='مقدرناش نفتح الرابط';M.textContent='اتأكد من الإنترنت وحاول تاني.'})})();
+</script></body></html>

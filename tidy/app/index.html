@@ -122,6 +122,7 @@ function loadTenant(u){
     unsub.push(db.collection('payReqs').where('tid','==',tid).onSnapshot(function(q){S.reqs=q.docs.map(function(d){return Object.assign({id:d.id},d.data())}).sort(function(a,b){return ms(b.createdAt)-ms(a.createdAt)});render()},function(){}));
     if(S.role==='owner'){
       unsub.push(db.collection('tenants/'+tid+'/members').onSnapshot(function(q){S.members=q.docs.map(function(d){return Object.assign({id:d.id},d.data())});if(S.tab==='team')render()},function(){}));
+      unsub.push(db.collection('kiosks').where('tid','==',tid).onSnapshot(function(q){if(q.docs.length){S.kcode=q.docs[0].id;render()}else if(!S.kmaking){S.kmaking=1;makeKiosk(tid)}},function(){}));
       unsub.push(db.collection('invites').where('tid','==',tid).onSnapshot(function(q){S.invites=q.docs.map(function(d){return Object.assign({id:d.id},d.data())});if(S.tab==='team')render()},function(){}));
     }
     unsub.push(db.doc('tenants/'+tid+'/state/onboarding').onSnapshot(function(d){S.state=d.exists?d.data():{};render()},function(){}));
@@ -173,6 +174,9 @@ function noTenantView(){
    '<div class="row2"><a class="btn g" target="_blank" rel="noopener" href="'+esc(wa('أهلاً، سجلت في Tidy بالإيميل '+S.user.email+' ومفيش محل ظاهر على حسابي.'))+'">كلم الدعم على واتساب</a><button class="btn" data-a="logout">خروج</button></div></div></div>';
 }
 function tabBtn(id,l,off){return '<button class="tab'+(S.tab===id?' on':'')+'"'+(off?' disabled style="opacity:.5"':'')+' data-a="tab" data-v="'+id+'">'+l+'</button>'}
+function newCode(){var a='abcdefghjkmnpqrstuvwxyz23456789',b=new Uint8Array(8),s='';(window.crypto||window.msCrypto).getRandomValues(b);for(var i=0;i<8;i++)s+=a[b[i]%a.length];return s}
+function makeKiosk(tid,old){var c=newCode(),b=db.batch();b.set(db.doc('kiosks/'+c),{tid:tid,createdAt:fb.firestore.FieldValue.serverTimestamp()});if(old)b.delete(db.doc('kiosks/'+old));return b.commit().then(function(){S.kmaking=0;S.kcode=c;render()}).catch(function(){S.kmaking=0})}
+function kioskShort(){return (S.kcode&&location.hostname==='use-tidy.com')?location.origin+'/k/'+S.kcode:null}
 function runBase(t){return location.origin+location.pathname.replace(/app\/?(index\.html)?$/,'run/')+'?t='+encodeURIComponent(t.id)}
 function mainView(){
   var t=S.tenant,sg=stage(t),use=canUse(sg);
@@ -221,10 +225,11 @@ function homeView(t,sg){
   }
   h+='<div class="sec"><h2>باقتك: '+esc(t.plan)+'</h2><small class="muted">'+esc(P.lim)+' · '+P.p+' ج/شهر</small><ul class="feat">'+MODS.map(function(m){return '<li class="'+(P.mods[m[0]]?'':'off')+'">'+esc(m[1])+(P.mods[m[0]]?'':' <small>(في باقة أعلى)</small>')+'</li>'}).join('')+'</ul></div>';
   var runUrl=location.origin+location.pathname.replace(/app\/?(index\.html)?$/,'run/')+'?t='+encodeURIComponent(t.id);
+  var shortUrl=kioskShort()||runUrl;
   h+='<div class="sec"><h2>تطبيق المحل</h2><small class="muted">الحضور والمرتبات والمخزون لمحلك. اللي في باقتك بس هو اللي بيتفتح.</small>'+
    '<div class="row2" style="margin-top:12px"><a class="btn dark" href="'+esc(runUrl)+'#manager">لوحة المدير</a><a class="btn" href="'+esc(runUrl)+'">شاشة الحضور (للتابلت)</a></div>'+
-   '<div class="fld" style="margin-top:12px"><label for="runlink">رابط التابلت في المحل (الموظفين بيبصموا منه)</label><input id="runlink" readonly dir="ltr" value="'+esc(runUrl)+'"></div>'+
-   '<div class="row2"><button class="btn s" data-a="copyrun">نسخ الرابط</button></div></div>';
+   '<div class="fld" style="margin-top:12px"><label for="runlink">رابط التابلت في المحل (الموظفين بيبصموا منه)</label><input id="runlink" readonly dir="ltr" value="'+esc(shortUrl)+'"></div>'+
+   '<div class="row2"><button class="btn s" data-a="copyrun">نسخ الرابط</button>'+(S.role!=='manager'&&S.kcode?'<button class="btn s" data-a="newk">غيّر الرابط</button>':'')+'</div></div>';
   h+='<div class="sec"><h2>وحدات باقتك</h2><div class="mods">'+MODS.map(function(m){var on=P.mods[m[0]];return '<div class="mod'+(on?'':' lock')+'"><b>'+esc(m[1])+'</b><small class="muted">'+esc(m[2])+'</small><span class="chip" style="align-self:flex-start">'+(on?'مفتوح':'باقة أعلى')+'</span></div>'}).join('')+'</div></div>';
   var ck=[['dev','جهّز جهاز المحل (تابلت أو موبايل) وثبّت التطبيق'],['team','اكتب لنا عدد فروعك وموظفينك علشان نجهزهم معاك'],['read','اقرا دليل التشغيل']];
   h+='<div class="sec"><h2>خطوات البداية</h2>'+ck.map(function(c){var d=S.state&&S.state[c[0]];return '<label class="ck'+(d?' done':'')+'"><input type="checkbox" data-a="ck" data-v="'+c[0]+'"'+(d?' checked':'')+'><span>'+esc(c[1])+'</span></label>'}).join('')+
@@ -377,6 +382,7 @@ document.addEventListener('click',function(e){
   var a=b.dataset.a,v=b.dataset.v;
   if(a==='mode'){S.mode=v;S.msg='';render()}
   else if(a==='tab'){S.tab=v;render()}
+  else if(a==='newk'){if(S.kmaking)return;S.kmaking=1;makeKiosk(S.tid,S.kcode).then(function(){toast('اتغيّر الرابط. الرابط القديم وقف.')})}
   else if(a==='copyrun'){var ri=document.getElementById('runlink');if(ri){ri.select();try{navigator.clipboard.writeText(ri.value)}catch(e){document.execCommand&&document.execCommand('copy')}toast('اتنسخ الرابط')}}
   else if(a==='logout'){clearPend();auth.signOut()}
   else if(a==='verified'){S.ready=false;render();loadTenant(auth.currentUser)}

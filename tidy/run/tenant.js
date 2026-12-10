@@ -35,7 +35,7 @@ TD.allow=function(tab){return TD.modOk(TABMOD[tab])};
 TD.locked=function(tab){var m=TABMOD[tab];if(!m||!TD.tenant)return false;return !TD.modOk(m)};
 var MODINFO={att:['الحضور والانصراف','Starter'],pay:['المرتبات والسلف والإجازات','Starter'],exp:['المصروفات','Starter'],inv:['المخزون والريسبي والصلاحية','Pro'],po:['أوامر الشراء وطلبات الفروع','Pro'],acc:['تقرير المحاسب','Business'],cmp:['مقارنة الفروع','Business']};
 var PRICE={Starter:299,Pro:599,Business:1199};
-TD.kioskUrl=function(){return location.origin+location.pathname.replace(/index\.html$/,'')+'?t='+encodeURIComponent(tid)};
+TD.kioskUrl=function(){if(TD.kcode&&location.hostname==='use-tidy.com')return location.origin+'/k/'+TD.kcode;return location.origin+location.pathname.replace(/index\.html$/,'')+'?t='+encodeURIComponent(tid)};
 TD.linkCard=function(staff){var u=TD.kioskUrl().replace(/&/g,'&amp;').replace(/"/g,'&quot;'),n=staff.length;
   return '<section class="sec"><h3>رابط الحضور لمحلك</h3><small class="muted">افتحه على تابلت المحل أو أي جهاز. الموظفين بيبصموا منه بالاسم والرقم السري.</small>'+
    '<label class="f" style="margin-top:8px"><input id="tidy-link" class="inp" readonly dir="ltr" value="'+u+'"></label>'+
@@ -77,6 +77,7 @@ function bar(){
 }
 TD.init=function(realDb,fire){
   TD.onChange=fire;
+  try{realDb.collection('kiosks').where('tid','==',tid).onSnapshot(function(q){var c=q.docs[0]&&q.docs[0].id||null;if(c!==TD.kcode){TD.kcode=c;if(fire)fire()}},function(){})}catch(e){}
   realDb.doc('tenants/'+tid+'/config/tidy').onSnapshot(function(d){TD.pub=d.exists?d.data():null;if(fire)fire()},function(){});
 };
 TD.start=function(realDb){

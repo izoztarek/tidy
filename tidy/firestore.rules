@@ -338,6 +338,16 @@ service cloud.firestore {
     }
 
     // دعوات المديرين: المالك بس ينشئ ويلغي، والمدعو يقرا دعوته (بإيميله المتأكد) ويستهلكها وهو بينضم. حد أقصى 3 على الواجهة
+    // رابط شاشة الحضور المختصر: كود عشوائي 8 حروف -> معرّف المحل. القراءة بالكود بس (مفيش list للغرباء)
+    match /kiosks/{code} {
+      allow get: if true;
+      allow list: if signedIn() && isMember(resource.data.tid);
+      allow create: if code.matches('^[a-z0-9]{8}$') && signedIn() && isOwner(request.resource.data.tid)
+        && request.resource.data.keys().hasOnly(['tid','createdAt']) && request.resource.data.createdAt == request.time;
+      allow update: if false;
+      allow delete: if isPlatform() || (signedIn() && isOwner(resource.data.tid));
+    }
+
     match /invites/{email} {
       allow read: if isPlatform() || (verified() && request.auth.token.email == email) || isOwner(resource.data.tid);
       allow create: if isOwner(request.resource.data.tid)
