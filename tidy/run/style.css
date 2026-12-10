@@ -997,8 +997,13 @@ body.adm{margin:0}
   .nv span{white-space:nowrap}
   .subtabs{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 26px);mask-image:linear-gradient(to right,transparent 0,#000 26px)}
   [dir=ltr] .subtabs,html[lang=en] .subtabs{-webkit-mask-image:linear-gradient(to left,transparent 0,#000 26px);mask-image:linear-gradient(to left,transparent 0,#000 26px)}
-  #tidybar{inset-inline:0!important;bottom:calc(72px + env(safe-area-inset-bottom,0px))!important;border-radius:0!important;border-width:2px 0 0!important;box-shadow:none!important;text-align:center;padding:6px 12px!important;font-size:12px!important}
+  #tidybar{inset-inline-start:auto!important;inset-inline-end:10px!important;bottom:calc(76px + env(safe-area-inset-bottom,0px))!important;border-width:2px!important;box-shadow:none!important;text-align:center;padding:4px 10px!important;font-size:11.5px!important;border-radius:999px!important}
 }
 .sec input[type=checkbox],.f input[type=checkbox]{width:24px;height:24px}
 .psal{display:flex;gap:8px;align-items:end;flex-wrap:wrap}
 .psal .inp{width:130px}.psal .pstart{display:flex;flex-direction:column;gap:2px;font-size:.75rem;color:var(--muted)}.psal .pstart .inp{width:150px}
+
+/* mobile polish: toasts, wizard rows, trial pill */
+.toast{border-radius:14px!important;font-size:.85rem;line-height:1.45;text-align:center;width:max-content;max-width:min(86vw,320px);padding:8px 14px}
+.sheet .f[style*="gap:6px"]{display:flex;flex-direction:column;gap:8px!important}
+.sheet .f[style*="gap:6px"]>button{align-self:flex-start;margin-top:2px}

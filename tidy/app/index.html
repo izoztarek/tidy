@@ -157,8 +157,8 @@ function authView(){
       '<div class="two"><div class="fld"><label for="s_biz">نوع النشاط</label><select id="s_biz">'+BIZ.map(function(b){return '<option>'+esc(b)+'</option>'}).join('')+'</select></div>'+
       '<div class="fld"><label for="s_plan">الباقة</label><select id="s_plan">'+Object.keys(PLANS).map(function(p){return '<option value="'+p+'"'+(p===S.plan?' selected':'')+'>'+p+' — '+PLANS[p].p+' ج/شهر</option>'}).join('')+'</select></div></div>';
   }
-  h+=fld('الإيميل *','a_em','','type="email" dir="ltr" autocomplete="username" required')+
-     fld('كلمة السر *'+(su?' (8 حروف على الأقل)':''),'a_pw','','type="password" dir="ltr" autocomplete="'+(su?'new-password':'current-password')+'" required');
+  h+=fld('الإيميل *','a_em','','type="email" dir="ltr" autocomplete="'+((su||jn)?'off':'username')+'" required')+
+     fld('كلمة السر *'+(su?' (8 حروف على الأقل)':''),'a_pw','','type="password" dir="ltr" autocomplete="'+((su||jn)?'new-password':'current-password')+'" required');
   if(su||jn)h+='<label class="tos"><input type="checkbox" id="s_tos"><span>موافق على <a class="lnk" target="_blank" rel="noopener" href="../../terms.html">الشروط والأحكام</a> و<a class="lnk" target="_blank" rel="noopener" href="../../privacy.html">سياسة الخصوصية</a></span></label>';
   h+='<div class="err" id="aerr" role="alert">'+esc(S.msg)+'</div>'+
      '<button class="btn dark" style="width:100%" type="submit"'+(S.busy?' disabled':'')+'>'+(su?'ابدأ التجربة':jn?'سجّل وانضم':'دخول')+'</button>'+
@@ -358,7 +358,7 @@ function doInvite(){
   if(!/^[^\/@\s]+@[^\/\s]+\.[^\/\s]+$/.test(em))return setErr('اكتب إيميل صحيح.','terr');
   if(em===String(S.user.email).toLowerCase())return setErr('ده إيميلك إنت.','terr');
   if(S.members.filter(function(m){return m.id!==t.id}).length+S.invites.length>=3)return setErr('الحد الأقصى 3 مديرين.','terr');
-  db.doc('invites/'+em).set({tid:t.id,email:em,role:'manager',by:S.user.uid,createdAt:fb.firestore.FieldValue.serverTimestamp()}).then(function(){toast('اتبعتت الدعوة. خلّيه يسجّل من "انضم كمدير".');var e=document.getElementById('t_em');if(e)e.value=''}).catch(function(){setErr('مقدرناش نبعت الدعوة. جرب تاني.','terr')});
+  db.doc('invites/'+em).set({tid:t.id,email:em,role:'manager',by:S.user.uid,createdAt:fb.firestore.FieldValue.serverTimestamp()}).then(function(){toast('اتبعتت الدعوة ✓');var e=document.getElementById('t_em');if(e)e.value=''}).catch(function(){setErr('مقدرناش نبعت الدعوة. جرب تاني.','terr')});
 }
 function doForgot(){
   var em=val('a_em').trim().toLowerCase();

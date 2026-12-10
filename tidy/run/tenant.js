@@ -72,7 +72,7 @@ function bar(){
   if(!txt){if(el)el.remove();document.documentElement.style.removeProperty('--tbpad');return}
   if(!el){el=document.createElement('a');el.id='tidybar';el.href='../app/?tab=bill';document.body.appendChild(el)}
   document.documentElement.style.setProperty('--tbpad','64px');
-  el.style.cssText='position:fixed;z-index:900;bottom:var(--tb,12px);inset-inline-end:16px;padding:8px 14px;border:2.5px solid #1B1416;border-radius:999px;font:600 13px Readex Pro,system-ui,sans-serif;color:#1B1416;text-decoration:none;box-shadow:3px 3px 0 #1B1416;background:'+(warn?'#F9B8B0':'#FFE08A');
+  el.style.cssText='position:fixed;z-index:45;bottom:var(--tb,12px);inset-inline-end:16px;padding:8px 14px;border:2.5px solid #1B1416;border-radius:999px;font:600 13px Readex Pro,system-ui,sans-serif;color:#1B1416;text-decoration:none;box-shadow:3px 3px 0 #1B1416;background:'+(warn?'#F9B8B0':'#FFE08A');
   el.textContent=txt;
 }
 TD.init=function(realDb,fire){
