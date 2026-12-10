@@ -499,7 +499,7 @@ function kOpen(staffId,mode){
   t.openModal('<div id="kv"></div>','wide');kDraw();
 }
 function kModeBar(){
-  return '<div class="chips" style="margin:0;flex-wrap:wrap;overflow:visible"><button class="chip" data-sk="k-mode" data-m="recv" aria-pressed="'+(KS.mode==='recv')+'">استلام</button><button class="chip" data-sk="k-mode" data-m="waste" aria-pressed="'+(KS.mode==='waste')+'">هدر</button><button class="chip" data-sk="k-mode" data-m="use" aria-pressed="'+(KS.mode==='use')+'">استخدم النهاردة'+(exList().length?' ('+exList().length+')':'')+'</button></div>';
+  return '<div class="chips" style="margin:0;flex-wrap:wrap;overflow:visible"><button class="chip" data-sk="k-mode" data-m="recv" aria-pressed="'+(KS.mode==='recv')+'">استلام</button><button class="chip" data-sk="k-mode" data-m="waste" aria-pressed="'+(KS.mode==='waste')+'">هدر</button><button class="chip" data-sk="k-mode" data-m="use" aria-pressed="'+(KS.mode==='use')+'">استخدم النهارده'+(exList().length?' ('+exList().length+')':'')+'</button></div>';
 }
 function kDraw(){
   const el=document.getElementById('kv');if(!el)return;
@@ -647,7 +647,7 @@ async function lowItems(){
   return its.map(g=>({name:g.name,have:bs.filter(b=>b.ingId===g.id).reduce((a,b)=>a+n(b.qtyLeft),0),mn:g.mn,kind:g.kind||'p'})).filter(x=>x.have<x.mn).map(x=>({name:x.name,txt:x.have<=0?'خلصت':'فاضل '+fmtQty(x.have,x.kind)}));
 }
 
-/* ================= الصلاحية: استخدم النهاردة + عدّاد التوفير ================= */
+/* ================= الصلاحية: استخدم النهارده + عدّاد التوفير ================= */
 /* الدفعات اللي قربت تنتهي أو انتهت، الأقرب أول. للتابلت بنستخدم أيام التنبيه الافتراضية */
 function exList(){
   return openB().filter(b=>b.exp).map(b=>({b,d:daysTo(b.exp)})).filter(x=>x.d<=alertDays(x.b.ingId)).sort((a,c)=>a.d-c.d);
@@ -661,12 +661,12 @@ function exBannerIn(){
   const L=exList();if(!L.length)return '';
   const bad=L.some(x=>x.d<0),{esc}=T();
   const names=L.slice(0,3).map(x=>esc(x.b.name||'?')).join('، ')+(L.length>3?' و'+(L.length-3)+' كمان':'');
-  return '<button class="exban '+(bad?'bad':'warn')+'" data-sk="k-exopen"><span class="exic" aria-hidden="true">⚠</span><span><b>'+(bad?'في خامات انتهت صلاحيتها':'استخدم النهاردة قبل ما تنتهي')+'</b><small>'+names+'</small></span><span class="exgo">افتح القايمة</span></button>';
+  return '<button class="exban '+(bad?'bad':'warn')+'" data-sk="k-exopen"><span class="exic" aria-hidden="true">⚠</span><span><b>'+(bad?'في خامات انتهت صلاحيتها':'استخدم النهارده قبل ما تنتهي')+'</b><small>'+names+'</small></span><span class="exgo">افتح القايمة</span></button>';
 }
 function exRefresh(){const el=document.getElementById('exban');if(el)el.innerHTML=exBannerIn()}
 function kUseView(el){
   const {esc}=T();const L=exList();
-  el.innerHTML='<h2>استخدم النهاردة</h2><small class="muted">'+esc(KS.name)+' · الأقرب انتهاء الأول</small>'+kModeBar()+
+  el.innerHTML='<h2>استخدم النهارده</h2><small class="muted">'+esc(KS.name)+' · الأقرب انتهاء الأول</small>'+kModeBar()+
    (L.length?'<div class="list kl">'+L.map(({b,d})=>{const g=itemOf(b.ingId)||{kind:'p'};
      return '<article class="item"><div class="who"><div><b>'+esc(b.name||g.name||'?')+'</b><small>'+fmtQty(n(b.qtyLeft),g.kind)+' · '+esc(b.exp)+'</small></div></div><div class="st"><span class="pill '+(d<0?'bad':'warn')+'">'+exWhen(d)+'</span>'+
      (d<0?'<button class="btn sm bad" data-sk="k-use" data-t="waste" data-id="'+esc(b.id)+'">شيلتها (هدر)</button>':'<button class="btn sm pri" data-sk="k-use" data-t="used" data-id="'+esc(b.id)+'">استخدمتها</button>')+'</div></article>'}).join('')+'</div>'

@@ -49,7 +49,7 @@ function draw(){
   const {openModal}=T();if(!W)return;
   openModal('<h2>إعداد المحل</h2>'+dots()+body()+'<div class="err" id="wz-err"></div><div class="actions">'+
     (W.step>0&&W.step<3?'<button class="btn" data-wz="back">رجوع</button>':'')+
-    (W.step<2?'<button class="btn pri" data-wz="next">التالي</button>':W.step===2?'<button class="btn pri" data-wz="finish">'+(W.staff.length?'احفظ وخلّص':'احفظ بدون موظفين')+'</button>':'<button class="btn pri" data-act="close">تمام</button>')+
+    (W.step<2?'<button class="btn pri" data-wz="next">التالي</button>':W.step===2?'<button class="btn pri" data-wz="finish">'+(W.staff.length?'احفظ وخلّص':'احفظ من غير موظفين')+'</button>':'<button class="btn pri" data-act="close">تمام</button>')+
     (W.step<3?'<button class="btn" data-act="close">بعدين</button>':'')+'</div>','wide');
 }
 function capture(){

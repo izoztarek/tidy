@@ -255,7 +255,7 @@ function msgModal(id){
   const {esc,openModal,$,wr,S,closeModal,toast}=T();
   const o=O.orders.find(x=>x.id===id);if(!o)return;
   openModal('<h2>رسالة لـ '+esc(o.branchName)+'</h2><textarea id="m-t" class="inp" maxlength="190" style="min-height:90px" placeholder="مثلاً: الفراولة هتتأخر ساعة">'+esc(o.fnote||'')+'</textarea>'+
-    '<div class="chips">'+['الطلب هيوصل خلال ساعة','الطعم ده خلص حالياً','هنبعت جزء من الطلب'].map(x=>'<button class="chip" data-oa="mq" data-v="'+esc(x)+'" aria-pressed="false">'+esc(x)+'</button>').join('')+'</div>'+
+    '<div class="chips">'+['الطلب هيوصل في ساعة','الطعم ده خلص دلوقتي','هنبعت جزء من الطلب'].map(x=>'<button class="chip" data-oa="mq" data-v="'+esc(x)+'" aria-pressed="false">'+esc(x)+'</button>').join('')+'</div>'+
     '<div class="actions"><button class="btn pri" id="m-ok">حفظ</button><button class="btn" data-act="close">إلغاء</button></div>');
   $('#m-ok').onclick=async()=>{const v=$('#m-t').value.trim().slice(0,190);if(await wr(()=>S.db.doc('orders/'+id).update({fnote:v}))){closeModal();toast('الرسالة وصلت للفرع')}};
 }

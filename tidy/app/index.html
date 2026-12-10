@@ -67,7 +67,7 @@ var LOGO='<div class="logo"><svg viewBox="139 127 317 135" role="img" aria-label
 'use strict';
 var DAY=864e5,TRIAL=14,GRACE=3;
 var SUPPORT='201033612556',SUPPORT_SHOW='01033612556';
-// عنوان إنستاباي لاستلام الدفع. لو فاضي بنطلب من العميل يكلم الدعم ياخده. (املاه قبل البيع)
+// عنوان انستاباي لاستلام الدفع. لو فاضي بنطلب من العميل يكلم الدعم ياخده. (املاه قبل البيع)
 var PAY_ADDR='zyadtarek12@instapay';var PAY_LINK='https://ipn.eg/S/zyadtarek12/instapay/5jLAWq';
 var PLANS={
   Starter:{p:299,lim:'فرع واحد · لحد 10 موظفين',mods:{att:1,pay:1,exp:1,inv:0,po:0,acc:0,cmp:0}},
@@ -78,7 +78,7 @@ var MODS=[['att','الحضور والانصراف','QR للموظفين + سجل
 var BIZ=['كافيه','مطعم','آيس كريم / حلويات','مخبز','محل تجزئة','أخرى'];
 var METHODS=['InstaPay','نقدي','تحويل بنكي','أخرى'];
 var ST={trial:'تجريبي',active:'نشط',overdue:'متأخر',suspended:'موقوف',cancelled:'ملغي'};
-var RS={pending:'بانتظار التأكيد',confirmed:'تم التأكيد ✓',rejected:'مرفوض'};
+var RS={pending:'بانتظار التأكيد',confirmed:'اتأكد ✓',rejected:'مرفوض'};
 var $app=document.getElementById('app');
 var fb=firebase,cfg=window.TIDY_FIREBASE;
 fb.initializeApp(cfg);
@@ -254,7 +254,7 @@ function billView(t,sg){
   var pend=S.reqs.some(function(r){return r.status==='pending'});
   var plan=S.payPlan||t.plan,mo=S.payMo||1,amt=(PLANS[plan]||PLANS.Starter).p*mo;
   h+='<div class="sec"><h2>الدفع</h2><ol class="steps">'+
-   '<li><div><b>حوّل المبلغ على إنستاباي.</b><br>'+(PAY_ADDR?'<span class="cred" style="display:inline-block;margin:6px 0">'+esc(PAY_ADDR)+'</span> <a class="btn s g" target="_blank" rel="noopener" href="'+esc(PAY_LINK)+'">افتح إنستاباي</a>':'<small class="muted">اطلب عنوان الدفع من الدعم على واتساب.</small> <a class="btn s g" target="_blank" rel="noopener" href="'+esc(wa('أهلاً، عايز عنوان إنستاباي لدفع اشتراك "'+t.name+'" (باقة '+plan+').'))+'">اطلب العنوان</a>')+'</div></li>'+
+   '<li><div><b>حوّل المبلغ على انستاباي.</b><br>'+(PAY_ADDR?'<span class="cred" style="display:inline-block;margin:6px 0">'+esc(PAY_ADDR)+'</span> <a class="btn s g" target="_blank" rel="noopener" href="'+esc(PAY_LINK)+'">افتح انستاباي</a>':'<small class="muted">اطلب عنوان الدفع من الدعم على واتساب.</small> <a class="btn s g" target="_blank" rel="noopener" href="'+esc(wa('أهلاً، عايز عنوان انستاباي لدفع اشتراك "'+t.name+'" (باقة '+plan+').'))+'">اطلب العنوان</a>')+'</div></li>'+
    '<li><div><b>سجّل بيانات التحويل هنا.</b><br><small class="muted">رقم العملية أو اسم المحوّل.</small></div></li>'+
    '<li><div><b>إحنا بنراجع ونفعّل.</b><br><small class="muted">عادةً في نفس اليوم. هتلاقي الحالة اتغيرت هنا.</small></div></li></ol>'+
    '<form id="pf" novalidate><div class="two"><div class="fld"><label for="p_plan">الباقة</label><select id="p_plan" data-a="payplan">'+Object.keys(PLANS).map(function(p){return '<option value="'+p+'"'+(p===plan?' selected':'')+'>'+p+' — '+PLANS[p].p+' ج</option>'}).join('')+'</select></div>'+
@@ -272,7 +272,7 @@ function setErr(m,id){var e=document.getElementById(id||'aerr');if(e)e.textConte
 function val(id){var e=document.getElementById(id);return e?e.value:''}
 function arabicAuthErr(c){
   return c==='auth/email-already-in-use'?'الإيميل ده مسجل قبل كده. جرّب "دخول".':
-   c==='auth/invalid-email'?'الإيميل غير صحيح.':c==='auth/weak-password'?'كلمة السر ضعيفة (8 حروف على الأقل).':
+   c==='auth/invalid-email'?'الإيميل غلط.':c==='auth/weak-password'?'كلمة السر ضعيفة (8 حروف على الأقل).':
    (c==='auth/invalid-credential'||c==='auth/wrong-password'||c==='auth/user-not-found'||c==='auth/invalid-login-credentials')?'الإيميل أو كلمة السر غلط.':
    c==='auth/too-many-requests'?'محاولات كتير. استنى شوية وجرّب تاني.':c==='auth/network-request-failed'?'مفيش إنترنت.':
    c==='auth/operation-not-allowed'?'تسجيل الإيميل مقفول في Firebase Auth.':'حصل خطأ ('+c+').';
@@ -353,7 +353,7 @@ function teamView(t){
   var me=S.user&&S.user.uid;
   var mem=S.members.filter(function(m){return m.id!==t.id}).map(function(m){return '<div class="card"><div class="top"><h3 dir="ltr">'+esc(m.email||m.id)+'</h3><span class="chip">مدير</span></div><div class="row2"><button class="btn s" data-a="rmmgr" data-v="'+esc(m.id)+'">شيل</button></div></div>'}).join('');
   var inv=S.invites.map(function(i){return '<div class="card"><div class="top"><h3 dir="ltr">'+esc(i.email)+'</h3><span class="chip">دعوة مستنية</span></div><div class="row2"><button class="btn s" data-a="rminv" data-v="'+esc(i.id)+'">إلغاء الدعوة</button></div></div>'}).join('');
-  return '<div class="sec"><h2>المديرين</h2><small class="muted">المدير بيشوف لوحة المحل كلها (الحضور والمرتبات والمخزون) بس مش بيشوف الاشتراك والدفع ولا بيقدر يدعو غيره. أنت (المالك) الوحيد اللي بتدير الاشتراك.</small>'+
+  return '<div class="sec"><h2>المديرين</h2><small class="muted">المدير بيشوف لوحة المحل كلها (الحضور والمرتبات والمخزون) بس مش بيشوف الاشتراك والدفع ولا بيقدر يدعو غيره. إنت (المالك) الوحيد اللي بتدير الاشتراك.</small>'+
     '<form id="tf" novalidate style="margin-top:12px"><div class="fld"><label for="t_em">إيميل المدير الجديد</label><input id="t_em" type="email" dir="ltr" autocomplete="off" placeholder="manager@example.com"></div><div class="err" id="terr" role="alert"></div><button class="btn dark" type="submit">ابعت دعوة</button></form>'+
     '<ol class="steps" style="margin-top:14px"><li><div><b>اكتب إيميل المدير واضغط "ابعت دعوة".</b></div></li><li><div><b>خلّيه يفتح صفحة Tidy ويختار "انضم كمدير"</b> ويسجّل بنفس الإيميل ده ويأكّده.</div></li><li><div><b>بعدها هيدخل لوحة المحل بحسابه</b>، وتقدر تشيله في أي وقت من هنا.</div></li></ol></div>'+
     ((mem||inv)?'<div class="sec"><h2>الفريق</h2><div class="list">'+(mem||'')+(inv||'')+'</div></div>':'');

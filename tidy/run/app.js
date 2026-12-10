@@ -537,7 +537,7 @@ function authMsg(e){
 }
 function loginForm(inline){
   const eye='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
-  return tidyMark()+'<h2 class="lgn-h">دخول المدير</h2><p class="lgn-sub">سجّل دخولك عشان تفتح لوحة التحكم.</p>'+
+  return tidyMark()+'<h2 class="lgn-h">دخول المدير</h2><p class="lgn-sub">سجّل دخولك عشان تفتح لوحة المدير.</p>'+
     '<form id="lf" class="lgn-f" novalidate>'+
     '<label class="f">الإيميل<input id="l-em" class="inp" type="email" autocomplete="username" inputmode="email" enterkeyhint="next" autocapitalize="none" spellcheck="false" dir="ltr" required></label>'+
     '<label class="f">الباسورد<span class="pwwrap"><input id="l-pw" class="inp" type="password" autocomplete="current-password" enterkeyhint="go" autocapitalize="none" dir="ltr" required><button class="eye" type="button" id="l-eye" aria-label="إظهار الباسورد" aria-pressed="false">'+eye+'</button></span></label>'+
@@ -858,18 +858,18 @@ function tabReport(){
       '</tbody>'+(rows.length?'<tfoot><tr><td>الإجمالي</td><td></td><td>'+T.present+'</td><td>'+T.exp+'</td><td>'+pp(tot)+'</td><td>'+fmtDur(T.mins)+'</td><td>'+(T.present?fmtDur(T.mins/T.present):'—')+'</td><td>'+(T.over?fmtDur(T.over):'—')+'</td><td>'+T.lateN+'</td><td>'+Math.round(T.lateM)+'</td><td>'+T.abs+'</td><td>'+T.forgot+'</td></tr></tfoot>':'')+'</table></div>'+
       '<small>اضغط على أي موظف تشوف تفاصيل أيامه. التأخير بيتحسب بعد فترة السماح اللي في الإعدادات. الساعات الإضافية = وقت الشغل الزيادة عن ساعات الشيفت (10 دقايق فأكتر).</small>';
   }
-  const rh=R.recs&&!R.loading?'<div class="rep-head"><b>'+esc(shopName())+'</b><span>تقرير الحضور والانصراف</span><span>'+esc(fmtDateY(R.from))+' إلى '+esc(fmtDateY(R.to))+(R.branch!=='all'?' · '+esc(brName(R.branch)):'')+'</span><small>اتطبع '+esc(fmtDateY(S.today))+'</small></div>':'';
+  const rh=R.recs&&!R.loading?'<div class="rep-head"><b>'+esc(shopName())+'</b><span>تقرير الحضور والانصراف</span><span>'+esc(fmtDateY(R.from))+' لحد '+esc(fmtDateY(R.to))+(R.branch!=='all'?' · '+esc(brName(R.branch)):'')+'</span><small>اتطبع '+esc(fmtDateY(S.today))+'</small></div>':'';
   return '<div class="chips">'+[['week','الأسبوع ده'],['lastweek','الأسبوع اللي فات'],['month','الشهر ده'],['lastmonth','الشهر اللي فات']].map(p=>'<button class="chip" data-act="preset" data-p="'+p[0]+'">'+p[1]+'</button>').join('')+'</div>'+
-    '<div class="ctrl"><label class="f">من<input id="rfrom" class="inp" type="date" value="'+R.from+'"></label><label class="f">إلى<input id="rto" class="inp" type="date" value="'+R.to+'"></label>'+
+    '<div class="ctrl"><label class="f">من<input id="rfrom" class="inp" type="date" value="'+R.from+'"></label><label class="f">لحد<input id="rto" class="inp" type="date" value="'+R.to+'"></label>'+
     '<button class="btn pri" data-act="rep-run">عرض التقرير</button></div>'+branchChips(R.branch,'r-chip')+rh+table+
     (R.recs&&!R.loading?'<div class="actions rep-act"><button class="btn pri" data-act="rep-xlsx">تحميل Excel (ملخص + جدول الأيام + التسجيلات)</button><button class="btn" data-act="rep-print">طباعة / حفظ PDF</button></div>':'');
 }
 function repDetail(id){
   const row=reportRows().find(r=>r.st.id===id);if(!row)return;
   const lbl={absent:'<span class="pill bad">غايب</span>',off:'<span class="pill">إجازة</span>',wait:'<span class="pill">لسه</span>'};
-  openModal('<h2>'+esc(row.st.name)+'</h2><small>'+esc(fmtDateY(S.rep.from))+' إلى '+esc(fmtDateY(S.rep.to))+'</small><div class="list">'+
+  openModal('<h2>'+esc(row.st.name)+'</h2><small>'+esc(fmtDateY(S.rep.from))+' لحد '+esc(fmtDateY(S.rep.to))+'</small><div class="list">'+
     row.c.days.filter(d=>d.status!=='future'&&d.status!=='before').reverse().map(d=>'<div class="item"><b style="flex:0 0 150px">'+esc(fmtDate(d.k))+'</b><div class="tm" style="flex:1">'+
-      (d.rs.length?d.rs.map(r=>'<div><span>'+fmtT(r.inAt)+' ← '+(r.outAt?fmtT(r.outAt):'<span class="pill warn">بدون انصراف</span>')+'</span>'+(r.outAt?'<small>'+fmtDur((r.outAt-r.inAt)/60000)+'</small>':'')+
+      (d.rs.length?d.rs.map(r=>'<div><span>'+fmtT(r.inAt)+' ← '+(r.outAt?fmtT(r.outAt):'<span class="pill warn">من غير انصراف</span>')+'</span>'+(r.outAt?'<small>'+fmtDur((r.outAt-r.inAt)/60000)+'</small>':'')+
         (r.lateMin>0?'<span class="pill warn">متأخر '+fmtDur(r.lateMin)+'</span>':'')+'</div>').join(''):'<div>'+(lbl[d.status]||'')+'</div>')+'</div></div>').join('')+'</div>'+
     '<div class="actions"><button class="btn" data-act="close">إغلاق</button></div>','wide');
 }
@@ -893,7 +893,7 @@ async function repXlsx(){
   const mat=[['الموظف','الفرع'].concat(dates.map(k=>k.slice(5).replace('-','/'))).concat(['إجمالي الساعات'])];
   rows.forEach(r=>{const byK={};r.c.days.forEach(d=>byK[d.k]=d);
     mat.push([r.st.name,brName(r.st.branch)].concat(dates.map(k=>{const d=byK[k];if(!d)return '';
-      if(d.status==='present'){const h=d.rs.reduce((s,x)=>s+(x.outAt?(x.outAt-x.inAt)/3600000:0),0);return d.rs.some(x=>!x.outAt)&&!h?'بدون انصراف':+h.toFixed(2)}
+      if(d.status==='present'){const h=d.rs.reduce((s,x)=>s+(x.outAt?(x.outAt-x.inAt)/3600000:0),0);return d.rs.some(x=>!x.outAt)&&!h?'من غير انصراف':+h.toFixed(2)}
       return d.status==='absent'?'غايب':d.status==='off'?'إجازة':''})).concat([+(r.c.mins/60).toFixed(2)]))});
   const det=[['التاريخ','الموظف','الفرع','حضور','انصراف','الساعات','دقايق التأخير','تسجيل يدوي','نسي الانصراف']].concat((R.recs||[]).slice().sort((a,b)=>a.inAt-b.inAt).map(r=>[r.date,r.name,brName(r.branch),fmtT(r.inAt),r.outAt?fmtT(r.outAt):'',r.outAt?+((r.outAt-r.inAt)/3600000).toFixed(2):'',r.lateMin||0,r.manual?'نعم':'',r.forgotOut?'نعم':'']));
   const wb=XLSX.utils.book_new();
@@ -924,7 +924,7 @@ function staffModal(id){
     '<div class="row2"><label class="f">يوم الإجازة الأسبوعي<select id="s-off" class="inp">'+dayOpts(s?s.dayOff:-1)+'</select></label>'+
     '<label class="f">الرقم السري (4 أرقام)<input id="s-pin" class="inp num" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="'+(s?'سيبه فاضي لو مش هتغيره':'مثلاً 4821')+'"></label></div>'+
     '<div class="actions"><button class="btn sm" id="s-rand">رقم عشوائي</button></div>'+
-    (s?'<label class="f" style="flex-direction:row;align-items:center;gap:10px"><input id="s-act" type="checkbox"'+(s.active!==false?' checked':'')+' style="width:24px;height:24px"> شغّال حالياً</label>':'')+
+    (s?'<label class="f" style="flex-direction:row;align-items:center;gap:10px"><input id="s-act" type="checkbox"'+(s.active!==false?' checked':'')+' style="width:24px;height:24px"> شغّال دلوقتي</label>':'')+
     '<div class="err" id="s-err"></div><div class="actions"><button class="btn pri" id="s-save">حفظ</button><button class="btn" data-act="close">إلغاء</button>'+
     (s?'<button class="btn bad" id="s-del" style="margin-inline-start:auto">حذف</button>':'')+'</div>');
   $('#s-rand').onclick=()=>{$('#s-pin').value=randPin()};

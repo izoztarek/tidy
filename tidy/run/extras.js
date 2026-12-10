@@ -130,7 +130,7 @@ function finDraw(){
     (f.type!=='leave'&&f.type!=='absent_ok'?'<label class="f">السبب / ملاحظة<input id="fn-note" class="inp" autocomplete="off"></label>':'')+
     (f.type==='bonus'||f.type==='penalty'?'<small>السبب بيظهر للموظف في سجله.</small>':'')+
     '<div class="err" id="fn-err"></div><div class="actions"><button class="btn pri" data-xa="fin-save">حفظ</button><button class="btn" data-act="close">قفل</button></div>'+
-    '<small>الخصم والإضافة بيتحسبوا تلقائي في كشف المرتبات. غياب بدون إذن بيتحسب لوحده من الحضور.</small>');
+    '<small>الخصم والإضافة بيتحسبوا تلقائي في كشف المرتبات. غياب من غير إذن بيتحسب لوحده من الحضور.</small>');
   document.getElementById('fn-st').onchange=e=>{f.staff=e.target.value};
 }
 async function finSave(){

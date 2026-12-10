@@ -349,7 +349,7 @@ function recList(){
   if(!rows.length)return '<div class="empty">'+(C.recs.length?'مفيش وصفة بالشكل ده':'لسه مفيش وصفات. دوس "+ وصفة" أو استورد المنيو من الملف.')+'</div>';
   const sm=!!C.sel;
   return rows.map(({r,c})=>'<article class="item rc'+(sm&&C.sel.has(r.id)?' picked':'')+'" data-ca="'+(sm?'rpick':'redit')+'" data-id="'+esc(r.id)+'" role="button" tabindex="0"><div class="who">'+(sm?'<span class="pk" aria-hidden="true">'+(C.sel.has(r.id)?'✓':'')+'</span>':'')+'<span class="av">'+esc(Array.from(r.name)[0]||'؟')+'</span><div><b>'+esc(r.name)+(r.nick?' <small>· '+esc(r.nick)+'</small>':'')+'</b><small>'+esc(r.cat||'')+' · '+(r.lines||[]).length+' مكوّن'+(r.pub?'':' · مخفية عن الباريستا')+'</small></div></div>'+
-    '<div class="st">'+(c.per>0?'<span class="pill">تكلفة '+money(c.per)+'</span>':'')+(n(r.price)>0?'<span class="pill">بيع '+nf(r.price,0)+' ج</span>':'')+mgPill(c.mg)+(c.unpriced?'<span class="pill warn">'+c.unpriced+' بدون سعر</span>':'')+'</div></article>').join('');
+    '<div class="st">'+(c.per>0?'<span class="pill">تكلفة '+money(c.per)+'</span>':'')+(n(r.price)>0?'<span class="pill">بيع '+nf(r.price,0)+' ج</span>':'')+mgPill(c.mg)+(c.unpriced?'<span class="pill warn">'+c.unpriced+' من غير سعر</span>':'')+'</div></article>').join('');
 }
 function selBar(){
   if(!C.sel)return '';
@@ -563,7 +563,7 @@ function parseSheets(rowsI,rowsR){
     if(!g.steps&&String(r[7]||'').trim())g.steps=String(r[7]).trim();
     if(!inm)return;
     let b=byName[nm(inm)];
-    if(!b){const uu=xunit(r[5]);const kd=uu?UNITS[uu].k:'w';const id=uid('i');const gi={id,name:inm,kind:kd,buyUnit:BU[kd][0],buyQty:1,price:0,waste:0};ings.push(gi);b=byName[nm(inm)]={id,kind:kd,old:false};warns.push(row+'الخامة "'+inm+'" مش في ورقة الخامات، اتضافت بدون سعر')}
+    if(!b){const uu=xunit(r[5]);const kd=uu?UNITS[uu].k:'w';const id=uid('i');const gi={id,name:inm,kind:kd,buyUnit:BU[kd][0],buyQty:1,price:0,waste:0};ings.push(gi);b=byName[nm(inm)]={id,kind:kd,old:false};warns.push(row+'الخامة "'+inm+'" مش في ورقة الخامات، اتضافت من غير سعر')}
     let u=xunit(r[5]);
     if(u===null){warns.push(row+'وحدة "'+r[5]+'" مش مفهومة');return}
     if(!u)u=b.kind==='v'?'ml':b.kind==='p'?'pc':'g';

@@ -59,7 +59,7 @@ function compute(st,pay,recs,items,cfg,month,env){
     else if(k===env.today){row.status='today'}
     else if(its.some(i=>i.type==='leave'&&i.date===k)){row.status='leave';leaves.push(k)}
     else if(its.some(i=>i.type==='absent_ok'&&i.date===k)){row.status='waived'}
-    else{row.status='absent';L('absent','غياب بدون إذن '+k.slice(8)+' ('+cfg.absentDays+' أيام)',-c100(cfg.absentDays*day),k)}
+    else{row.status='absent';L('absent','غياب من غير إذن '+k.slice(8)+' ('+cfg.absentDays+' أيام)',-c100(cfg.absentDays*day),k)}
     days.push(row);k=env.addDays(k,1);
   }
   forgot.forEach((d,i)=>{if(i>=cfg.forgotFree)L('forgot','نسيان انصراف رقم '+(i+1)+' (بعد '+cfg.forgotFree+' تحذيرات)',-c100(cfg.forgotDays*day),d)});
@@ -275,7 +275,7 @@ function tabSet(){
     '<div class="row2">'+f('divisor','أيام الشهر لحساب قيمة اليوم','المرتب ÷ الرقم ده = قيمة اليوم. ساعة الوردية من الإعدادات.')+f('payDay','يوم صرف المرتب في الشهر','')+'</div>'+
     '<div class="row2">'+f('grace','سماح التأخير للمرتبات (دقيقة)','لحد كده مش بيتحسب تأخير في المرتب. ده منفصل عن "فترة السماح" في إعدادات الحضور (اللي بتحدد ظهور "متأخر" على الشاشة).')+f('halfAfter','التأخير اللي بعده خصم (دقيقة)','بين السماح وهنا بيتسجّل تأخير من غير خصم. سيبه 0 لو الخصم يبدأ بعد السماح على طول.')+f('fullAfter','التأخير اللي بعده يوم كامل (دقيقة)','أكتر من كده يتخصم يوم كامل.')+'</div>'+
     '<div class="row2">'+f('lateHalf','خصم التأخير العادي (يوم)','بعد السماح وقبل الحد الأعلى.')+f('lateFull','خصم التأخير الكبير (يوم)','')+'</div>'+
-    '<div class="row2">'+f('absentDays','خصم الغياب بدون إذن (أيام)','اليوم الواحد = أجر اليوم اللي ما اشتغلوش. أي زيادة عليه بتتحسب جزاء، ومجموع الجزاءات في الشهر ما يزيدش قانونًا عن أجر 5 أيام (قانون العمل 14 لسنة 2025). الجزاء محتاج إخطار وتحقيق مكتوب.')+f('leavesMax','الإجازات بإذن المسموحة في الشهر','')+'</div>'+
+    '<div class="row2">'+f('absentDays','خصم الغياب من غير إذن (أيام)','اليوم الواحد = أجر اليوم اللي ما اشتغلوش. أي زيادة عليه بتتحسب جزاء، ومجموع الجزاءات في الشهر ما يزيدش قانونًا عن أجر 5 أيام (قانون العمل 14 لسنة 2025). الجزاء محتاج إخطار وتحقيق مكتوب.')+f('leavesMax','الإجازات بإذن المسموحة في الشهر','')+'</div>'+
     '<div class="row2">'+f('forgotFree','نسيان الانصراف: عدد التحذيرات في الشهر','بعدها كل مرة يتخصم.')+f('forgotDays','خصم كل مرة بعد التحذيرات (يوم)','')+'</div>'+
     '<div class="row2">'+f('otRate','معامل الإضافي','1 = الساعة بنفس سعرها العادي. 1.5 = ساعة ونص.')+f('otMin','أقل إضافي يتعرض للاعتماد (دقيقة)','')+'</div>'+
     '<label class="f" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" data-pcb="coverReplace"'+(c.coverReplace?' checked':'')+' style="width:20px;height:20px"> التغطية تخصم من المتأخر بدل خصم التأخير العادي (الافتراضي)</label>'+

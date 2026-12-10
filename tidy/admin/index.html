@@ -28,7 +28,7 @@ var TRIAL_DAYS=14;
 var APP_URL='https://use-tidy.com/tidy/app/';
 var APP_LIVE=true;
 var ST={trial:'تجريبي',active:'نشط',overdue:'متأخر',suspended:'موقوف',cancelled:'ملغي'};
-var LST={new:'جديد',contacted:'تم التواصل',trial:'في التجربة',paid:'مدفوع',lost:'ضاع'};
+var LST={new:'جديد',contacted:'اتكلمنا معاه',trial:'في التجربة',paid:'مدفوع',lost:'ضاع'};
 var METHODS=['InstaPay','نقدي','تحويل بنكي','كارت أونلاين','أخرى'];
 
 var fb=window.firebase,cfg=window.TIDY_FIREBASE;
@@ -113,7 +113,7 @@ function loginView(){
 }
 function noAccessView(){
   return '<div class="center"><div class="box">'+LOGO+'<h1>الحساب ده مش مالك منصة</h1>'+
-  '<p style="color:var(--muted)">سجلت دخول بـ <b dir="ltr">'+esc(S.user.email)+'</b> لكن مفيش صلاحية.</p>'+
+  '<p style="color:var(--muted)">سجلت دخول بـ <b dir="ltr">'+esc(S.user.email)+'</b> بس مفيش صلاحية.</p>'+
   '<p>عشان تفعّل الحساب: افتح Firebase Console ← Firestore ← ابدأ collection اسمه <code>platformAdmins</code> ← Document ID = الـ UID ده:</p>'+
   '<div class="cred" id="uidbox">'+esc(S.user.uid)+'</div>'+
   '<div class="row2"><button class="btn y" data-a="copyuid">نسخ الـ UID</button><button class="btn" data-a="logout">خروج</button></div></div></div>';
@@ -224,8 +224,8 @@ function modalView(){
   }
   if(m.type==='created'){
     var c=m.res;
-    var msg='أهلاً '+(c.owner||'')+' 👋 تم تجهيز حسابك في Tidy لـ "'+c.name+'".\nرابط الدخول: '+APP_URL+'\nالإيميل: '+c.email+'\nكلمة السر المؤقتة: '+c.pass+'\nتجربتك '+c.days+' يوم وتخلص '+c.until+'. غيّر كلمة السر بعد أول دخول. أي سؤال أنا معاك.';
-    return mshell('تم إنشاء العميل ✓','<p>كلمة السر بتظهر <b>مرة واحدة بس</b>. انسخ الرسالة وابعتها للعميل.</p>'+
+    var msg='أهلاً '+(c.owner||'')+' 👋 حسابك في Tidy جاهز لـ "'+c.name+'".\nرابط الدخول: '+APP_URL+'\nالإيميل: '+c.email+'\nكلمة السر المؤقتة: '+c.pass+'\nتجربتك '+c.days+' يوم وتخلص '+c.until+'. غيّر كلمة السر بعد أول دخول. أي سؤال أنا معاك.';
+    return mshell('اتعمل العميل ✓','<p>كلمة السر بتظهر <b>مرة واحدة بس</b>. انسخ الرسالة وابعتها للعميل.</p>'+
      (APP_LIVE?'':'<div class="note">⚠️ تطبيق العملاء متعدد العملاء لسه ما اتنشرش، فالرابط ده مش شغال لحد ما نخلص الخطوة الجاية. ده عميل تجريبي.</div>')+
      '<div class="cred" id="credbox">'+esc(msg)+'</div>'+
      '<div class="row2"><button class="btn y" data-a="copycred">نسخ الرسالة</button><a class="btn g" target="_blank" rel="noopener" href="'+esc(wa(c.phone,msg))+'">إرسال واتساب</a><button class="btn" data-a="mclose">تم</button></div>');
@@ -263,13 +263,13 @@ function mainViewHtml(){return S.isAdmin?mainView():''}
 function newTenant(f){
   var name=f.name.trim(),email=f.email.trim().toLowerCase(),phone=f.phone.trim();
   if(name.length<2)return merr('اكتب اسم المحل');
-  if(phone.replace(/\D/g,'').length<10)return merr('التليفون غير صحيح');
+  if(phone.replace(/\D/g,'').length<10)return merr('التليفون غلط');
   if(f.exist){
     var bt=document.getElementById('nsub');bt.disabled=true;merr('');
     var t0=now(),id0=slug(name);
     return db.doc('tenants/'+id0).set({name:name,plan:f.plan,status:'active',ownerName:f.owner.trim(),ownerEmail:email||null,ownerUid:null,phone:phone,notes:f.notes.trim(),trialStart:null,trialEnds:null,nextBilling:t0+30*DAY,paidTotal:0,existing:true,createdAt:fb.firestore.FieldValue.serverTimestamp(),leadId:null}).then(function(){S.tab='tenants';closeM();toast('اتضاف '+name+' كعميل نشط')}).catch(function(e){bt.disabled=false;merr('حصل خطأ: '+(e&&e.message||e))});
   }
-  if(!/^\S+@\S+\.\S+$/.test(email))return merr('الإيميل غير صحيح');
+  if(!/^\S+@\S+\.\S+$/.test(email))return merr('الإيميل غلط');
   var days=Math.max(1,Math.min(60,parseInt(f.days,10)||TRIAL_DAYS));
   var pass=genPass(),tid=slug(name);
   var btn=document.getElementById('nsub');btn.disabled=true;merr('');
@@ -293,7 +293,7 @@ function newTenant(f){
   }).catch(function(e){
     btn.disabled=false;
     var c=e&&e.code||'';
-    merr(c==='auth/email-already-in-use'?'الإيميل ده مسجل قبل كده. استخدم إيميل تاني.':c==='auth/weak-password'?'كلمة السر ضعيفة':c==='auth/operation-not-allowed'?'تسجيل الإيميل مقفول في Firebase Auth':c==='permission-denied'||/permission/i.test(e&&e.message||'')?(uid?'اتنشأ حساب الدخول لكن الكتابة اترفضت (راجع قواعد Firestore). الإيميل: '+email:'مفيش صلاحية (راجع قواعد Firestore)'):'حصل خطأ: '+(e&&e.message||e));
+    merr(c==='auth/email-already-in-use'?'الإيميل ده مسجل قبل كده. استخدم إيميل تاني.':c==='auth/weak-password'?'كلمة السر ضعيفة':c==='auth/operation-not-allowed'?'تسجيل الإيميل مقفول في Firebase Auth':c==='permission-denied'||/permission/i.test(e&&e.message||'')?(uid?'اتعمل حساب الدخول لكن الكتابة اترفضت (راجع قواعد Firestore). الإيميل: '+email:'مفيش صلاحية (راجع قواعد Firestore)'):'حصل خطأ: '+(e&&e.message||e));
     try{sec.delete&&sec.delete()}catch(x){}
   });
 }

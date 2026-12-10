@@ -38,7 +38,7 @@ function saveLead(data){
 /* ===== صفحة الطلب ===== */
 var of=$('#of');
 if(of){
-  var st={step:1,plan:'Pro',price:'599',pay:'إنستاباي',sending:false};
+  var st={step:1,plan:'Pro',price:'599',pay:'انستاباي',sending:false};
   var steps=$$('.st',of),dots=$$('#steps .stp');
   function show(n){
     st.step=n;
