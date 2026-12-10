@@ -149,7 +149,7 @@ function authView(){
   var su=S.mode==='signup',jn=S.mode==='join';
   var h='<div class="hero">'+LOGO+''+
    '<div class="box" style="max-width:none;margin-top:14px"><h1>'+(su?'ابدأ تجربتك المجانية':jn?'انضم كمدير لمحل':'أهلاً بيك تاني')+'</h1>'+
-   '<p class="lead">'+(su?'14 يوم كاملة من غير كارت بنك. بتبدأ بعد تأكيد إيميلك.':jn?'سجّل بنفس الإيميل اللي صاحب المحل بعتله الدعوة عليه، وبعد تأكيده هتدخل المحل.':'ادخل بإيميل وكلمة سر محلك.')+'</p>'+
+   '<p class="lead">'+(su?'14 يوم كاملة ببلاش. بتبدأ بعد تأكيد إيميلك.':jn?'سجّل بنفس الإيميل اللي صاحب المحل بعتله الدعوة عليه، وبعد تأكيده هتدخل المحل.':'ادخل بإيميل وكلمة سر محلك.')+'</p>'+
    '<div class="seg" role="tablist"><button type="button" class="'+(su?'on':'')+'" data-a="mode" data-v="signup">حساب جديد</button><button type="button" class="'+(su||jn?'':'on')+'" data-a="mode" data-v="login">دخول</button><button type="button" class="'+(jn?'on':'')+'" data-a="mode" data-v="join">انضم كمدير</button></div>'+
    '<form id="af" autocomplete="on" novalidate>';
   if(su){
