@@ -139,7 +139,7 @@ function refresh(){
 /* ---------- statement tab ---------- */
 const ST={present:'حاضر',absent:'غياب',leave:'إجازة بإذن',waived:'معفى',off:'إجازة أسبوعية',future:'',before:'',today:'النهارده'};
 function tabPayroll(){
-  sub();if(!ready())return '<div class="empty">جاري التحميل...</div>';
+  sub();if(!ready())return '<div class="empty cloading">جاري التحميل...</div>';
   if(!P.month)P.month=defMonth();
   loadRecs();
   const {esc}=T();const snap=P.months[P.month],locked=!!(snap&&snap.locked);
@@ -259,7 +259,7 @@ function coverForm(staffId,date){
 
 /* ---------- salaries & rules tab ---------- */
 function tabSet(){
-  sub();if(!ready())return '<div class="empty">جاري التحميل...</div>';
+  sub();if(!ready())return '<div class="empty cloading">جاري التحميل...</div>';
   const {esc,S}=T();const c=P.cfg;
   const f=(k,label,hint,step)=>'<label class="f">'+label+'<input class="inp num" type="number" inputmode="decimal" min="0" step="'+(step||'any')+'" data-pc="'+k+'" value="'+esc(c[k])+'">'+(hint?'<small>'+hint+'</small>':'')+'</label>';
   const list=S.staff.filter(s=>s.active!==false).sort((a,b)=>a.name.localeCompare(b.name,'ar'));

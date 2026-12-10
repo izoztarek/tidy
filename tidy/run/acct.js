@@ -43,7 +43,7 @@ function refresh(){
   const a=document.activeElement;if(a&&a.closest&&a.closest('#abody')&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))return;
   $('#abody').innerHTML=tabHTML(S.tab);
 }
-function tab(name){sub();return ready()?tabHTML(name):'<div class="empty">جاري التحميل...</div>'}
+function tab(name){sub();return ready()?tabHTML(name):'<div class="empty cloading">جاري التحميل...</div>'}
 function monthBar(){
   return '<div class="ctrl stp-row">'+T().monthStepper(A.month,fmtMonth(A.month),'data-aa="mprev"','data-aa="mnext"','data-aa="mpick"')+'</div>';
 }

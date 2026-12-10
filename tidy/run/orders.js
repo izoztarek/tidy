@@ -280,7 +280,7 @@ function newDraft(){
 }
 function tabOset(){
   const {S,esc,uid}=T();sub();
-  if(!O.cfgOk)return '<div class="empty">جاري التحميل...</div>';
+  if(!O.cfgOk)return '<div class="empty cloading">جاري التحميل...</div>';
   if(!O.draft)O.draft=newDraft();
   const d=O.draft;
   const base=location.origin+location.pathname;
