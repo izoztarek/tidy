@@ -135,7 +135,7 @@ const lastClosedToday=id=>S.att.filter(a=>a.staffId===id&&a.outAt&&a.date===S.to
 const brName=id=>{const b=(S.cfg.branches||[]).find(x=>x.id===id);return b?b.name:''};
 const shiftOf=id=>(S.cfg.shifts||[]).find(x=>x.id===id);
 /* تبديل الشيفت: staff.swaps = {'yyyy-mm-dd':{shift,off,with,withId}} بيغلب الشيفت ويوم الإجازة الأساسيين في اليوم ده بس */
-/* شيفت بمواعيد خاصة في يوم معين من الأسبوع: shift.days = {5:{start:'12:00',hours:11}} (5 = الجمعة) */
+/* شيفت بمواعيد خاصة في أي يوم من الأسبوع: shift.days = {5:{start:'12:00',hours:11}} (5 = الجمعة) */
 const DKI={bag:'<path d="M6 8h12l1 12H5L6 8zM9 8V6a3 3 0 016 0v2"/>',stock:'<path d="M3 9l9-5 9 5v10H3V9zM9 19v-6h6v6"/>',swap:'<path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>',rec:'<path d="M9 5h10v16H5V5h2M9 3h6v4H9zM9 12h6M9 16h4"/>',download:'<path d="M12 3v12m0 0l-4-4m4 4l4-4M5 19h14"/>',book:'<path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2V5zM4 19a2 2 0 012-2h13"/>',box:'<path d="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10"/>',check:'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/>',lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>'};
 const DKA={'who-cr':'data-xa="who-cr"','who-swap':'data-xa="who-swap"','who-rec':'data-xa="who-rec"','who-inv':'data-xa="who-inv"','who-leave':'data-xa="who-leave"',install:'data-act="install"','ba-open':'data-ba="open"','oa-open':'data-oa="open-order"',admin:'data-act="admin-login"'};
 function dk(k,ic,label){return '<button class="dk" '+DKA[k]+'><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+DKI[ic]+'</svg><span>'+label+'</span></button>'}
@@ -1105,7 +1105,7 @@ function newDraft(c){
   c=c||{};const al=c.alertOn||{};
   return{branches:(c.branches&&c.branches.length?c.branches:[{id:uid('b'),name:'الفرع الرئيسي'}]).map(b=>({id:b.id,name:b.name,lat:b.lat==null?null:b.lat,lng:b.lng==null?null:b.lng})),
     geoLock:!!c.geoLock,geoRadius:c.geoRadius==null?150:c.geoRadius,
-    shifts:(c.shifts&&c.shifts.length?c.shifts:[{id:uid('sh'),name:'صباحي',start:'09:00'},{id:uid('sh'),name:'مسائي',start:'17:00'}]).map(x=>{const f=x.days&&x.days[5]||{};return{id:x.id,name:x.name,start:x.start,fs:f.start||'',fh:f.hours||''}}),
+    shifts:(c.shifts&&c.shifts.length?c.shifts:[{id:uid('sh'),name:'صباحي',start:'09:00'},{id:uid('sh'),name:'مسائي',start:'17:00'}]).map(x=>({id:x.id,name:x.name,start:x.start,sd:Object.keys(x.days||{}).map(k=>({day:String(k),start:(x.days[k]||{}).start||'',hours:(x.days[k]||{}).hours||''}))})),
     grace:c.grace==null?10:c.grace,earlyMin:c.earlyMin==null?30:c.earlyMin,absentAfter:c.absentAfter==null?60:c.absentAfter,forgotHours:c.forgotHours==null?12:c.forgotHours,shiftHours:c.shiftHours==null?9:c.shiftHours,earlyTol:c.earlyTol==null?10:c.earlyTol,owners:Array.isArray(c.owners)?c.owners.join('، '):(c.owners||''),
     alertOn:{late:al.late!==false,early:al.early!==false,absent:al.absent!==false,forgot:al.forgot!==false},
     ntfyTopic:c.ntfyTopic||newTopic(),email:'',pw:'',pw2:''};
@@ -1131,9 +1131,12 @@ function cfgForm(setup,acct,tools){
       (d.shifts.length>1?'<button class="btn sm bad" data-act="cfg-del" data-l="shifts" data-i="'+i+'">شيل</button>':'')+'</div>').join('')+
     '<div><button class="btn sm" data-act="cfg-add" data-l="shifts">+ شيفت</button></div>'+
     num('shiftHours','عدد ساعات الوردية','بتتحسب منها نهاية الشيفت والإضافي.',16)+'</section>'+
-    '<section class="sec"><h3>شيفت يوم الجمعة</h3><small class="muted">سيب الخانات فاضية لو الجمعة زي باقي الأيام.</small>'+d.shifts.map((x,i)=>'<div class="line"><b>'+esc(x.name||'شيفت')+'</b>'+
-      '<label class="f">بيبدأ<input class="inp" type="time" data-list="shifts" data-i="'+i+'" data-f="fs" value="'+esc(x.fs||'')+'"></label>'+
-      '<label class="f">مدته (ساعات)<input class="inp num" type="number" min="1" max="16" step="0.5" data-list="shifts" data-i="'+i+'" data-f="fh" value="'+esc(x.fh||'')+'"></label></div>').join('')+'</section>'+
+    '<section class="sec"><h3>يوم بمواعيد خاصة</h3><small class="muted">لو شيفت ليه ميعاد أو مدة مختلفة في يوم معين (الجمعة، السبت، الحد أو أي يوم). سيبه من غير أيام لو كل الأيام زي بعض.</small>'+d.shifts.map((x,i)=>'<div class="sdbox"><b>'+esc(x.name||'شيفت')+'</b>'+
+      (x.sd||[]).map((r,j)=>'<div class="line"><label class="f">اليوم<select class="inp" data-sd="1" data-i="'+i+'" data-j="'+j+'" data-f="day">'+DAYS.map((n,k)=>'<option value="'+k+'"'+(String(r.day)===String(k)?' selected':'')+'>'+n+'</option>').join('')+'</select></label>'+
+        '<label class="f">بيبدأ<input class="inp" type="time" data-sd="1" data-i="'+i+'" data-j="'+j+'" data-f="start" value="'+esc(r.start||'')+'"></label>'+
+        '<label class="f">مدته (ساعات)<input class="inp num" type="number" min="1" max="16" step="0.5" data-sd="1" data-i="'+i+'" data-j="'+j+'" data-f="hours" value="'+esc(r.hours||'')+'"></label>'+
+        '<button class="btn sm bad" data-act="sd-del" data-i="'+i+'" data-j="'+j+'">شيل</button></div>').join('')+
+      '<div><button class="btn sm" data-act="sd-add" data-i="'+i+'">+ يوم خاص</button></div></div>').join('')+'</section>'+
     (setup?'':closedSec());
   const rules=
     '<section class="sec"><h3>التأخير والغياب</h3>'+num('grace','فترة السماح بالدقايق','الموظف مش بيتحسب متأخر لو حضر في الفترة دي بعد بداية الشيفت.',120)+
@@ -1173,9 +1176,15 @@ async function saveCfg(setup){
   const d=S.draft,err=m=>{const e=$('#c-err');if(e)e.textContent=m};
   const branches=d.branches.map(b=>({id:b.id,name:b.name.trim(),lat:b.lat==null?null:b.lat,lng:b.lng==null?null:b.lng})).filter(b=>b.name);
   if(!branches.length)return err('اكتب اسم فرع واحد على الأقل');
-  const shifts=d.shifts.map(x=>{const o={id:x.id,name:x.name.trim(),start:x.start},fs=x.fs||'',fh=Number(x.fh)||0;
-    if(fs||fh){const f={};if(fs)f.start=fs;if(fh)f.hours=fh;o.days={5:f}}return o}).filter(x=>x.name);
-  if(d.shifts.some(x=>(x.fs&&!/^\d{2}:\d{2}$/.test(x.fs))||(x.fh&&!(Number(x.fh)>=1&&Number(x.fh)<=16))))return err('بيانات شيفت الجمعة غلط (الوقت أو المدة بين 1 و 16 ساعة)');
+  let sdErr='';
+  const shifts=d.shifts.map(x=>{const o={id:x.id,name:x.name.trim(),start:x.start},days={};
+    (x.sd||[]).forEach(r=>{const st=r.start||'',h=Number(r.hours)||0;if(!st&&!h)return;
+      if(st&&!/^\d{2}:\d{2}$/.test(st))sdErr='وقت البداية في اليوم الخاص غلط';
+      if(h&&!(h>=1&&h<=16))sdErr='مدة اليوم الخاص بين 1 و 16 ساعة';
+      if(days[r.day]!=null)sdErr='يوم متكرر في نفس الشيفت ('+DAYS[Number(r.day)]+')';
+      const f={};if(st)f.start=st;if(h)f.hours=h;days[r.day]=f});
+    if(Object.keys(days).length)o.days=days;return o}).filter(x=>x.name);
+  if(sdErr)return err(sdErr);
   if(!shifts.length||shifts.some(x=>!/^\d{2}:\d{2}$/.test(x.start)))return err('كل شيفت محتاج اسم ووقت بداية');
   const grace=Number(d.grace),earlyMin=Number(d.earlyMin),absentAfter=Number(d.absentAfter),forgotHours=Number(d.forgotHours);
   if(!(grace>=0&&grace<=120))return err('فترة السماح بين 0 و 120 دقيقة');
@@ -1262,6 +1271,8 @@ document.addEventListener('click',async e=>{
     case 'cfg-add':{const l=t.dataset.l;S.draft[l].push(l==='branches'?{id:uid('b'),name:''}:{id:uid('sh'),name:'',start:'09:00'});S.view==='admin'?adminBody():render()}break;
     case 'cfg-loc':{const i=Number(t.dataset.i);t.disabled=true;
       getPos().then(p=>{const b=S.draft.branches[i];if(b){b.lat=p.lat;b.lng=p.lng}toast('اتحدد المكان (دقة ±'+Math.round(p.acc)+' م). اضغط حفظ');S.view==='admin'?adminBody():render()}).catch(er=>{t.disabled=false;toast(geoMsg(er))})}break;
+    case 'sd-add':{const x=S.draft.shifts[Number(t.dataset.i)];x.sd=x.sd||[];const used=x.sd.map(r=>String(r.day)),free=[5,6,0,1,2,3,4].find(n=>!used.includes(String(n)));x.sd.push({day:String(free==null?5:free),start:'',hours:''});S.view==='admin'?adminBody():render()}break;
+    case 'sd-del':{S.draft.shifts[Number(t.dataset.i)].sd.splice(Number(t.dataset.j),1);S.view==='admin'?adminBody():render()}break;
     case 'cfg-del':{S.draft[t.dataset.l].splice(Number(t.dataset.i),1);S.view==='admin'?adminBody():render()}break;
     case 'cfg-save':await saveCfg(!S.cfg);break;
   }
@@ -1275,6 +1286,7 @@ document.addEventListener('input',e=>{
   const t=e.target;
   if(t.id==='q'){S.search=t.value;fillGrid();return}
   if(t.id==='mq'){S.meSearch=t.value;meFill();return}
+  if(t.dataset.sd&&S.draft){const r=S.draft.shifts[Number(t.dataset.i)].sd[Number(t.dataset.j)];if(r)r[t.dataset.f]=t.value;return}
   if(t.dataset.list){S.draft[t.dataset.list][Number(t.dataset.i)][t.dataset.f]=t.value;return}
   if(t.dataset.k&&S.draft){S.draft[t.dataset.k]=t.value}
 });

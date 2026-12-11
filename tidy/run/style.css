@@ -1057,3 +1057,5 @@ html{scrollbar-gutter:stable}
 .side{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--surface)}
 body.kbd .side{display:none}
 body.kbd .sset-save{position:static}
+
+.sdbox{display:flex;flex-direction:column;gap:8px;padding:10px 0;border-top:1.5px dashed var(--line)}.sdbox:first-of-type{border-top:0}
