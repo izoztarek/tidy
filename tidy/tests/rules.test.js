@@ -134,9 +134,10 @@ describe('3) صاحب المحل ومديره على محله', () => {
 });
 
 describe('4) مالك المنصة', () => {
-  test('بيقرا ويكتب أي محل', async () => {
+  test('بيقرا ويعدّل أي محل (حالة/باقة)، لكن مايقراش مرتبات المحلات (خصوصية)', async () => {
     await ok(user('pa').doc('tenants/A').update({ status: 'active' }));
-    await ok(user('pa').doc('tenants/B/pay/p1').get());
+    await ok(user('pa').doc('tenants/B').get());
+    await no(user('pa').doc('tenants/B/pay/p1').get());
   });
   test('platformAdmins مفيهاش كتابة حتى لمالك المنصة', () => no(user('pa').doc('platformAdmins/x').set({ ok: true })));
   test('حد عادي مايبقاش مالك منصة', () => no(user('ownerA').doc('platformAdmins/ownerA').set({ ok: true })));
