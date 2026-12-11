@@ -35,12 +35,8 @@ TD.allow=function(tab){return TD.modOk(TABMOD[tab])};
 TD.locked=function(tab){var m=TABMOD[tab];if(!m||!TD.tenant)return false;return !TD.modOk(m)};
 var MODINFO={att:['الحضور والانصراف','Starter'],pay:['المرتبات والسلف والإجازات','Starter'],exp:['المصروفات','Starter'],inv:['المخزون والريسبي والصلاحية','Pro'],po:['أوامر الشراء وطلبات الفروع','Pro'],acc:['تقرير المحاسب','Business'],cmp:['مقارنة الفروع','Business']};
 var PRICE={Starter:299,Pro:599,Business:1199};
-TD.kioskUrl=function(){if(TD.kcode&&location.hostname==='use-tidy.com')return location.origin+'/k/'+TD.kcode;return location.origin+location.pathname.replace(/index\.html$/,'')+'?t='+encodeURIComponent(tid)};
-TD.linkCard=function(staff){var u=TD.kioskUrl().replace(/&/g,'&amp;').replace(/"/g,'&quot;'),n=staff.length;
-  return '<section class="sec"><h3>رابط الحضور لمحلك</h3><small class="muted">افتحه على تابلت المحل أو أي جهاز. الموظفين بيبصموا منه بالاسم والرقم السري.</small>'+
-   '<label class="f" style="margin-top:8px"><input id="tidy-link" class="inp" readonly dir="ltr" value="'+u+'"></label>'+
-   '<div class="actions"><button class="btn pri" data-tidy="copy">نسخ الرابط</button><a class="btn" href="'+u+'" target="_blank" rel="noopener">فتح شاشة الحضور</a><a class="btn" data-tidy="wa" href="https://wa.me/?text='+encodeURIComponent('رابط الحضور: '+TD.kioskUrl())+'" target="_blank" rel="noopener">إرسال واتساب</a>'+(n?'':'<button class="btn" data-act="tab" data-t="staff">+ ضيف أول موظف</button>')+'</div></section>';};
-document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-tidy=copy]');if(!b)return;var i=document.getElementById('tidy-link');if(!i)return;i.select();try{navigator.clipboard.writeText(i.value)}catch(x){try{document.execCommand('copy')}catch(y){}}b.textContent='اتنسخ ✓';setTimeout(function(){b.textContent='نسخ الرابط'},1500)});
+/* كارت ربط التابلت (بيتملّى من pairui.js) */
+TD.linkCard=function(staff){return '<div id="tidy-pair"></div>'+(staff.length?'':'<section class="sec"><div class="actions"><button class="btn" data-act="tab" data-t="staff">+ ضيف أول موظف</button></div></section>')};
 TD.upsell=function(tab){var m=TABMOD[tab],i=MODINFO[m]||['الميزة دي','Pro'];
   return '<section class="sec" style="max-width:520px;margin:6vh auto;text-align:center"><div style="width:76px;height:76px;margin:0 auto;display:grid;place-items:center;border-radius:50%;background:#FFE08A;border:2.5px solid #1B1416;box-shadow:3px 3px 0 #1B1416"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="#1B1416" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r=".6" fill="#1B1416"/></svg></div><h2 style="margin:8px 0">'+i[0]+'</h2><p class="muted">الميزة دي مش في باقتك الحالية ('+(TD.tenant&&TD.tenant.plan||'')+'). فعّلها بالترقية لباقة '+i[1]+' ('+PRICE[i[1]]+' ج/شهر)، وبياناتك وإعداداتك زي ما هي.</p><div class="actions" style="justify-content:center"><a class="btn pri" href="../app/?tab=bill&plan='+i[1]+'">رقّي لباقة '+i[1]+'</a></div></section>';};
 TD.modOf=function(tab){return TABMOD[tab]||''};
@@ -77,17 +73,21 @@ function bar(){
 }
 TD.init=function(realDb,fire){
   TD.onChange=fire;
-  try{realDb.collection('kiosks').where('tid','==',tid).onSnapshot(function(q){var c=q.docs[0]&&q.docs[0].id||null;if(c!==TD.kcode){TD.kcode=c;if(fire)fire()}},function(){})}catch(e){}
-  realDb.doc('tenants/'+tid+'/config/tidy').onSnapshot(function(d){TD.pub=d.exists?d.data():null;if(fire)fire()},function(){});
+  realDb.doc('tenants/'+tid+'/config/tidy').onSnapshot(function(d){TD.pub=d.exists?d.data():null;TD.pubReady=true;if(TD.isOwner&&TD.tenant)TD.sync(realDb);if(fire)fire()},function(){});
+};
+TD.sync=function(realDb){
+  var t=TD.tenant;if(!t||!TD.pubReady||TD.syncing)return;
+  var mods=PLANS[t.plan]||PLANS.Starter,cur=TD.pub;
+  if(!cur||cur.plan!==t.plan||JSON.stringify(cur.mods)!==JSON.stringify(mods)){TD.syncing=true;try{realDb.doc('tenants/'+tid+'/config/tidy').set({plan:t.plan,mods:mods,at:Date.now()}).catch(function(){}).then(function(){TD.syncing=false})}catch(e){TD.syncing=false}}
 };
 TD.start=function(realDb){
   if(TD.unsub)return;TD.isOwner=true;
+  try{if(window.TidyPair)window.TidyPair.init({db:realDb,tid:tid,uid:(firebase.auth().currentUser||{}).uid})}catch(e){}
   TD.unsub=realDb.doc('tenants/'+tid).onSnapshot(function(d){
     TD.tenant=d.exists?d.data():null;bar();
-    var t=TD.tenant;if(t){var mods=PLANS[t.plan]||PLANS.Starter,cur=TD.pub;
-      if(!cur||cur.plan!==t.plan||JSON.stringify(cur.mods)!==JSON.stringify(mods)){try{realDb.doc('tenants/'+tid+'/config/tidy').set({plan:t.plan,mods:mods,at:Date.now()}).catch(function(){})}catch(e){}}}
+    TD.sync(realDb);
     if(TD.onChange)TD.onChange();
   },function(){});
 };
-TD.stop=function(){if(TD.unsub){TD.unsub();TD.unsub=null}TD.isOwner=false;TD.tenant=null;bar()};
+TD.stop=function(){try{if(window.TidyPair)window.TidyPair.stop()}catch(e){}if(TD.unsub){TD.unsub();TD.unsub=null}TD.isOwner=false;TD.tenant=null;bar()};
 })();

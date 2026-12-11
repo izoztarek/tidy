@@ -188,6 +188,10 @@ function inval(kind){
 }
 function render(){
   if(!S.db){setApp(head()+'<div class="empty'+(S.cfgErr?'':' cloading')+'">'+esc(S.cfgErr||'جاري التحميل...')+'</div>');return}
+  if(S.needPair&&!S.isAdmin){
+    const noClk=h=>h.replace(/<div class="clock">.*?<\/div>/,'');
+    if(S.mgr){if($('#l-em'))return;setApp(noClk(head(false,'دخول المدير'))+'<div class="lgn lgn-page">'+loginForm(true)+'<div class="lgn-more"><button class="linkbtn" type="button" data-act="go-pair">ربط تابلت بكود</button></div></div>');bindLogin();return}
+    setApp(noClk(head(false,'ربط التابلت'))+'<div class="sec" style="max-width:440px;margin:10vh auto 0;text-align:center">'+tidyMark()+'<h2>التابلت ده مش مربوط بالمحل</h2><p class="muted">اطلب من المدير كود الربط (لوحة المدير ← الرئيسية ← ربط تابلت)، وبعدين اكتبه في الصفحة اللي هتفتح.</p><div class="actions" style="justify-content:center"><a class="btn pri lg" href="/tablet/">اكتب كود الربط</a></div><p><button class="linkbtn" data-act="go-mgr">أنا المدير، دخول</button></p></div>');return}
   if(!S.loaded.cfg){setApp(head()+'<div class="grid"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>');return}
   if(!S.cfg&&S.cfgErr){setApp(head()+'<div class="empty">'+esc(S.cfgErr)+'</div>');return}
   if(!S.cfg&&S.isAdmin&&S.fbUser&&window.TIDY&&window.TIDY.tenant&&!S.booting&&!S.bootTried){
@@ -521,7 +525,7 @@ function enterAdmin(restore){S.view='admin';S.tab='home';
 function logout(){
   S.view='kiosk';S.draft=null;S.isAdmin=false;closeModal();if(window.ThrillsCost)window.ThrillsCost.clear();if(window.ThrillsStock)window.ThrillsStock.clear();if(window.ThrillsPay)window.ThrillsPay.clear();if(window.ThrillsAcct)window.ThrillsAcct.clear();
   try{localStorage.removeItem('tidyrun.keep');localStorage.removeItem('tidyrun.admView');localStorage.removeItem('tidyrun.admTab')}catch(e){}
-  if(S.auth)S.auth.signOut().catch(()=>{});
+  if(S.auth){const paired=!!devCreds();S.auth.signOut().catch(()=>{}).then(()=>{if(paired)location.reload()})}
   render();
 }
 function authMsg(e){
@@ -564,7 +568,7 @@ function bindLogin(){
       const d=await S.db.doc('admins/'+cred.user.uid).get();
       if(!d.exists){await S.auth.signOut();err('الحساب ده مش حساب المدير');$('#l-go').disabled=false;return}
       S.isAdmin=true;S.adm.keep=keep;try{keep?localStorage.setItem('tidyrun.keep','1'):localStorage.removeItem('tidyrun.keep')}catch(e){}
-      subAlerts();closeModal();enterAdmin();
+      S.needPair=false;startData();subAlerts();closeModal();enterAdmin();
     }catch(e){err(authMsg(e));$('#l-go').disabled=false;const p=$('#l-pw');if(p){p.select&&p.select()}}
   };
 }
@@ -1206,6 +1210,8 @@ document.addEventListener('click',async e=>{
     case 'me-pick':mePick(t.dataset.id);break;
     case 'me-unbind':S.me=null;try{localStorage.removeItem('tidyrun.me')}catch(x){}render();break;
     case 'go-kiosk':S.meMode=false;render();break;
+    case 'go-mgr':S.mgr=true;render();break;
+    case 'go-pair':location.href='/tablet/';break;
     case 'pick':pick(t.dataset.id);break;
     case 'chip':S.branch=t.dataset.b;try{localStorage.setItem('tidyrun.branch',S.branch)}catch(x){}render();break;
     case 'admin-login':adminLogin();break;
@@ -1272,21 +1278,44 @@ async function boot(){
   if(!cfg||!cfg.apiKey||/PASTE|YOUR/i.test(cfg.apiKey)){S.cfgErr='لسه ما اتحطش إعداد Firebase. اتبع خطوات ملف README.';render();return}
   if(!window.firebase){S.cfgErr='مقدرتش أحمّل مكتبة Firebase. اتأكد من النت وافتح الصفحة تاني.';render();return}
   try{
-    firebase.initializeApp(cfg);S.db=firebase.firestore();S.auth=firebase.auth();if(window.TIDY)window.TIDY.init(S.db.__real,()=>{if((S.view==='admin'||S.view==='kiosk')&&!document.querySelector('#modal .sheet'))render()});
+    firebase.initializeApp(cfg);S.db=firebase.firestore();S.auth=firebase.auth();
     try{await S.db.enablePersistence({synchronizeTabs:true})}catch(e){}
   }catch(e){S.db=null;S.cfgErr='إعداد Firebase غلط. راجع firebase-config.js';render();return}
   S.auth.onAuthStateChanged(async u=>{
-    S.fbUser=u;if(S.settingUp)return;let adm=false;
-    if(u){try{const d=await S.db.doc('admins/'+u.uid).get();adm=d.exists}catch(e){}}
+    S.fbUser=u;if(S.settingUp)return;let adm=false,devOk=false;
+    if(u&&!u.isAnonymous){try{const d=await S.db.doc('admins/'+u.uid).get();adm=d.exists}catch(e){}}
     let keep=false;try{keep=localStorage.getItem('tidyrun.keep')==='1'}catch(e){}
-    if(u&&!adm){S.auth.signOut().catch(()=>{})}
-    S.isAdmin=adm;if(adm){S.adm.keep=keep;window.TIDY&&window.TIDY.start(S.db.__real)}else if(window.TIDY)window.TIDY.stop();
+    if(u&&!u.isAnonymous&&!adm){S.auth.signOut().catch(()=>{})}
+    if(u&&u.isAnonymous)devOk=await devCheck(u);
+    else if(!u){
+      /* مفيش حساب: لو الجهاز مربوط قبل كده بيدخل لوحده بحساب الجهاز */
+      const c=devCreds();
+      if(c&&window.TIDY&&c.tid===window.TIDY.tid){try{await S.auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);await S.auth.signInAnonymously();return}catch(e){}}
+    }
+    S.isAdmin=adm;S.needPair=!adm&&!devOk;
+    if(adm){S.adm.keep=keep;window.TIDY&&window.TIDY.start(S.db.__real)}else if(window.TIDY)window.TIDY.stop();
+    if(adm||devOk)startData();
     S.authReady=true;
     if(adm)subAlerts();
     else{if(window.ThrillsCost)window.ThrillsCost.clear();if(window.ThrillsStock)window.ThrillsStock.clear();if(window.ThrillsPay)window.ThrillsPay.clear();if(window.ThrillsAcct)window.ThrillsAcct.clear();if(unsubAlerts){unsubAlerts();unsubAlerts=null}S.alerts=[];if(S.view==='admin')S.view='kiosk'}
     if(adm&&keep&&S.view!=='admin'){let was=false;try{was=localStorage.getItem('tidyrun.admView')==='1'}catch(e){}if(was){if(document.querySelector('#modal .sheet'))closeModal();enterAdmin(true);return}}
     if(!(S.view==='admin'&&adm&&S.tab==='settings'&&$('#abody')))render();
   });
+}
+/* التابلت المربوط: بيانات الجهاز في localStorage، وحساب الجهاز (مجهول) متسجّل في tenants/{tid}/dauth */
+function devCreds(){try{const c=JSON.parse(localStorage.getItem('tidy.dev')||'null');return c&&c.tid&&c.dev&&c.secret?c:null}catch(e){return null}}
+async function devCheck(u){
+  const dd=S.db.doc('dauth/'+u.uid);
+  try{const d=await dd.get();if(d.exists)return true}
+  catch(e){return !!(e&&(e.code==='unavailable'||e.code==='failed-precondition'))||!navigator.onLine?!!devCreds():false}
+  const c=devCreds();if(!c||!window.TIDY||c.tid!==window.TIDY.tid)return false;
+  try{await dd.set({dev:c.dev,secret:c.secret,ts:firebase.firestore.FieldValue.serverTimestamp()});return true}
+  catch(e){if(e&&e.code==='permission-denied'){try{localStorage.removeItem('tidy.dev')}catch(x){}}return false}
+}
+/* اشتراكات البيانات: بتبدأ بس لما يكون فيه وصول (مدير أو تابلت مربوط) */
+function startData(){
+  if(S.dataOn)return;S.dataOn=true;
+  if(window.TIDY)window.TIDY.init(S.db.__real,()=>{if((S.view==='admin'||S.view==='kiosk')&&!document.querySelector('#modal .sheet'))render()});
   S.db.doc('config/main').onSnapshot(s=>{S.cfg=s.exists?s.data():null;S.loaded.cfg=true;S.cfgErr='';
     if(S.view==='admin'&&S.tab==='settings'&&S.cfg&&$('#abody'))return;
     render()},e=>{S.loaded.cfg=true;S.cfgErr=(e&&e.code==='permission-denied')?'مفيش صلاحية قراءة. لازم تنشر قواعد Firestore (ملف firestore.rules) من خطوات README.':'مفيش اتصال بقاعدة البيانات. اتأكد من النت.';render()});
