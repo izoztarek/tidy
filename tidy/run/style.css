@@ -1036,3 +1036,15 @@ html{scrollbar-gutter:stable}
 .sset-save .actions{margin:0}
 @media (max-width:899px){.sset-save{bottom:calc(76px + env(safe-area-inset-bottom,0px))}}
 @media (prefers-reduced-motion:reduce){.sgrp>summary::after{transition:none}}
+
+/* الإعدادات: نفس ستايل زرار الحفظ (حد غامق + ضل صلب) بلون تاني */
+.sgrp{border:2.5px solid var(--bd);border-radius:14px;box-shadow:3px 3px 0 var(--bd);background:var(--surface);overflow:hidden}
+.sgrp>summary{background:var(--mint);border-radius:0;color:var(--accent-ink)}
+.sgrp[open]>summary{border-bottom:2.5px solid var(--bd)}
+.sgrp>summary:hover{background:color-mix(in srgb,var(--mint) 82%,#fff)}
+.sgrp>summary:active{background:color-mix(in srgb,var(--mint) 90%,var(--bd))}
+.sgrp>summary::after{border-color:var(--bd)}
+.sg-s{color:color-mix(in srgb,var(--accent-ink) 78%,transparent)}
+.sg-b{padding-top:12px}
+.sg-b>.sec{background:var(--surface2);border:1.5px solid var(--line)}
+.sset-save{border:2.5px solid var(--bd);border-radius:14px;box-shadow:3px 3px 0 var(--bd)}
