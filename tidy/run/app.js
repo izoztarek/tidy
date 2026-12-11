@@ -1266,6 +1266,10 @@ document.addEventListener('click',async e=>{
     case 'cfg-save':await saveCfg(!S.cfg);break;
   }
 });
+/* الكيبورد مفتوح: نخفي الشريط الثابت وشريط التنقل السفلي عشان iOS ما يرعّش الصفحة */
+(function(){const isF=e=>e&&e.tagName&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName)&&!/^(checkbox|radio|button|submit)$/.test(e.type||'');let tm=0;
+  document.addEventListener('focusin',e=>{if(isF(e.target)){clearTimeout(tm);document.body.classList.add('kbd')}});
+  document.addEventListener('focusout',()=>{clearTimeout(tm);tm=setTimeout(()=>{if(!isF(document.activeElement))document.body.classList.remove('kbd')},120)});})();
 document.addEventListener('toggle',e=>{const t=e.target&&e.target.dataset;if(!t)return;if(t.adv)S.advOpen=e.target.open;if(t.g){S.setOpen=S.setOpen||{};S.setOpen[t.g]=e.target.open}},true);
 document.addEventListener('input',e=>{
   const t=e.target;
