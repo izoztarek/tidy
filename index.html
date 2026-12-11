@@ -75,9 +75,9 @@ document.getElementById('dm-reset').addEventListener('click',function(){st=[null
 var b=1,inv=0,emp=8;
 function calc(){
  var pl,why;
- if(b>=4||emp>30){pl='Business';why=b>=4?'عندك فروع كتير، وفيها مقارنة الفروع وتقرير المحاسب.':'عندك موظفين كتير، وفيها تقرير المحاسب ومقارنة الفروع.'}
- else if(b>1||emp>10||inv){pl='Pro';why=b>1?'لحد 3 فروع ولحد 30 موظف.':emp>10?'لحد 30 موظف.':'فيها المخزون والريسبي وأوامر الشراء.'}
- else{pl='Starter';why='فرع واحد ولحد 10 موظفين: الحضور والمرتبات والمصروفات.'}
+ if(b>=4||emp>6){pl='Business';why=b>=4?'عندك فروع كتير، وفيها مقارنة الفروع وتقرير المحاسب.':'موظفين من غير حد، وفيها تقرير المحاسب ومقارنة الفروع.'}
+ else if(b>1||emp>3||inv){pl='Pro';why=b>1?'لحد 3 فروع ولحد 6 موظفين.':emp>3?'لحد 6 موظفين.':'فيها المخزون والريسبي وأوامر الشراء.'}
+ else{pl='Starter';why='فرع واحد ولحد 3 موظفين: الحضور والمرتبات والمصروفات.'}
  document.getElementById('dm-plan').textContent=pl;document.getElementById('dm-why').textContent=why;
  document.getElementById('dm-price').textContent={Starter:'299',Pro:'599',Business:'1,199'}[pl];
  document.getElementById('dm-cta').textContent='ابدأ تجربة 14 يوم على '+pl}
