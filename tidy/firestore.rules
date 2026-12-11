@@ -98,22 +98,26 @@ service cloud.firestore {
                     && request.time < get(/databases/$(database)/documents/tenants/$(tid)).data.trialStart + duration.value(17, 'd'))));
       }
       function isAdmin() { return isMember(tid) && open(); }
+      // تابلت مربوط بكود من المدير (حساب مجهول مسجّل في dauth). بيقرا ويبصم بس، ومفيش وصول للمرتبات
+      function isDevice() { return signedIn() && exists(/databases/$(database)/documents/tenants/$(tid)/dauth/$(request.auth.uid)); }
+      function canRead() { return isMember(tid) || isDevice(); }
+      function dev() { return isDevice() && open(); }
       function nowMs() { return request.time.toMillis(); }
       function ms(v) { return v is number && v > nowMs() - 43200000 && v < nowMs() + 120000; }
 
       // ===== بيانات تطبيق المحل (نفس منطق قواعد Thrills، لكن جوه المحل) =====
       match /config/{doc} {
-        allow read: if true;
+        allow read: if canRead();
         allow write: if isAdmin();
       }
       match /staff/{id} {
-        allow read: if true;
+        allow read: if canRead();
         allow write: if isAdmin();
       }
 
       match /attendance/{id} {
-        allow read: if true;
-        allow create: if isAdmin() || open() && (
+        allow read: if canRead();
+        allow create: if isAdmin() || dev() && (
           request.resource.data.keys().hasOnly(['staffId','name','branch','date','inAt','outAt','shiftId','shiftStart','lateMin','manual','ts'])
           && request.resource.data.staffId is string
           && exists(/databases/$(database)/documents/tenants/$(tid)/staff/$(request.resource.data.staffId))
@@ -121,7 +125,7 @@ service cloud.firestore {
           && request.resource.data.manual == false
           && request.resource.data.ts == request.time
           && ms(request.resource.data.inAt));
-        allow update: if isAdmin() || open() && (
+        allow update: if isAdmin() || dev() && (
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['outAt','earlyLeave'])
           && (!('earlyLeave' in request.resource.data) || request.resource.data.earlyLeave == null
               || (request.resource.data.earlyLeave is map && request.resource.data.earlyLeave.keys().hasOnly(['to','rem'])
@@ -134,13 +138,13 @@ service cloud.firestore {
             || (resource.data.outAt != null && request.resource.data.outAt == null && nowMs() - resource.data.outAt < 240000)
           ));
         // تراجع عن الحضور (خلال 4 دقايق)
-        allow delete: if isAdmin() || open() && (resource.data.manual == false && nowMs() - resource.data.ts.toMillis() < 240000);
+        allow delete: if isAdmin() || dev() && (resource.data.manual == false && nowMs() - resource.data.ts.toMillis() < 240000);
       }
 
       // التنبيهات: أي جهاز يقدر يسجل تنبيه جديد مرة واحدة بس (منع التكرار)، والمدير بس هو اللي يقراها
       match /alerts/{id} {
         allow read: if isAdmin();
-        allow create: if open() && request.resource.data.keys().hasOnly(['kind','staffId','name','branch','msg','date','ts'])
+        allow create: if dev() && request.resource.data.keys().hasOnly(['kind','staffId','name','branch','msg','date','ts'])
                       && request.resource.data.kind in ['late','early','absent','forgot','test','stock']
                       && request.resource.data.msg is string && request.resource.data.msg.size() < 300
                       && request.resource.data.ts == request.time;
@@ -150,7 +154,7 @@ service cloud.firestore {
       // تقفيل اليوم والمصروفات والإعدادات: المدير بس يقرا. الكاشير على التابلت يقدر يعمل تقفيل جديد مرة واحدة لكل يوم (ويتسجل مصروفات الدرج)
       match /closings/{id} {
         allow read: if isAdmin();
-        allow create: if isAdmin() || open() && (
+        allow create: if isAdmin() || dev() && (
           id == request.resource.data.date + '_' + request.resource.data.branch
           && request.resource.data.keys().hasOnly(['date','branch','by','byId','pos','manualPos','file','opening','counted','withdrawn','expTotal','expected','diff','note','ts'])
           && request.resource.data.date is string && request.resource.data.date.size() == 10
@@ -163,7 +167,7 @@ service cloud.firestore {
       }
       match /expenses/{id} {
         allow read: if isAdmin();
-        allow create: if isAdmin() || open() && (
+        allow create: if isAdmin() || dev() && (
           request.resource.data.keys().hasOnly(['date','branch','cat','amount','supplier','note','from','closingId','by','ts'])
           && request.resource.data.from == 'drawer'
           && request.resource.data.amount is number && request.resource.data.amount > 0 && request.resource.data.amount < 100000
@@ -178,8 +182,8 @@ service cloud.firestore {
 
       // طلبات نواقص الأيس كريم: الفرع بيعمل طلب جديد، والمصنع/الفرع بيغيّروا الحالة بس (بالترتيب)، والمدير بس هو اللي يمسح
       match /orders/{id} {
-        allow read: if true;
-        allow create: if isAdmin() || open() && (
+        allow read: if canRead();
+        allow create: if isAdmin() || dev() && (
           request.resource.data.keys().hasOnly(['branch','branchName','by','items','note','urgent','status','ts'])
           && request.resource.data.status == 'new'
           && request.resource.data.branch is string && request.resource.data.branch.size() < 60
@@ -189,7 +193,7 @@ service cloud.firestore {
           && request.resource.data.note is string && request.resource.data.note.size() < 300
           && request.resource.data.urgent is bool
           && request.resource.data.ts == request.time);
-        allow update: if isAdmin() || open() && (
+        allow update: if isAdmin() || dev() && (
           (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','prepAt','sentAt','doneAt','cancelAt'])
             && (
               (resource.data.status == 'new' && request.resource.data.status in ['prep','sent','cancelled'])
@@ -208,14 +212,14 @@ service cloud.firestore {
 
       // كتاب الوصفات للباريستا (من غير أسعار تكلفة): الكل يقرا، المدير بس يكتب
       match /recipebook/{id} {
-        allow read: if true;
+        allow read: if canRead();
         allow write: if isAdmin();
       }
 
       // تبديل الشيفت: الموظف بيسجّل تبديل بينه وبين زميل (بيتطبّق فوراً)، والمدير بس هو اللي يلغيه أو يمسحه
       match /swapreqs/{id} {
-        allow read: if true;
-        allow create: if isAdmin() || open() && (
+        allow read: if canRead();
+        allow create: if isAdmin() || dev() && (
           request.resource.data.keys().hasOnly(['date','aId','aName','bId','bName','aNew','bNew','status','by','ts'])
           && request.resource.data.date is string && request.resource.data.date.size() == 10
           && request.resource.data.aId is string && request.resource.data.bId is string
@@ -233,8 +237,8 @@ service cloud.firestore {
 
       // طلبات الإجازة: الموظف بيبعت طلب (نوع من قايمة ثابتة، من غير نص حر)، والمدير بس هو اللي يوافق أو يرفض
       match /leavereqs/{id} {
-        allow read: if true;
-        allow create: if isAdmin() || open() && (
+        allow read: if canRead();
+        allow create: if isAdmin() || dev() && (
           request.resource.data.keys().hasOnly(['staffId','staffName','date','kind','status','by','ts'])
           && request.resource.data.staffId is string && request.resource.data.by == request.resource.data.staffId
           && exists(/databases/$(database)/documents/tenants/$(tid)/staff/$(request.resource.data.staffId))
@@ -248,8 +252,8 @@ service cloud.firestore {
 
       // الأجل: الموظف بيسجّل حاجة اشتراها من المحل (اسم + مبلغ) بعد ما يكتب رقمه السري، وبتتخصم من مرتبه تلقائي. المدير بس هو اللي يعدّل أو يشيل
       match /credits/{id} {
-        allow read: if true;
-        allow create: if isAdmin() || open() && (
+        allow read: if canRead();
+        allow create: if isAdmin() || dev() && (
           request.resource.data.keys().hasOnly(['staffId','staffName','item','amount','date','month','status','by','ts'])
           && request.resource.data.staffId is string && request.resource.data.by == request.resource.data.staffId
           && exists(/databases/$(database)/documents/tenants/$(tid)/staff/$(request.resource.data.staffId))
@@ -263,9 +267,47 @@ service cloud.firestore {
         allow update, delete: if isAdmin();
       }
 
+      // ربط التابلت: dauth = حساب الجهاز (مجهول) تابع للمحل. devices = الجهاز نفسه وسرّه (للمدير بس). الربط بكود من المدير، وبعده الجهاز بيسترجع نفسه بالسر لو الحساب اتغيّر
+      match /dauth/{uid} {
+        allow read: if isMember(tid) || (signedIn() && request.auth.uid == uid);
+        allow create: if signedIn() && request.auth.uid == uid
+          && request.auth.token.firebase.sign_in_provider == 'anonymous'
+          && request.resource.data.keys().hasOnly(['dev','secret','name','code','ts'])
+          && request.resource.data.dev is string && request.resource.data.dev.size() >= 16 && request.resource.data.dev.size() <= 40
+          && request.resource.data.secret is string && request.resource.data.secret.size() >= 24 && request.resource.data.secret.size() <= 64
+          && (!('name' in request.resource.data) || (request.resource.data.name is string && request.resource.data.name.size() <= 40))
+          && request.resource.data.ts == request.time
+          && (
+            // ربط جديد بكود صالح للمحل ده (الكود بيتمسح في نفس العملية)
+            (('code' in request.resource.data) && request.resource.data.code is string
+              && exists(/databases/$(database)/documents/pairs/$(request.resource.data.code))
+              && get(/databases/$(database)/documents/pairs/$(request.resource.data.code)).data.tid == tid
+              && get(/databases/$(database)/documents/pairs/$(request.resource.data.code)).data.createdAt + duration.value(10, 'm') > request.time
+              && existsAfter(/databases/$(database)/documents/tenants/$(tid)/devices/$(request.resource.data.dev)))
+            // استرجاع جهاز مربوط قبل كده بسرّه (مثلًا بعد خروج المدير)
+            || (!('code' in request.resource.data)
+              && exists(/databases/$(database)/documents/tenants/$(tid)/devices/$(request.resource.data.dev))
+              && get(/databases/$(database)/documents/tenants/$(tid)/devices/$(request.resource.data.dev)).data.secret == request.resource.data.secret));
+        allow update: if false;
+        allow delete: if isMember(tid);
+      }
+      match /devices/{did} {
+        allow read: if isMember(tid);
+        allow create: if signedIn() && request.resource.data.keys().hasOnly(['secret','name','createdAt'])
+          && request.resource.data.secret is string && request.resource.data.secret.size() >= 24 && request.resource.data.secret.size() <= 64
+          && (!('name' in request.resource.data) || (request.resource.data.name is string && request.resource.data.name.size() <= 40))
+          && request.resource.data.createdAt == request.time
+          && existsAfter(/databases/$(database)/documents/tenants/$(tid)/dauth/$(request.auth.uid))
+          && getAfter(/databases/$(database)/documents/tenants/$(tid)/dauth/$(request.auth.uid)).data.dev == did
+          && getAfter(/databases/$(database)/documents/tenants/$(tid)/dauth/$(request.auth.uid)).data.secret == request.resource.data.secret
+          && ('code' in getAfter(/databases/$(database)/documents/tenants/$(tid)/dauth/$(request.auth.uid)).data);
+        allow update: if false;
+        allow delete: if isMember(tid);
+      }
+
       // سجل الباريستا والموظف المثالي: الكل يقرا، المدير بس يكتب (من غير مرتبات)
       match /pub/{id} {
-        allow read: if true;
+        allow read: if canRead();
         allow write: if isAdmin();
       }
 
@@ -277,8 +319,8 @@ service cloud.firestore {
 
       // المخزون: الباريستا (من التابلت) بيسجّل استلام وهدر، والمدير بس هو اللي يقرا الحركات ويصحّح. سجل الحركات ثابت
       match /inv_batches/{id} {
-        allow read: if true;
-        allow create: if isAdmin() || open() && (
+        allow read: if canRead();
+        allow create: if isAdmin() || dev() && (
           request.resource.data.keys().hasOnly(['ingId','name','qty','qtyLeft','open','recv','exp','byId','byName','ts'])
           && request.resource.data.ingId is string && request.resource.data.name is string && request.resource.data.name.size() < 80
           && request.resource.data.qty is number && request.resource.data.qty > 0 && request.resource.data.qty < 10000000
@@ -286,20 +328,20 @@ service cloud.firestore {
           && request.resource.data.open == true
           && request.resource.data.byId is string && exists(/databases/$(database)/documents/tenants/$(tid)/staff/$(request.resource.data.byId))
           && request.resource.data.ts == request.time);
-        allow update: if isAdmin() || open() && (
+        allow update: if isAdmin() || dev() && (
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['qtyLeft','open'])
           && request.resource.data.qtyLeft is number && request.resource.data.qtyLeft >= 0
           && request.resource.data.qtyLeft < resource.data.qtyLeft
           && request.resource.data.open == (request.resource.data.qtyLeft > 0));
         // تراجع عن استلام غلط خلال 4 دقايق
-        allow delete: if isAdmin() || open() && nowMs() - resource.data.ts.toMillis() < 240000;
+        allow delete: if isAdmin() || dev() && nowMs() - resource.data.ts.toMillis() < 240000;
       }
       match /inv_cfg/{doc} { allow read, write: if isAdmin(); }
       match /inv_counts/{id} { allow read, write: if isAdmin(); }
       match /purchase_orders/{id} { allow read, write: if isAdmin(); }
       match /inv_moves/{id} {
         allow read: if isAdmin();
-        allow create: if isAdmin() || open() && (
+        allow create: if isAdmin() || dev() && (
           request.resource.data.keys().hasOnly(['type','ingId','name','qty','batchId','reason','date','exp','byId','byName','ts'])
           && request.resource.data.type in ['recv','waste','undo','used']
           && request.resource.data.qty is number && request.resource.data.qty > 0
@@ -352,6 +394,19 @@ service cloud.firestore {
         && request.resource.data.by == request.auth.token.email;
       allow read: if isPlatform() || (signedIn() && isMember(resource.data.tid));
       allow update, delete: if isPlatform();
+    }
+
+    // أكواد ربط التابلت: المدير بيعمل كود (8 حروف، صالح 10 دقايق)، والتابلت بيكتبه فيتربط وبيتمسح الكود. القراءة بالكود بس (مفيش list)
+    match /pairs/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if code.matches('^[2-9A-HJ-NP-Z]{8}$') && signedIn() && isMember(request.resource.data.tid)
+        && request.resource.data.keys().hasOnly(['tid','name','by','createdAt'])
+        && request.resource.data.by == request.auth.uid
+        && (!('name' in request.resource.data) || (request.resource.data.name is string && request.resource.data.name.size() <= 40))
+        && request.resource.data.createdAt == request.time;
+      allow update: if false;
+      allow delete: if signedIn();
     }
 
     // دعوات المديرين: المالك بس ينشئ ويلغي، والمدعو يقرا دعوته (بإيميله المتأكد) ويستهلكها وهو بينضم. حد أقصى 3 على الواجهة

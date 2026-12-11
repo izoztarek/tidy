@@ -25,6 +25,10 @@ after(async () => { await env.cleanup(); });
 // مستخدمين
 const anon = () => env.unauthenticatedContext().firestore();
 const user = (uid, extra = {}) => env.authenticatedContext(uid, { email: uid + '@x.com', email_verified: true, ...extra }).firestore();
+// تابلت مربوط: حساب مجهول مسجّل في dauth (متزرع في الـ seed)
+const devCtx = (tid) => env.authenticatedContext('devuid' + tid, { firebase: { sign_in_provider: 'anonymous' } }).firestore();
+const devA = () => devCtx('A'); const devB = () => devCtx('B'); const devE = () => devCtx('E');
+const anonUser = (uid) => env.authenticatedContext(uid, { firebase: { sign_in_provider: 'anonymous' } }).firestore();
 const unver = (uid) => env.authenticatedContext(uid, { email: uid + '@x.com', email_verified: false }).firestore();
 
 beforeEach(async () => {
@@ -52,6 +56,12 @@ beforeEach(async () => {
     await db.doc('tenants/E').set({ name: 'منتهي', status: 'trial', plan: 'Starter', trialStart: old });
     await db.doc('tenants/E/members/ownerE').set({ role: 'owner', email: 'ownerE@x.com' });
     await db.doc('tenants/E/staff/sE').set({ name: 'موظف E' });
+    for (const t of ['A', 'B', 'E']) {
+      await db.doc(`tenants/${t}/devices/dev${t}0123456789abcdef`).set({ secret: 'secret-' + t + '-0123456789abcdefghij', name: 'تابلت' });
+      await db.doc(`tenants/${t}/dauth/devuid${t}`).set({ dev: `dev${t}0123456789abcdef`, secret: 'secret-' + t + '-0123456789abcdefghij', ts: now });
+    }
+    await db.doc('pairs/GOODCODE').set({ tid: 'A', name: 'x', by: 'ownerA', createdAt: now });
+    await db.doc('pairs/OLDCODE2').set({ tid: 'A', by: 'ownerA', createdAt: firebase.firestore.Timestamp.fromMillis(Date.now() - 11 * 60000) });
     // سجل حضور قديم (أقدم من 4 دقايق) وحديث
     await db.doc('tenants/A/attendance/old1').set({ staffId: 'sA', name: 'x', date: '2026-12-01', inAt: Date.now() - 3600000, outAt: null, manual: false, ts: firebase.firestore.Timestamp.fromMillis(Date.now() - 3600000) });
     await db.doc('tenants/A/kioskdummy/x').set({ a: 1 });
@@ -87,10 +97,18 @@ describe('1) غريب (من غير تسجيل دخول)', () => {
     await no(anon().doc('tenants/A/config/x').set({ a: 1 }));
     await no(anon().doc('tenants/A/pub/sA').set({ ff: 99 }));
   });
-  test('بيقرا staff/config/pub/attendance/credits — مقصود للتابلت', async () => {
-    await ok(anon().doc('tenants/A/staff/sA').get());
-    await ok(anon().doc('tenants/A/attendance/old1').get());
-    await ok(anon().doc('tenants/A/credits/c1').get());
+  test('مايقراش الموظفين ولا الحضور ولا الأجل ولا الإعدادات (التابلت لازم يتربط بكود)', async () => {
+    for (const p of ['staff/sA', 'attendance/old1', 'credits/c1', 'config/main', 'pub/sA', 'orders/o1', 'leavereqs/l1', 'swapreqs/w1', 'recipebook/r1', 'inv_batches/b1'])
+      await no(anon().doc('tenants/A/' + p).get());
+  });
+  test('مايكتبش حضور ولا أجل ولا طلبات', async () => {
+    await no(anon().collection('tenants/A/attendance').add(att()));
+    await no(anon().collection('tenants/A/credits').add(cr()));
+  });
+  test('حساب مجهول مش مربوط: ماقراش ولا كتب', async () => {
+    await no(anonUser('stranger').doc('tenants/A/staff/sA').get());
+    await no(anonUser('stranger').collection('tenants/A/attendance').add(att()));
+    await no(anonUser('stranger').collection('tenants/A/credits').add(cr()));
   });
 });
 
@@ -107,7 +125,7 @@ describe('2) عزل المحلات: مالك B ومدير B على بيانات 
   test('ownerB مايعملش دعوة لمحل A', () => no(user('ownerB').doc('invites/v@x.com').set({ tid: 'A', email: 'v@x.com', role: 'manager', by: 'ownerB', createdAt: TS() })));
   test('ownerB مايعملش payReq لمحل A', () => no(user('ownerB').doc('payReqs/n1').set({ tid: 'A', plan: 'Pro', amount: 599, months: 1, method: 'InstaPay', ref: 'x', status: 'pending', createdAt: TS(), by: 'ownerB@x.com' })));
   test('ownerB مايقراش payReq بتاع A', () => no(user('ownerB').doc('payReqs/r1').get()));
-  test('حضور في B بموظف من A (مش موجود في B) مرفوض', () => no(anon().doc('tenants/B/attendance/n1').set(att({ staffId: 'sA' }))));
+  test('حضور في B بموظف من A (مش موجود في B) مرفوض', () => no(devB().doc('tenants/B/attendance/n1').set(att({ staffId: 'sA' }))));
   test('مدير B مايقراش مرتبات A', () => no(user('mgrB').doc('tenants/A/pay/p1').get()));
 });
 
@@ -144,51 +162,51 @@ describe('4) مالك المنصة', () => {
 });
 
 describe('5) الأجل (credits) من التابلت', () => {
-  test('طلب سليم ينجح', () => ok(anon().collection('tenants/A/credits').add(cr())));
-  test('مبلغ فوق 2000 مرفوض', () => no(anon().collection('tenants/A/credits').add(cr({ amount: 5000 }))));
+  test('طلب سليم ينجح', () => ok(devA().collection('tenants/A/credits').add(cr())));
+  test('مبلغ فوق 2000 مرفوض', () => no(devA().collection('tenants/A/credits').add(cr({ amount: 5000 }))));
   test('مبلغ صفر أو سالب مرفوض', async () => {
-    await no(anon().collection('tenants/A/credits').add(cr({ amount: 0 })));
-    await no(anon().collection('tenants/A/credits').add(cr({ amount: -10 })));
+    await no(devA().collection('tenants/A/credits').add(cr({ amount: 0 })));
+    await no(devA().collection('tenants/A/credits').add(cr({ amount: -10 })));
   });
   test('بند فاضي أو أطول من 60 مرفوض', async () => {
-    await no(anon().collection('tenants/A/credits').add(cr({ item: '' })));
-    await no(anon().collection('tenants/A/credits').add(cr({ item: 'x'.repeat(61) })));
+    await no(devA().collection('tenants/A/credits').add(cr({ item: '' })));
+    await no(devA().collection('tenants/A/credits').add(cr({ item: 'x'.repeat(61) })));
   });
-  test('حقل زيادة مرفوض', () => no(anon().collection('tenants/A/credits').add(cr({ paid: true }))));
-  test('status غير open مرفوض', () => no(anon().collection('tenants/A/credits').add(cr({ status: 'paid' }))));
-  test('by مختلف عن staffId مرفوض', () => no(anon().collection('tenants/A/credits').add(cr({ by: 'someoneElse' }))));
-  test('موظف مش موجود في المحل مرفوض', () => no(anon().collection('tenants/A/credits').add(cr({ staffId: 'sB', by: 'sB' }))));
-  test('ts مزوّر مرفوض', () => no(anon().collection('tenants/A/credits').add(cr({ ts: firebase.firestore.Timestamp.fromMillis(1) }))));
+  test('حقل زيادة مرفوض', () => no(devA().collection('tenants/A/credits').add(cr({ paid: true }))));
+  test('status غير open مرفوض', () => no(devA().collection('tenants/A/credits').add(cr({ status: 'paid' }))));
+  test('by مختلف عن staffId مرفوض', () => no(devA().collection('tenants/A/credits').add(cr({ by: 'someoneElse' }))));
+  test('موظف مش موجود في المحل مرفوض', () => no(devA().collection('tenants/A/credits').add(cr({ staffId: 'sB', by: 'sB' }))));
+  test('ts مزوّر مرفوض', () => no(devA().collection('tenants/A/credits').add(cr({ ts: firebase.firestore.Timestamp.fromMillis(1) }))));
   test('تعديل أو مسح من التابلت مرفوض', async () => {
-    await no(anon().doc('tenants/A/credits/c1').update({ amount: 1 }));
-    await no(anon().doc('tenants/A/credits/c1').delete());
+    await no(devA().doc('tenants/A/credits/c1').update({ amount: 1 }));
+    await no(devA().doc('tenants/A/credits/c1').delete());
   });
   test('المدير بيعدّل ويمسح', async () => {
     await ok(user('ownerA').doc('tenants/A/credits/c1').update({ amount: 1 }));
     await ok(user('ownerA').doc('tenants/A/credits/c1').delete());
   });
-  test('محل منتهي: الأجل مقفول', () => no(anon().collection('tenants/E/credits').add(cr({ staffId: 'sE', by: 'sE' }))));
+  test('محل منتهي: الأجل مقفول', () => no(devE().collection('tenants/E/credits').add(cr({ staffId: 'sE', by: 'sE' }))));
 });
 
 describe('6) الحضور من التابلت', () => {
-  test('حضور سليم ينجح', () => ok(anon().collection('tenants/A/attendance').add(att())));
-  test('manual=true مرفوض', () => no(anon().collection('tenants/A/attendance').add(att({ manual: true }))));
-  test('outAt مش null عند الإنشاء مرفوض', () => no(anon().collection('tenants/A/attendance').add(att({ outAt: Date.now() }))));
-  test('وقت حضور بعيد (من يومين) مرفوض', () => no(anon().collection('tenants/A/attendance').add(att({ inAt: Date.now() - 2 * DAY }))));
-  test('وقت حضور في المستقبل مرفوض', () => no(anon().collection('tenants/A/attendance').add(att({ inAt: Date.now() + 3600000 }))));
-  test('حقل زيادة مرفوض', () => no(anon().collection('tenants/A/attendance').add(att({ salary: 1 }))));
-  test('انصراف سليم على سجل مفتوح ينجح', () => ok(anon().doc('tenants/A/attendance/old1').update({ outAt: Date.now() })));
+  test('حضور سليم ينجح', () => ok(devA().collection('tenants/A/attendance').add(att())));
+  test('manual=true مرفوض', () => no(devA().collection('tenants/A/attendance').add(att({ manual: true }))));
+  test('outAt مش null عند الإنشاء مرفوض', () => no(devA().collection('tenants/A/attendance').add(att({ outAt: Date.now() }))));
+  test('وقت حضور بعيد (من يومين) مرفوض', () => no(devA().collection('tenants/A/attendance').add(att({ inAt: Date.now() - 2 * DAY }))));
+  test('وقت حضور في المستقبل مرفوض', () => no(devA().collection('tenants/A/attendance').add(att({ inAt: Date.now() + 3600000 }))));
+  test('حقل زيادة مرفوض', () => no(devA().collection('tenants/A/attendance').add(att({ salary: 1 }))));
+  test('انصراف سليم على سجل مفتوح ينجح', () => ok(devA().doc('tenants/A/attendance/old1').update({ outAt: Date.now() })));
   test('تعديل الاسم أو الحضور مرفوض', async () => {
-    await no(anon().doc('tenants/A/attendance/old1').update({ name: 'hack' }));
-    await no(anon().doc('tenants/A/attendance/old1').update({ inAt: Date.now() }));
-    await no(anon().doc('tenants/A/attendance/old1').update({ lateMin: 0 }));
+    await no(devA().doc('tenants/A/attendance/old1').update({ name: 'hack' }));
+    await no(devA().doc('tenants/A/attendance/old1').update({ inAt: Date.now() }));
+    await no(devA().doc('tenants/A/attendance/old1').update({ lateMin: 0 }));
   });
-  test('مسح سجل قديم من التابلت مرفوض', () => no(anon().doc('tenants/A/attendance/old1').delete()));
+  test('مسح سجل قديم من التابلت مرفوض', () => no(devA().doc('tenants/A/attendance/old1').delete()));
   test('المدير بيعدّل ويمسح', async () => {
     await ok(user('ownerA').doc('tenants/A/attendance/old1').update({ name: 'تعديل', manual: true }));
     await ok(user('ownerA').doc('tenants/A/attendance/old1').delete());
   });
-  test('محل منتهي: الحضور مقفول', () => no(anon().collection('tenants/E/attendance').add(att({ staffId: 'sE' }))));
+  test('محل منتهي: الحضور مقفول', () => no(devE().collection('tenants/E/attendance').add(att({ staffId: 'sE' }))));
   test('محل منتهي: المدير كمان مقفول عليه الكتابة', () => no(user('ownerE').doc('tenants/E/staff/new').set({ name: 'x' })));
 });
 
@@ -264,5 +282,110 @@ describe('8) باقي المجموعات', () => {
     await ok(user('ownerA').doc('tenants/A/audit/new').set({ what: 'y' }));
     await no(user('ownerA').doc('tenants/A/audit/u1').update({ what: 'z' }));
     await no(user('ownerA').doc('tenants/A/audit/u1').delete());
+  });
+});
+
+
+describe('9) ربط التابلت بكود', () => {
+  const newPair = (over = {}) => ({ tid: 'A', name: 'تابلت الكاشير', by: 'ownerA', createdAt: TS(), ...over });
+  const secret = 'S' + 'x'.repeat(30);
+  const devId = 'NEWDEV' + 'a'.repeat(14);
+  const pairBatch = (db, uid, code, over = {}, dOver = {}) => {
+    const b = db.batch();
+    b.set(db.doc(`tenants/A/dauth/${uid}`), { dev: devId, secret, name: 'تابلت', code, ts: TS(), ...over });
+    b.set(db.doc(`tenants/A/devices/${devId}`), { secret, name: 'تابلت', createdAt: TS(), ...dOver });
+    b.delete(db.doc('pairs/' + code));
+    return b.commit();
+  };
+
+  test('المدير بيعمل كود صالح', () => ok(user('ownerA').doc('pairs/ABCDEFGH').set(newPair())));
+  test('كود بحقل exp مزوّر أو createdAt مزوّر مرفوض', async () => {
+    await no(user('ownerA').doc('pairs/ABCDEFGH').set(newPair({ exp: 1 })));
+    await no(user('ownerA').doc('pairs/ABCDEFGH').set(newPair({ createdAt: firebase.firestore.Timestamp.fromMillis(Date.now() + DAY) })));
+  });
+  test('كود غلط الشكل مرفوض (حروف صغيرة أو 0/O/1/I)', async () => {
+    await no(user('ownerA').doc('pairs/abcdefgh').set(newPair()));
+    await no(user('ownerA').doc('pairs/ABCD0EFG').set(newPair()));
+    await no(user('ownerA').doc('pairs/ABC').set(newPair()));
+  });
+  test('غير عضو مايعملش كود لمحل A', async () => {
+    await no(user('ownerB').doc('pairs/ABCDEFGH').set(newPair({ by: 'ownerB' })));
+    await no(anonUser('x').doc('pairs/ABCDEFGH').set(newPair({ by: 'x' })));
+  });
+  test('get بالكود للمسجّل فقط، و list ممنوع', async () => {
+    await ok(anonUser('x').doc('pairs/GOODCODE').get());
+    await no(anon().doc('pairs/GOODCODE').get());
+    await no(anonUser('x').collection('pairs').get());
+  });
+  test('ربط بكود صالح ينجح (dauth + devices + مسح الكود)', () => ok(pairBatch(anonUser('newtab'), 'newtab', 'GOODCODE')));
+  test('بعد الربط الجهاز بيقرا ويبصم', async () => {
+    await pairBatch(anonUser('newtab'), 'newtab', 'GOODCODE');
+    const d = anonUser('newtab');
+    await ok(d.doc('tenants/A/staff/sA').get());
+    await ok(d.collection('tenants/A/attendance').add(att()));
+    await no(d.doc('tenants/A/pay/p1').get());
+    await no(d.doc('tenants/B/staff/sB').get());
+  });
+  test('الكود بيتحرق: مايتستخدمش مرتين', async () => {
+    await pairBatch(anonUser('newtab'), 'newtab', 'GOODCODE');
+    await no(pairBatch(anonUser('second'), 'second', 'GOODCODE', {}, {}));
+  });
+  test('كود منتهي مرفوض', () => no(pairBatch(anonUser('newtab'), 'newtab', 'OLDCODE2')));
+  test('كود محل A مايربطش جهاز على محل B', async () => {
+    const db = anonUser('newtab'), b = db.batch();
+    b.set(db.doc(`tenants/B/dauth/newtab`), { dev: devId, secret, code: 'GOODCODE', ts: TS() });
+    b.set(db.doc(`tenants/B/devices/${devId}`), { secret, createdAt: TS() });
+    await no(b.commit());
+  });
+  test('كود مش موجود مرفوض', () => no(pairBatch(anonUser('newtab'), 'newtab', 'NOPENOPE')));
+  test('سرّ مختلف بين dauth و devices مرفوض', () => no(pairBatch(anonUser('newtab'), 'newtab', 'GOODCODE', { secret: 'T' + 'y'.repeat(30) })));
+  test('dauth بحساب غير مجهول (مدير) مرفوض', async () => {
+    await no(pairBatch(user('ownerA'), 'ownerA', 'GOODCODE'));
+  });
+  test('dauth بدون كود وبدون جهاز مسجّل مرفوض', async () => {
+    await no(anonUser('x').doc('tenants/A/dauth/x').set({ dev: devId, secret, ts: TS() }));
+  });
+  test('تسجيل dauth لحساب غير حسابي مرفوض', async () => {
+    await no(anonUser('x').doc('tenants/A/dauth/someoneElse').set({ dev: devId, secret, code: 'GOODCODE', ts: TS() }));
+  });
+  test('جهاز مربوط بيسترجع نفسه بالسرّ بعد خروج المدير', async () => {
+    await ok(anonUser('afterLogout').doc('tenants/A/dauth/afterLogout').set({ dev: 'devA0123456789abcdef', secret: 'secret-A-0123456789abcdefghij', ts: TS() }));
+  });
+  test('استرجاع بسرّ غلط مرفوض', async () => {
+    await no(anonUser('bad').doc('tenants/A/dauth/bad').set({ dev: 'devA0123456789abcdef', secret: 'wrong-secret-0123456789abcdefghij', ts: TS() }));
+  });
+  test('استرجاع جهاز اتفصل (devices اتمسح) مرفوض', async () => {
+    await ok(user('ownerA').doc('tenants/A/devices/devA0123456789abcdef').delete());
+    await ok(user('ownerA').doc('tenants/A/dauth/devuidA').delete());
+    await no(devA().doc('tenants/A/staff/sA').get());
+    await no(anonUser('afterRevoke').doc('tenants/A/dauth/afterRevoke').set({ dev: 'devA0123456789abcdef', secret: 'secret-A-0123456789abcdefghij', ts: TS() }));
+  });
+  test('جهاز محل A مايستخدمش سرّه على محل B', async () => {
+    await no(anonUser('cross').doc('tenants/B/dauth/cross').set({ dev: 'devA0123456789abcdef', secret: 'secret-A-0123456789abcdefghij', ts: TS() }));
+  });
+  test('الجهاز مايقراش devices ولا dauth ولا الأكواد', async () => {
+    await no(devA().doc('tenants/A/devices/devA0123456789abcdef').get());
+    await no(devA().collection('tenants/A/dauth').get());
+    await no(devA().collection('pairs').get());
+  });
+  test('المدير بيقرا ويفصل الأجهزة، والمدير التاني من محل تاني لأ', async () => {
+    await ok(user('ownerA').collection('tenants/A/devices').get());
+    await ok(user('ownerA').collection('tenants/A/dauth').get());
+    await no(user('ownerB').collection('tenants/A/devices').get());
+    await no(user('ownerB').doc('tenants/A/dauth/devuidA').delete());
+  });
+  test('الجهاز مايقدرش يحدّث أو يمسح devices/dauth', async () => {
+    await no(devA().doc('tenants/A/devices/devA0123456789abcdef').update({ name: 'x' }));
+    await no(devA().doc('tenants/A/devices/devA0123456789abcdef').delete());
+    await no(devA().doc('tenants/A/dauth/devuidA').delete());
+  });
+  test('الجهاز بيبصم على محله بس (مش B)', async () => {
+    await no(devA().collection('tenants/B/attendance').add(att({ staffId: 'sB' })));
+    await ok(devA().collection('tenants/A/attendance').add(att()));
+  });
+  test('الجهاز مايكتبش في staff ولا config ولا pub', async () => {
+    await no(devA().doc('tenants/A/staff/new').set({ name: 'x' }));
+    await no(devA().doc('tenants/A/config/x').set({ a: 1 }));
+    await no(devA().doc('tenants/A/pub/x').set({ a: 1 }));
   });
 });
