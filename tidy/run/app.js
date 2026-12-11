@@ -1156,7 +1156,7 @@ function cfgForm(setup,acct,tools){
   }
   const nav=setup?'':'<nav class="sset-nav" aria-label="أقسام الإعدادات"><div class="chips">'+G.map(x=>'<button type="button" class="chip" data-act="set-go" data-g="'+x[0]+'">'+x[1]+'</button>').join('')+'</div></nav>';
   return nav+G.map(x=>grp(x[0],x[1],x[2],x[3])).join('')+
-    '<div class="sset-save"><div class="err" id="c-err"></div><div class="actions"><button class="btn pri" data-act="cfg-save" id="c-save">'+(setup?'ابدأ':'حفظ الإعدادات')+'</button></div></div>';
+    '<div class="sset-save'+(setup?' sset-setup':'')+'"><div class="err" id="c-err"></div><div class="actions"><button class="btn pri" data-act="cfg-save" id="c-save">'+(setup?'ابدأ':'حفظ الإعدادات')+'</button></div></div><div class="sset-gap"></div>';
 }
 function closedInner(){
   const today=dkey(Date.now()),from=addDays(today,-45),list=[...S.closed].filter(k=>k>=from).sort();
