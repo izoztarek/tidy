@@ -165,7 +165,9 @@ function authView(){
   h+='<div class="err" id="aerr" role="alert">'+esc(S.msg)+'</div>'+
      '<button class="btn dark" style="width:100%" type="submit"'+(S.busy?' disabled':'')+'>'+(su?'ابدأ التجربة':jn?'سجّل وانضم':'دخول')+'</button>'+
      (su||jn?'':'<p style="text-align:center;margin:12px 0 0"><button type="button" class="lnk" style="background:none;border:0;cursor:pointer;font:inherit;color:var(--acc-t);font-weight:600" data-a="forgot">نسيت كلمة السر؟</button></p>')+
-     '</form></div></div>';
+     '</form>'+
+     (su||jn?'':'<div style="margin-top:16px;padding-top:14px;border-top:2px dashed var(--line,#d9d2c5);text-align:center"><small class="muted" style="display:block;margin-bottom:8px">قدام تابلت المحل؟</small><a class="btn s" href="/tablet/" style="display:inline-flex;gap:6px;align-items:center;text-decoration:none">ربط تابلت بكود</a></div>')+
+     '</div></div>';
   return h;
 }
 function fld(l,id,v,ex){return '<div class="fld"><label for="'+id+'">'+l+'</label><input id="'+id+'" value="'+esc(v||'')+'" '+(ex||'')+'></div>'}

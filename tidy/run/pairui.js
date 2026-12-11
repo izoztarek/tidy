@@ -3,7 +3,7 @@
 (function(){
 'use strict';
 var AL='23456789ABCDEFGHJKLMNPQRSTUVWXYZ',LIFE=10*60000;
-var C=null,pairUn=null,st={code:null,at:0,used:false,name:'',devs:[],busy:false,err:'',rev:null},unsubs=[],tick=null;
+var C=null,pairUn=null,st={code:null,at:0,used:false,name:'',devs:[],devsReady:false,open:false,busy:false,err:'',rev:null},unsubs=[],tick=null;
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function mkCode(){var a=new Uint8Array(8),o='';(window.crypto||window.msCrypto).getRandomValues(a);for(var i=0;i<8;i++)o+=AL[a[i]%32];return o}
 function fmtD(ms){try{return new Date(ms).toLocaleDateString('ar-EG',{day:'numeric',month:'short'})}catch(e){return ''}}
@@ -12,7 +12,12 @@ function el(){return document.getElementById('tidy-pair')}
 function left(){return st.code&&!st.used?Math.max(0,st.at+LIFE-Date.now()):0}
 function mmss(x){var s=Math.ceil(x/1000);return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2)}
 function html(){
-  var l=left(),h='<section class="sec"><h3>ربط تابلت المحل</h3><small class="muted">افتح <b dir="ltr">use-tidy.com/tablet</b> على تابلت المحل واكتب الكود. الكود بيشتغل مرة واحدة ولمدة 10 دقايق.</small>';
+  var l=left(),active=st.code&&(st.used||l>0);
+  if(st.devsReady&&st.devs.length&&!st.open&&!active&&!st.err&&!st.code)
+    return '<div><button class="btn s" data-tp="open" aria-label="ربط تابلت">'+
+      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-inline-end:6px"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M11 18h2"/></svg>'+
+      'تابلت ('+st.devs.length+') · ربط جديد</button></div>';
+  var h='<section class="sec"><h3>ربط تابلت المحل'+(st.devs.length?' <button class="btn s" data-tp="close" style="float:inline-end">إغلاق</button>':'')+'</h3><small class="muted">افتح <b dir="ltr">use-tidy.com/tablet</b> على تابلت المحل واكتب الكود. الكود بيشتغل مرة واحدة ولمدة 10 دقايق.</small>';
   if(st.code&&st.used)h+='<div style="margin:12px 0;padding:12px;border:2.5px solid #1B1416;border-radius:14px;background:#CFEFC8;text-align:center;font-weight:700">اتربط التابلت ✓</div>';
   else if(st.code&&l>0)h+='<div style="margin:12px 0;padding:14px;border:2.5px solid #1B1416;border-radius:14px;background:#FFE08A;text-align:center;box-shadow:3px 3px 0 #1B1416"><div dir="ltr" style="font:700 34px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.14em">'+st.code.slice(0,4)+' '+st.code.slice(4)+'</div><small id="tp-left">باقي '+mmss(l)+'</small></div>';
   else if(st.code)h+='<div style="margin:12px 0;padding:10px;border:2px dashed #1B1416;border-radius:14px;text-align:center"><small>الكود خلص. اعمل كود جديد.</small></div>';
@@ -38,7 +43,7 @@ function newCode(){
   ref.set(d).then(function(){
     st.code=code;st.at=Date.now();st.used=false;st.expShown=false;st.busy=false;draw();
     unwatchPair();
-    var first=true;pairUn=(ref.onSnapshot(function(s){if(st.code!==code)return;if(first){first=false;if(s.exists)return}if(!s.exists){st.used=true;draw()}},function(){}));
+    var first=true;pairUn=(ref.onSnapshot(function(s){if(st.code!==code)return;if(first){first=false;if(s.exists)return}if(!s.exists){st.used=true;draw();setTimeout(function(){if(st.code===code&&st.used){st.open=false;st.code=null;draw()}},4000)}},function(){}));
   }).catch(function(e){st.busy=false;st.err=(e&&e.code==='permission-denied')?'مفيش صلاحية. اتأكد إن اشتراكك شغال.':'مقدرناش نعمل الكود. اتأكد من النت وجرب تاني.';draw()});
 }
 function revoke(id){
@@ -49,16 +54,16 @@ function revoke(id){
   }).then(function(){draw()}).catch(function(){st.err='مقدرناش نفصل الجهاز. جرب تاني.';draw()});
 }
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-tp]');if(!b)return;e.preventDefault();
-  if(b.dataset.tp==='new')newCode();else if(b.dataset.tp==='rev')revoke(b.dataset.id)});
+  if(b.dataset.tp==='open'){st.open=true;draw()}else if(b.dataset.tp==='close'){st.open=false;st.code=null;st.err='';unwatchPair();draw()}else if(b.dataset.tp==='new'){st.open=true;newCode()}else if(b.dataset.tp==='rev')revoke(b.dataset.id)});
 new MutationObserver(function(){var e=el();if(e&&C&&!e.dataset.tpOk){e.dataset.tpOk='1';draw()}}).observe(document.documentElement,{childList:true,subtree:true});
 window.TidyPair={
   init:function(o){
     if(C&&C.tid===o.tid&&C.db===o.db){C.uid=o.uid;return}
     this.stop();C=o;ensureTick();
     unsubs.push(o.db.collection('tenants/'+o.tid+'/devices').onSnapshot(function(q){
-      st.devs=q.docs.map(function(d){var x=d.data();return {id:d.id,name:x.name,at:ms(x.createdAt)}}).sort(function(a,b){return b.at-a.at});draw();
+      st.devsReady=true;st.devs=q.docs.map(function(d){var x=d.data();return {id:d.id,name:x.name,at:ms(x.createdAt)}}).sort(function(a,b){return b.at-a.at});draw();
     },function(){}));
   },
-  stop:function(){unwatchPair();while(unsubs.length)try{unsubs.pop()()}catch(e){}C=null;st={code:null,at:0,used:false,name:'',devs:[],busy:false,err:'',rev:null};if(tick){clearInterval(tick);tick=null}}
+  stop:function(){unwatchPair();while(unsubs.length)try{unsubs.pop()()}catch(e){}C=null;st={code:null,at:0,used:false,name:'',devs:[],devsReady:false,open:false,busy:false,err:'',rev:null};if(tick){clearInterval(tick);tick=null}}
 };
 })();
