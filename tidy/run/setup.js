@@ -75,6 +75,7 @@ function addStaff(){
   if(!name)return err('اكتب اسم الموظف');if(!/^\d{4}$/.test(pin))return err('الرقم السري لازم يكون 4 أرقام');
   if(W.staff.some(s=>s.pin===pin))return err('الرقم السري ده مستخدم، غيّره');
   const brs=W.branches.filter(b=>b.name.trim());const sb=$('#wz-sb');
+  {const t=T();if(t.inTenant()&&W.staff.length>=t.staffLimit())return err('وصلت للحد بتاع باقتك: لحد '+t.staffLimit()+' موظفين. تقدر تضيف الباقي بعد ترقية الباقة.')}
   W.staff.push({name,pin,branch:sb?sb.value:brs[0].id,shift:$('#wz-ss').value||null,salary:num($('#wz-sal').value),dayOff:Number($('#wz-so').value)});
   draw();setTimeout(()=>{const i=document.getElementById('wz-sn');if(i)i.focus()},50);
 }
@@ -83,11 +84,18 @@ async function finish(){
   const btn=document.querySelector('[data-wz=finish]');if(btn)btn.disabled=true;
   const branches=W.branches.filter(b=>b.name.trim()).map(b=>({id:b.id,name:b.name.trim(),lat:b.lat==null?null:b.lat,lng:b.lng==null?null:b.lng}));
   const shifts=W.shifts.filter(x=>x.name.trim()).map(x=>{const o={id:x.id,name:x.name.trim(),start:x.start};if(x.days)o.days=x.days;return o});
+  if(t.inTenant()&&W.staff.length>t.staffRoom()){W.busy=false;if(btn)btn.disabled=false;t.limitModal(W.staff.length);return}
   const b=S.db.batch();
   b.set(S.db.doc('config/main'),{shopName:W.shopName,branches,shifts,grace:num(W.grace),shiftHours:num(W.shiftHours),setupDone:true},{merge:true});
-  for(const s of W.staff){const sid=uid('s');b.set(S.db.doc('staff/'+sid),{name:s.name,branch:s.branch,shift:s.shift,dayOff:s.dayOff,active:true,pinHash:await hashPin(sid,s.pin),createdAt:Date.now()});
-    if(s.salary>0)b.set(S.db.doc('pay/'+sid),{salary:s.salary,updatedAt:Date.now()},{merge:true})}
-  const ok=await wr(()=>b.commit());W.busy=false;
+  /* كل موظف ياخد خانة (حد الباقة)، وبنكتبهم على دفعات صغيرة عشان حد قواعد Firestore في العملية الواحدة */
+  const slots=t.inTenant()?t.freeSlots(W.staff.length):[],chunks=[[]];
+  for(let i=0;i<W.staff.length;i++){const s=W.staff[i],sid=uid('s'),sl=slots[i]||null;
+    const d={name:s.name,branch:s.branch,shift:s.shift,dayOff:s.dayOff,active:true,pinHash:await hashPin(sid,s.pin),createdAt:Date.now()};if(sl)d.slot=sl;
+    if(chunks[chunks.length-1].length>=3)chunks.push([]);chunks[chunks.length-1].push({sid,d,sl,salary:s.salary})}
+  const ok=await wr(async()=>{await b.commit();
+    for(const ch of chunks){if(!ch.length)continue;const c=S.db.batch();
+      ch.forEach(x=>{c.set(S.db.doc('staff/'+x.sid),x.d);if(x.sl)c.set(S.db.doc('slots/'+x.sl),{staffId:x.sid});if(x.salary>0)c.set(S.db.doc('pay/'+x.sid),{salary:x.salary,updatedAt:Date.now()},{merge:true})});
+      await c.commit()}});W.busy=false;
   if(ok){W.step=3;draw();toast('اتجهّز المحل')}else if(btn)btn.disabled=false;
 }
 document.addEventListener('click',async e=>{

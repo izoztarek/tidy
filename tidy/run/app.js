@@ -921,8 +921,21 @@ function tabStaff(){
 const dayOpts=sel=>'<option value="-1">مفيش</option>'+DAYS.map((d,i)=>'<option value="'+i+'"'+(sel===i?' selected':'')+'>'+d+'</option>').join('');
 const brOpts=sel=>(S.cfg.branches||[]).map(b=>'<option value="'+esc(b.id)+'"'+(sel===b.id?' selected':'')+'>'+esc(b.name)+'</option>').join('');
 const shOpts=sel=>(S.cfg.shifts||[]).map(x=>'<option value="'+esc(x.id)+'"'+(sel===x.id?' selected':'')+'>'+esc(x.name)+' - '+fmtHM(x.start)+'</option>').join('');
+/* حد الموظفين حسب الباقة (الفرض الحقيقي في قواعد Firestore عن طريق خانات slots، وده التحقق السريع في الواجهة) */
+const PLAN_STAFF={Starter:3,Pro:6};
+const inTenant=()=>!!(window.TIDY&&window.TIDY.tenant);
+function staffLimit(){const t=window.TIDY&&window.TIDY.tenant;if(!t||t.plan==='Business')return Infinity;return PLAN_STAFF[t.plan]||3}
+function staffRoom(){return Math.max(0,staffLimit()-S.staff.length)}
+function freeSlots(n){const used=new Set(S.staff.map(x=>String(x.slot||''))),out=[];for(let i=1;out.length<n&&i<100000;i++)if(!used.has(String(i)))out.push(String(i));return out}
+function limitModal(want){
+  const t=window.TIDY&&window.TIDY.tenant||{},lim=staffLimit(),room=staffRoom();
+  openModal('<h2>وصلت للحد بتاع باقتك</h2><p style="margin:0">باقة <b>'+esc(t.plan||'Starter')+'</b> فيها لحد <b>'+lim+'</b> موظفين، وعندك دلوقتي '+S.staff.length+'.'+
+    (want>1&&room>0?' تقدر تضيف '+room+' بس.':'')+'</p><p class="muted" style="margin:0">تقدر ترقّي الباقة وتزوّد العدد، أو تحذف موظف مبقاش شغال معاك.</p>'+
+    '<div class="actions"><a class="btn pri" href="../app/?tab=bill">ترقية الباقة</a><button class="btn" data-act="close">إغلاق</button></div>');
+}
 function staffModal(id){
   const s=id?S.staff.find(x=>x.id===id):null;
+  if(!s&&staffRoom()<1){limitModal(1);return}
   openModal('<h2>'+(s?'تعديل موظف':'موظف جديد')+'</h2><label class="f">الاسم<input id="s-name" class="inp" value="'+esc(s?s.name:'')+'" autocomplete="off"></label>'+
     '<div class="row2"><label class="f">الفرع<select id="s-br" class="inp">'+brOpts(s?s.branch:S.branch)+'</select></label><label class="f">الشيفت<select id="s-sh" class="inp">'+shOpts(s?s.shift:'')+'</select></label></div>'+
     '<div class="row2"><label class="f">يوم الإجازة الأسبوعي<select id="s-off" class="inp">'+dayOpts(s?s.dayOff:-1)+'</select></label>'+
@@ -941,13 +954,17 @@ function staffModal(id){
     const data={name,branch:$('#s-br').value,shift:$('#s-sh').value||null,dayOff:Number($('#s-off').value),active:s?$('#s-act').checked:true,
       pinHash:pin?await hashPin(sid,pin):s.pinHash,createdAt:s?(s.createdAt||Date.now()):Date.now()};
     if(s&&s.swaps)data.swaps=s.swaps;
+    if(s&&s.slot)data.slot=s.slot;
+    if(!s&&staffRoom()<1){closeModal();limitModal(1);return}
     $('#s-save').disabled=true;
-    if(await wr(()=>S.db.doc('staff/'+sid).set(data))){closeModal();toast(pin&&s?'اتحفظ. الرقم السري الجديد: '+pin:'اتحفظ')}else $('#s-save').disabled=false;
+    const newSlot=!s&&inTenant()?freeSlots(1)[0]:null;
+    if(newSlot)data.slot=newSlot;
+    if(await wr(()=>{if(!newSlot)return S.db.doc('staff/'+sid).set(data);const b=S.db.batch();b.set(S.db.doc('staff/'+sid),data);b.set(S.db.doc('slots/'+newSlot),{staffId:sid});return b.commit()})){closeModal();toast(pin&&s?'اتحفظ. الرقم السري الجديد: '+pin:'اتحفظ')}else $('#s-save').disabled=false;
   };
   const del=$('#s-del');
   if(del)del.onclick=async()=>{
     if(del.dataset.sure!=='1'){del.dataset.sure='1';del.textContent='اضغط تاني للتأكيد';return}
-    if(await wr(()=>S.db.doc('staff/'+s.id).delete())){closeModal();toast('اتحذف. سجلاته القديمة فضلت موجودة')}
+    if(await wr(()=>{if(!s.slot)return S.db.doc('staff/'+s.id).delete();const b=S.db.batch();b.delete(S.db.doc('staff/'+s.id));b.delete(S.db.doc('slots/'+s.slot));return b.commit()})){closeModal();toast('اتحذف. سجلاته القديمة فضلت موجودة')}
   };
 }
 function bulkModal(){
@@ -959,10 +976,12 @@ function bulkModal(){
   $('#b-save').onclick=async()=>{
     const names=$('#b-names').value.split('\n').map(x=>x.trim()).filter(Boolean);
     if(!names.length){$('#b-err').textContent='اكتب اسم واحد على الأقل';return}
-    $('#b-save').disabled=true;const out=[];
+    if(names.length>staffRoom()){closeModal();limitModal(names.length);return}
+    $('#b-save').disabled=true;const out=[];const slots=inTenant()?freeSlots(names.length):[];
     for(const n of names){
-      const sid=uid('s'),pin=randPin();
-      const ok=await wr(async()=>S.db.doc('staff/'+sid).set({name:n,branch:$('#b-br').value,shift:$('#b-sh').value||null,dayOff:Number($('#b-off').value),active:true,pinHash:await hashPin(sid,pin),createdAt:Date.now()}));
+      const sid=uid('s'),pin=randPin(),sl=slots[out.length]||null;
+      const ok=await wr(async()=>{const d={name:n,branch:$('#b-br').value,shift:$('#b-sh').value||null,dayOff:Number($('#b-off').value),active:true,pinHash:await hashPin(sid,pin),createdAt:Date.now()};
+        if(!sl)return S.db.doc('staff/'+sid).set(d);d.slot=sl;const b=S.db.batch();b.set(S.db.doc('staff/'+sid),d);b.set(S.db.doc('slots/'+sl),{staffId:sid});return b.commit()});
       if(ok)out.push([n,pin]);else break;
     }
     openModal('<h2>الأرقام السرية</h2><p class="muted" style="margin:0">سجّلها دلوقتي. مش هتظهر تاني، ولو حد نسي رقمه تعمله رقم جديد من "تعديل".</p>'+
@@ -1356,7 +1375,7 @@ function startData(){
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 document.addEventListener('click',e=>{const i=e.target;if(i&&i.matches&&i.matches('.stp-date input')&&i.showPicker){try{i.showPicker()}catch(x){}}});
-window.__T={monthStepper,pickMonth,dayStatus,dayRows,forgotList,swapOf,swTxt,shiftIdOn,hoursOf,shiftAt,doAction,isOffOn,openPin,S,$,esc,toast,wr,offsetOf,atTime,addDays,fromKey,OPEN_MAX,DAYS,fmtDateY,shiftOf,fmtHM,hm,push,openModal,closeModal,mapDocs,fmtT,fmtDate,fmtDur,dkey,uid,brName,hashPin,newTopic,setApp,head,render,norm,adminBody};
+window.__T={staffLimit,staffRoom,freeSlots,limitModal,inTenant,monthStepper,pickMonth,dayStatus,dayRows,forgotList,swapOf,swTxt,shiftIdOn,hoursOf,shiftAt,doAction,isOffOn,openPin,S,$,esc,toast,wr,offsetOf,atTime,addDays,fromKey,OPEN_MAX,DAYS,fmtDateY,shiftOf,fmtHM,hm,push,openModal,closeModal,mapDocs,fmtT,fmtDate,fmtDur,dkey,uid,brName,hashPin,newTopic,setApp,head,render,norm,adminBody};
 boot();
 
 

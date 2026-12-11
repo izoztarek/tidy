@@ -389,3 +389,138 @@ describe('9) ربط التابلت بكود', () => {
     await no(devA().doc('tenants/A/pub/x').set({ a: 1 }));
   });
 });
+
+describe('10) حد الموظفين حسب الباقة (خانات slots)', () => {
+  const addStaff = (db, t, sid, n, extra = {}) => {
+    const b = db.batch();
+    b.set(db.doc(`tenants/${t}/staff/${sid}`), { name: 'x', slot: String(n), ...extra });
+    b.set(db.doc(`tenants/${t}/slots/${n}`), { staffId: sid });
+    return b.commit();
+  };
+  const seedPlan = async (t, plan) => env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    const now = firebase.firestore.Timestamp.now();
+    const doc = { name: t, status: 'trial', trialStart: now, ownerUid: 'owner' + t };
+    if (plan) doc.plan = plan;
+    await db.doc(`tenants/${t}`).set(doc);
+    await db.doc(`tenants/${t}/members/owner${t}`).set({ role: 'owner', email: `owner${t}@x.com` });
+    await db.doc(`tenants/${t}/members/mgr${t}`).set({ role: 'manager', email: `mgr${t}@x.com` });
+  });
+
+  test('Starter: 3 موظفين تمام والرابع مرفوض', async () => {
+    const o = user('ownerA');
+    await ok(addStaff(o, 'A', 'n1', 1));
+    await ok(addStaff(o, 'A', 'n2', 2));
+    await ok(addStaff(o, 'A', 'n3', 3));
+    await no(addStaff(o, 'A', 'n4', 4));
+  });
+  test('المدير (manager) نفس الحد', async () => {
+    const m = user('mgrA');
+    await ok(addStaff(m, 'A', 'n1', 3));
+    await no(addStaff(m, 'A', 'n2', 4));
+  });
+  test('موظف من غير خانة مرفوض', async () => {
+    await no(user('ownerA').doc('tenants/A/staff/n1').set({ name: 'x' }));
+    await no(user('ownerA').doc('tenants/A/staff/n1').set({ name: 'x', slot: '1' }));
+  });
+  test('خانة من غير موظف مرفوضة، وخانة مربوطة بموظف تاني مرفوضة', async () => {
+    const o = user('ownerA');
+    await no(o.doc('tenants/A/slots/1').set({ staffId: 'ghost' }));
+    const b = o.batch();
+    b.set(o.doc('tenants/A/staff/n1'), { name: 'x', slot: '1' });
+    b.set(o.doc('tenants/A/slots/1'), { staffId: 'other' });
+    await no(b.commit());
+  });
+  test('نفس الخانة مرتين مرفوض (مايتخطاش الحد بخانة واحدة)', async () => {
+    const o = user('ownerA');
+    await ok(addStaff(o, 'A', 'n1', 1));
+    await no(addStaff(o, 'A', 'n2', 1));
+  });
+  test('رقم خانة غلط (0 أو حروف أو سالب) مرفوض', async () => {
+    const o = user('ownerA');
+    for (const n of ['0', 'x', '-1', '01', '1.5']) await no(addStaff(o, 'A', 'n' + n, n));
+  });
+  test('حذف الموظف لوحده بيسيب الخانة، ومسح الخانة لوحدها مرفوض', async () => {
+    const o = user('ownerA');
+    await ok(addStaff(o, 'A', 'n1', 1));
+    await no(o.doc('tenants/A/slots/1').delete());
+    const b = o.batch();
+    b.delete(o.doc('tenants/A/staff/n1'));
+    b.delete(o.doc('tenants/A/slots/1'));
+    await ok(b.commit());
+    await ok(addStaff(o, 'A', 'n2', 1));
+  });
+  test('تحرير خانة بيسمح بموظف جديد في حدود الباقة', async () => {
+    const o = user('ownerA');
+    await ok(addStaff(o, 'A', 'n1', 1)); await ok(addStaff(o, 'A', 'n2', 2)); await ok(addStaff(o, 'A', 'n3', 3));
+    const b = o.batch(); b.delete(o.doc('tenants/A/staff/n2')); b.delete(o.doc('tenants/A/slots/2')); await ok(b.commit());
+    await ok(addStaff(o, 'A', 'n4', 2));
+    await no(addStaff(o, 'A', 'n5', 4));
+  });
+  test('تعديل موظف (مع الخانة) تمام، وتعديل من غير الخانة مرفوض', async () => {
+    const o = user('ownerA');
+    await ok(addStaff(o, 'A', 'n1', 1));
+    await ok(o.doc('tenants/A/staff/n1').set({ name: 'اسم جديد', slot: '1' }));
+    await no(o.doc('tenants/A/staff/n1').set({ name: 'اسم جديد' }));
+    await ok(o.doc('tenants/A/staff/n1').set({ swaps: { '2026-12-12': { off: true } } }, { merge: true }));
+  });
+  test('موظف قديم من غير خانة يتعدّل وبيتحذف عادي', async () => {
+    const o = user('ownerA');
+    await ok(o.doc('tenants/A/staff/sA').set({ name: 'اتعدّل', pin: '1234' }));
+    await ok(o.doc('tenants/A/staff/sA').delete());
+  });
+  test('Pro: لحد 6 والسابع مرفوض', async () => {
+    await seedPlan('P', 'Pro');
+    const o = user('ownerP');
+    for (let i = 1; i <= 6; i++) await ok(addStaff(o, 'P', 'n' + i, i));
+    await no(addStaff(o, 'P', 'n7', 7));
+  });
+  test('Business: مفتوح (خانة 50 و500 تمام)', async () => {
+    await seedPlan('Z', 'Business');
+    const o = user('ownerZ');
+    await ok(addStaff(o, 'Z', 'n1', 50));
+    await ok(addStaff(o, 'Z', 'n2', 500));
+  });
+  test('باقة مش متحددة = حد Starter', async () => {
+    await seedPlan('N', null);
+    const o = user('ownerN');
+    await ok(addStaff(o, 'N', 'n3', 3));
+    await no(addStaff(o, 'N', 'n4', 4));
+  });
+  test('المالك مايغيّرش الباقة بنفسه عشان يرفع الحد', async () => {
+    await no(user('ownerA').doc('tenants/A').update({ plan: 'Business' }));
+    await no(user('ownerA').doc('tenants/A').set({ name: 'A', plan: 'Business', status: 'trial' }));
+  });
+  test('مالك المنصة بعد ترقية الباقة: الحد يتغير', async () => {
+    const o = user('ownerA');
+    await ok(addStaff(o, 'A', 'n1', 3));
+    await no(addStaff(o, 'A', 'n2', 4));
+    await ok(user('pa').doc('tenants/A').update({ plan: 'Pro' }));
+    await ok(addStaff(o, 'A', 'n2', 4));
+    await no(addStaff(o, 'A', 'n3', 7));
+  });
+  test('محل تاني (B) مايقدرش يكتب خانات في A، وجهاز التابلت لأ', async () => {
+    await no(addStaff(user('ownerB'), 'A', 'n1', 1));
+    await no(devA().doc('tenants/A/slots/1').set({ staffId: 'x' }));
+    await no(anon().doc('tenants/A/slots/1').set({ staffId: 'x' }));
+  });
+  test('الجهاز يقرا الخانات (للقراءة بس)، والغريب لأ', async () => {
+    await ok(user('ownerA').collection('tenants/A/slots').get());
+    await ok(devA().collection('tenants/A/slots').get());
+    await no(anon().collection('tenants/A/slots').get());
+  });
+  test('محل منتهي: مفيش إضافة موظفين', async () => {
+    await no(addStaff(user('ownerE'), 'E', 'n1', 1));
+  });
+  test('إضافة 3 موظفين في عملية واحدة (معالج الإعداد) تمام، و4 مرفوض', async () => {
+    const o = user('ownerA');
+    let b = o.batch();
+    for (let i = 1; i <= 3; i++) { b.set(o.doc('tenants/A/staff/w' + i), { name: 'x', slot: String(i) }); b.set(o.doc('tenants/A/slots/' + i), { staffId: 'w' + i }); }
+    await ok(b.commit());
+    await env.clearFirestore();
+    await seedPlan('A', 'Starter');
+    b = o.batch();
+    for (let i = 1; i <= 4; i++) { b.set(o.doc('tenants/A/staff/w' + i), { name: 'x', slot: String(i) }); b.set(o.doc('tenants/A/slots/' + i), { staffId: 'w' + i }); }
+    await no(b.commit());
+  });
+});

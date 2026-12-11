@@ -110,9 +110,32 @@ service cloud.firestore {
         allow read: if canRead();
         allow write: if isAdmin();
       }
+      // حد الموظفين حسب الباقة (Starter 3 / Pro 6 / Business مفتوح). كل موظف جديد لازم ياخد خانة (slots/N) في نفس العملية،
+      // ورقم الخانة لازم يكون أقل من أو يساوي حد الباقة. الخانة بتتحرر بس لما الموظف يتحذف في نفس العملية.
+      // الباقة بيغيّرها مالك المنصة بس (tenants/{tid} للقراءة بس على المحل)، فالمحل ما يقدرش يرفع حده بنفسه.
+      function staffLimit() {
+        let p = get(/databases/$(database)/documents/tenants/$(tid)).data.get('plan', 'Starter');
+        return p == 'Business' ? 100000 : (p == 'Pro' ? 6 : 3);
+      }
+      function slotOk(sid, slot) {
+        return slot is string
+          && existsAfter(/databases/$(database)/documents/tenants/$(tid)/slots/$(slot))
+          && getAfter(/databases/$(database)/documents/tenants/$(tid)/slots/$(slot)).data.staffId == sid;
+      }
       match /staff/{id} {
         allow read: if canRead();
-        allow write: if isAdmin();
+        allow create: if isAdmin() && slotOk(id, request.resource.data.get('slot', null));
+        allow update: if isAdmin() && (request.resource.data.get('slot', null) == resource.data.get('slot', null)
+          || slotOk(id, request.resource.data.get('slot', null)));
+        allow delete: if isAdmin();
+      }
+      match /slots/{n} {
+        allow read: if canRead();
+        allow create: if isAdmin() && n.matches('^[1-9][0-9]{0,4}$') && int(n) <= staffLimit()
+          && request.resource.data.keys().hasOnly(['staffId']) && request.resource.data.staffId is string
+          && getAfter(/databases/$(database)/documents/tenants/$(tid)/staff/$(request.resource.data.staffId)).data.get('slot', null) == n;
+        allow update: if false;
+        allow delete: if isAdmin() && !existsAfter(/databases/$(database)/documents/tenants/$(tid)/staff/$(resource.data.staffId));
       }
 
       match /attendance/{id} {
