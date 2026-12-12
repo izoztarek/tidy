@@ -142,7 +142,7 @@ function dk(k,ic,label){return '<button class="dk" '+DKA[k]+'><svg viewBox="0 0 
 
 const SI={lock:'<rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',card:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h3"/>',globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.7 3.9 5.7 3.9 9s-1.3 6.3-3.9 9c-2.6-2.7-3.9-5.7-3.9-9S9.4 5.7 12 3z"/>',att:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',ord:'<path d="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10"/>',cost:'<path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2V5zM4 19a2 2 0 012-2h13"/>',inv:'<path d="M21 8l-9-5-9 5v8l9 5 9-5V8zM3 8l9 5 9-5M12 13v9"/>',home:'<path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/>',pay:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9v.01M18 15v.01"/>',acct:'<path d="M4 20V10m6 10V4m6 16v-7m4 7H2"/>',cfg:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3h0a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5h0a1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8v0a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>',swap:'<path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>',rec:'<path d="M9 5h10v16H5V5h2M9 3h6v4H9zM9 12h6M9 16h4"/>',out:'<path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/>'};
 const svgI=(k,n)=>'<svg viewBox="0 0 24 24" width="'+(n||20)+'" height="'+(n||20)+'" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+SI[k]+'</svg>';
-const MORE=['ledger','alerts','moves','calc'];
+const MORE=[];
 function subTabs(sec){
   const day=sec[2].filter(t=>MORE.indexOf(t)<0),more=sec[2].filter(t=>MORE.indexOf(t)>=0);
   const open=S.moreOpen===sec[0]||more.indexOf(S.tab)>=0;
@@ -915,7 +915,7 @@ function tabStaff(){
   const item=s=>{const sh=shiftOf(s.shift);return '<article class="item"><div class="who"><span class="av">'+esc(Array.from(s.name)[0]||'؟')+'</span><div><b>'+esc(s.name)+'</b><small>'+
     esc([brName(s.branch),sh?sh.name:'',s.dayOff>=0?'إجازة '+DAYS[s.dayOff]:''].filter(Boolean).join(' · '))+'</small></div></div><button class="btn sm" data-act="staff-edit" data-id="'+esc(s.id)+'">تعديل</button></article>'}
   return '<div class="ctrl"><button class="btn pri" data-act="staff-new">+ موظف جديد</button><button class="btn" data-act="staff-bulk">إضافة كذا موظف مرة واحدة</button></div>'+
-    '<div class="list">'+(act.length?act.sort((a,b)=>a.name.localeCompare(b.name,'ar')).map(item).join(''):'<div class="empty">لسه مفيش موظفين. ضيف أول موظف.</div>')+'</div>'+
+    (window.ThrillsX&&act.length?window.ThrillsX.bestBox():'')+'<div class="list">'+(act.length?act.sort((a,b)=>a.name.localeCompare(b.name,'ar')).map(item).join(''):'<div class="empty">لسه مفيش موظفين. ضيف أول موظف.</div>')+'</div>'+
     (off.length?'<h3>موقوفين</h3><div class="list">'+off.map(item).join('')+'</div>':'');
 }
 const dayOpts=sel=>'<option value="-1">مفيش</option>'+DAYS.map((d,i)=>'<option value="'+i+'"'+(sel===i?' selected':'')+'>'+d+'</option>').join('');
@@ -1173,7 +1173,7 @@ function cfgForm(setup,acct,tools){
     G.push(['acct','حسابي والاشتراك',esc(S.fbUser&&S.fbUser.email||''),acct||'']);
     if(tools)G.push(['tools','نسخ احتياطي وأدوات','نسخة احتياطية · معالج الإعداد',tools]);
   }
-  const nav=setup?'':'<nav class="sset-nav" aria-label="أقسام الإعدادات"><div class="chips">'+G.map(x=>'<button type="button" class="chip" data-act="set-go" data-g="'+x[0]+'">'+x[1]+'</button>').join('')+'</div></nav>';
+  const nav='';
   return nav+G.map(x=>grp(x[0],x[1],x[2],x[3])).join('')+
     '<div class="sset-save'+(setup?' sset-setup':'')+'"><div class="err" id="c-err"></div><div class="actions"><button class="btn pri" data-act="cfg-save" id="c-save">'+(setup?'ابدأ':'حفظ الإعدادات')+'</button></div></div><div class="sset-gap"></div>';
 }

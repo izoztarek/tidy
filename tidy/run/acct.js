@@ -145,7 +145,7 @@ function tabPnl(){
   const pc=v=>p.sales?' <small class="muted">'+Math.round(v/p.sales*100)+'٪</small>':'';
   const salesVal=A.cfg.sales&&A.cfg.sales[A.month]!=null?A.cfg.sales[A.month]:'';
   return monthBar()+
-    '<section class="sum"><h3>المبيعات</h3><label class="f">مبيعات الشهر (ج)<input class="inp num" type="number" inputmode="decimal" min="0" step="any" data-acfg="sales" value="'+esc(salesVal)+'" placeholder="'+(p.salesSrc==='closings'?esc(String(p.sales)):'اكتب إجمالي مبيعات الشهر')+'"><small>'+(p.salesSrc==='branches'?'الرقم ده مجموع مبيعات الفروع من تبويب تقرير المحاسب.':p.salesSrc==='closings'?'الرقم ده جاي من التقفيلات القديمة. اكتب رقم عشان يحل مكانها.':'من تقرير الكاشير أو جيديا. بيتسجّل مرة واحدة في الشهر.')+'</small></label></section>'+
+    '<section class="sum"><h3>المبيعات</h3><label class="f">مبيعات الشهر (ج)<input class="inp num" type="number" inputmode="decimal" min="0" step="any" data-acfg="sales" value="'+esc(salesVal)+'" placeholder="'+(p.salesSrc==='closings'?esc(String(p.sales)):'اكتب إجمالي مبيعات الشهر')+'"><small>'+(p.salesSrc==='branches'?'الرقم ده مجموع مبيعات الفروع من تبويب تقرير المحاسب.':p.salesSrc==='closings'?'الرقم ده جاي من التقفيلات القديمة. اكتب رقم عشان يحل مكانها.':'من تقرير الكاشير. بيتسجّل مرة واحدة في الشهر.')+'</small></label></section>'+
     '<section class="sum"><h3>المصروفات</h3>'+(cats.map(c=>row(esc(c),money(p.byCat[c])+pc(p.byCat[c]))).join('')||'<div class="muted">مفيش مصروفات متسجّلة</div>')+
     row('إجمالي المصروفات',money(p.exTotal),'big')+row('مرتبات الموظفين'+(A.sal&&A.sal.res&&A.sal.res.locked?'':' <small class="muted">(تقديري لحد ما الشهر يتقفل)</small>'),p.sal==null?'...':money(p.sal)+pc(p.sal))+
     row('إجمالي التكلفة',p.cost==null?'...':money(p.cost),'big')+'</section>'+
@@ -193,7 +193,7 @@ function tabAcc(){
   const cmp=multi?'<section class="sum"><h3>مقارنة الفروع</h3><div class="scroll"><table class="tbl" style="min-width:0"><thead><tr><th>الفرع</th><th>المبيعات</th><th>المصروفات</th><th>الصافي قبل المرتبات</th></tr></thead><tbody>'+
     rows.map(r=>'<tr><td>'+esc(r.name)+'</td><td class="num">'+nf(r.sales)+'</td><td class="num">'+nf(r.exp)+'</td><td class="num '+(r.net<0?'neg':'')+'">'+sgn(r.net)+'</td></tr>').join('')+'</tbody></table></div><small class="muted">المرتبات مش موزّعة على الفروع، فبتظهر في الإجمالي بس.</small></section>':'';
   return monthBar()+
-    '<div class="fnote">تقرير جاهز تديه للمحاسب: كل الأرقام بتتجمّع من المصروفات والمرتبات والمبيعات المسجّلة.</div>'+inputs+
+    '<details class="tip"><summary>معلومة عن الصفحة</summary><p>تقرير جاهز تديه للمحاسب: كل الأرقام بتتجمّع من المصروفات والمرتبات والمبيعات المسجّلة.</p></details>'+inputs+
     '<section class="sum"><h3>الخلاصة</h3>'+row('المبيعات',p.sales==null?'—':money(p.sales))+row('المصروفات',money(p.exTotal))+row('المرتبات',p.sal==null?'...':money(p.sal))+row('صافي الربح',p.profit==null?'—':money(p.profit),'big')+(d.credit?row('مصروفات آجلة لسه متدفعتش',money(d.credit)):'')+(p.draws?row('مسحوبات الشركاء',money(p.draws)):'')+'</section>'+
     cmp+
     '<section class="sum"><h3>المصروفات حسب النوع</h3>'+(cats.map(c=>row(esc(c),money(p.byCat[c])+pc(p.byCat[c]))).join('')||'<div class="muted">مفيش مصروفات</div>')+'</section>'+

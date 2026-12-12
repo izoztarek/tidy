@@ -128,8 +128,7 @@ function edHTML(k,full){
     (full?'<div class="row2"><label class="f">الاسم الدلع (اختياري)<input class="inp" data-c="nick" value="'+esc(st.nick||'')+'"></label><label class="f">عدد الحصص اللي بتطلعها<input class="inp num" data-c="yield" type="number" inputmode="decimal" min="0" step="any" value="'+esc(st.yield)+'"></label></div>':'')+
     '<div class="row2"><label class="f">سعر البيع للحصة (ج)<input class="inp num" data-c="price" type="number" inputmode="decimal" min="0" step="any" value="'+esc(st.price)+'"></label>'+
     '<label class="f">هامش ربح مستهدف ٪<input class="inp num" data-c="margin" type="number" inputmode="decimal" min="0" max="99" step="any" placeholder="'+esc(C.cfg.margin)+'" value="'+esc(st.margin)+'"></label></div>'+
-    '<h3>المكوّنات</h3><div id="lines-'+k+'" class="cls">'+linesHTML(k)+'</div>'+dlHTML(k)+
-    '<div class="actions"><button class="btn sm" data-ca="ladd" data-k="'+k+'">+ مكوّن</button><button class="btn sm" data-ca="rpaste" data-k="'+k+'">ألصق وصفة مكتوبة</button></div>'+
+    '<div class="ihead"><h3>المكوّنات</h3><div class="iact"><button class="btn sm" data-ca="ladd" data-k="'+k+'">+ مكوّن</button><button class="btn sm" data-ca="rpaste" data-k="'+k+'">ألصق وصفة</button></div></div><div id="lines-'+k+'" class="cls">'+linesHTML(k)+'</div>'+dlHTML(k)+
     (full?'<label class="f">الخطوات / ملاحظات للباريستا (كل سطر خطوة)<textarea class="inp" data-c="steps" style="min-height:90px">'+esc(st.steps||'')+'</textarea></label>'+
       '<label class="f">وصف قصير للمنيو (اختياري)<textarea class="inp" data-c="desc" style="min-height:56px">'+esc(st.desc||'')+'</textarea></label>'+
       '<label class="f" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" data-c="pub" style="width:20px;height:20px"'+(st.pub?' checked':'')+'> تظهر للباريستا في كتاب الوصفات</label>':'')+

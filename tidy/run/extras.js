@@ -173,6 +173,11 @@ function tabLedger(){
         '<div class="st">'+(i.amount!=null?'<b class="num">'+nf(i.amount)+' ج</b>':'')+'<span class="pill">'+esc(i.month||'')+'</span></div></article>').join('')+'</div>':'<div class="empty">مفيش بنود.</div>')+
       '<small>التعديل والمسح من تفاصيل الموظف في تبويب المرتبات.</small></section>';
   }
+  return '<div class="actions"><button class="btn pri" data-xa="fin-open">+ تسجيل بند مالي</button><button class="btn" data-act="swap-open">تبديل شيفت (مدير)</button></div>'+leaveSection()+swaps+fin+auditBox();
+}
+/* الموظف المثالي: بيظهر في تبويب الموظفين */
+function bestBox(){
+  const t=T(),{S,esc}=t,P=window.ThrillsPay;
   const best=S.pub&&S.pub._best,sg=P&&P.suggest?P.suggest():[];
   const act=S.staff.filter(s=>s.active!==false).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
   const idl='<section class="sec"><h3>الموظف المثالي وسجل الباريستا</h3>'+(best?'<div class="best"><span class="star">★</span><div><b>الحالي: '+esc(best.name)+'</b><span>'+esc(best.label||'')+(best.note?' — '+esc(best.note):'')+'</span></div></div>':'')+
@@ -182,7 +187,7 @@ function tabLedger(){
     '<label class="f">ملاحظة (اختياري)<input id="xb-note" class="inp" autocomplete="off" placeholder="مثلاً: ولا يوم تأخير وعمل ممتاز"></label>'+
     '<div class="actions"><button class="btn pri" data-xa="best-set">اعتمد الموظف المثالي</button>'+(best?'<button class="btn bad" data-xa="best-clear">شيل</button>':'')+'<button class="btn" data-xa="pub-now">نشر سجل الباريستا</button></div>'+
     '<small>الحضور والتأخير بيظهروا للموظف في "سجلي" لوحدهم. المكافآت والجزاءات بتتحدّث لما تسجّل بند، و"نشر سجل الباريستا" لو عايز تحدّثها يدوي.</small></section>';
-  return '<div class="actions"><button class="btn pri" data-xa="fin-open">+ تسجيل بند مالي</button><button class="btn" data-act="swap-open">تبديل شيفت (مدير)</button></div>'+leaveSection()+idl+swaps+fin+auditBox();
+  return idl;
 }
 /* سجل تدقيق الحضور: كل تعديل/حذف/تسجيل يدوي من المدير */
 let AUD=null,audBusy=false;
@@ -201,9 +206,9 @@ function auditBox(){
 async function bestSet(){
   const t=T(),{S,wr,toast}=t,id=document.getElementById('xb-st').value;if(!id)return toast('اختار الموظف');
   const st=S.staff.find(x=>x.id===id);
-  if(await wr(()=>S.db.doc('pub/_best').set({staffId:id,name:st.name,label:document.getElementById('xb-lbl').value.trim(),note:document.getElementById('xb-note').value.trim(),ts:Date.now()}))){toast('اتعتمد')}
+  if(await wr(()=>S.db.doc('pub/_best').set({staffId:id,name:st.name,label:document.getElementById('xb-lbl').value.trim(),note:document.getElementById('xb-note').value.trim(),ts:Date.now()}))){toast('اتعتمد');t.adminBody()}
 }
-async function bestClear(){const t=T();if(await t.wr(()=>t.S.db.doc('pub/_best').delete()))t.toast('اتشال')}
+async function bestClear(){const t=T();if(await t.wr(()=>t.S.db.doc('pub/_best').delete()))t.toast('اتشال');t.adminBody()}
 async function swapCancelReq(id){const t=T();if(await t.wr(()=>t.S.db.doc('swapreqs/'+id).update({status:'cancelled'}))){t.toast('اتلغى التبديل');t.adminBody()}}
 
 
@@ -373,5 +378,5 @@ document.addEventListener('click',async e=>{
   }
 });
 
-window.ThrillsX={pendingLeaves,leaveSub:lvSub,tabLedger,backupBox,themeBox,bestBanner,myRecord,whoOpen};
+window.ThrillsX={bestBox,pendingLeaves,leaveSub:lvSub,tabLedger,backupBox,themeBox,bestBanner,myRecord,whoOpen};
 })();

@@ -131,7 +131,7 @@ function tab(name){
 function tabStock(){
   const {esc}=T();
   return '<div id="stk-top">'+top()+'</div>'+
-    '<div class="fnote">التسجيل بيعمله الباريستا من التابلت (زرار "استلام خامات"). هنا بتتابع الرصيد والحركات وتصحّح لو حصلت غلطة.</div>'+
+    '<details class="tip"><summary>معلومة عن الصفحة</summary><p>التسجيل بيعمله الباريستا من التابلت (زرار "استلام خامات"). هنا بتتابع الرصيد والحركات وتصحّح لو حصلت غلطة.</p></details>'+
     '<div class="ctrl"><button class="btn" data-sk="recv">+ استلام من عندي</button><button class="btn" data-sk="waste">تسجيل هدر</button></div>'+
     '<label class="search" style="max-width:none"><input id="stk-q" class="inp" type="search" autocomplete="off" placeholder="دوّر على خامة" value="'+esc(K.q)+'"></label>'+
     '<div class="chips">'+[['all','الكل'],['have','الموجود'],['low','ناقص'],['exp','صلاحية']].map(c=>'<button class="chip" data-sk="f" data-f="'+c[0]+'" aria-pressed="'+(K.f===c[0])+'">'+c[1]+'</button>').join('')+'</div>'+
@@ -161,7 +161,7 @@ function tabMoves(){
   const row=m=>{const g=itemOf(m.ingId)||{kind:'p'};const ty=MT[m.type]||[m.type,''];const t=tsMs(m.ts);
     return '<article class="item"><div class="who" style="flex:1 1 220px"><div><b>'+esc(m.name||g.name||'?')+'</b><small>'+esc(m.byName||'—')+(t?' · '+esc(fmtDate(dkey(t)))+' '+esc(fmtT(t)):'')+(m.reason?' · '+esc(m.reason):'')+'</small></div></div>'+
       '<div class="st"><span class="pill '+ty[1]+'">'+ty[0]+'</span><b class="num">'+fmtQty(n(m.qty),g.kind)+'</b>'+(m.exp?'<small>ينتهي '+esc(m.exp)+'</small>':'')+'</div></article>'};
-  return '<div class="fnote">آخر 80 حركة. كل حركة متسجّلة باسم اللي عملها ووقتها، ومحدش يقدر يعدّلها أو يمسحها.</div>'+
+  return '<details class="tip"><summary>معلومة عن الصفحة</summary><p>آخر 80 حركة. كل حركة متسجّلة باسم اللي عملها ووقتها، ومحدش يقدر يعدّلها أو يمسحها.</p></details>'+
     '<div class="list">'+(mv.length?mv.map(row).join(''):'<div class="empty">'+(K.moves===null?'بيحمّل…':'مفيش حركات لسه.')+'</div>')+'</div>';
 }
 
@@ -285,7 +285,7 @@ function tabCount(){
   if(CT.on)return countForm();
   const hist=(CT.counts||[]).map(c=>'<article class="item rc" data-sk="ct-view" data-id="'+esc(c.id)+'" role="button" tabindex="0"><div class="who"><div><b>'+esc(fmtDate(c.date))+'</b><small class="muted">'+nf(c.n||0,0)+' خامة اتعدّت'+(c.by?' · '+esc(c.by):'')+'</small></div></div>'+
     '<div class="st"><span class="pill '+(n(c.varVal)<0?'bad':n(c.varVal)>0?'warn':'ok')+'">'+(n(c.varVal)===0?'مظبوط':(n(c.varVal)<0?'عجز ':'زيادة ')+egp(Math.abs(n(c.varVal))))+'</span></div></article>').join('');
-  return '<div class="fnote">الجرد: بتعدّ الكميات الفعلية على الرف، والنظام بيقارنها بالرصيد وبيصحّحه، وبيطلعلك قيمة العجز أو الزيادة.</div>'+
+  return '<details class="tip"><summary>معلومة عن الصفحة</summary><p>الجرد: بتعدّ الكميات الفعلية على الرف، والنظام بيقارنها بالرصيد وبيصحّحه، وبيطلعلك قيمة العجز أو الزيادة.</p></details>'+
     '<div class="ctrl"><button class="btn pri" data-sk="ct-start">+ ابدأ جرد جديد</button></div>'+
     '<section class="sec"><h3>آخر الجردات</h3><div class="list">'+(hist||'<div class="empty">'+(CT.counts===null?'بيحمّل…':'لسه ما عملتش جرد.')+'</div>')+'</div></section>'+wasteReport();
 }
@@ -306,7 +306,7 @@ function ctList(){
 function countForm(){
   const {esc}=T();const done=Object.keys(CT.vals).filter(k=>CT.vals[k]!=='').length;
   if(!items().length)return '<div class="empty">ضيف الخامات الأول من قسم "الخامات".</div><div class="ctrl"><button class="btn" data-sk="ct-cancel">رجوع</button></div>';
-  return '<div class="fnote">اكتب الكمية الفعلية اللي عدّيتها لكل خامة. الخامة اللي تسيبها فاضية مش هتتغيّر.</div>'+
+  return '<details class="tip"><summary>معلومة عن الصفحة</summary><p>اكتب الكمية الفعلية اللي عدّيتها لكل خامة. الخامة اللي تسيبها فاضية مش هتتغيّر.</p></details>'+
     '<label class="search" style="max-width:none"><input id="ct-q" class="inp" type="search" autocomplete="off" placeholder="دوّر على خامة" value="'+esc(CT.q)+'"></label>'+
     '<div class="list" id="ct-list">'+ctList()+'</div>'+
     '<div class="actions stickybar"><button class="btn pri" data-sk="ct-review">راجع واحفظ (<span id="ct-n">'+done+'</span>)</button><button class="btn" data-sk="ct-cancel">إلغاء</button></div>';
@@ -365,7 +365,7 @@ function tabPO(){
   const {esc,fmtDate,dkey}=T();loadPO();
   const rows=(PO.list||[]).map(p=>{const st=POST[p.status]||POST.draft,tot=poTotal(p.lines);
     return '<article class="item rc" data-sk="po-open" data-id="'+esc(p.id)+'" role="button" tabindex="0"><div class="who"><div><b>'+esc(p.supplier||'من غير مورّد')+'</b><small class="muted">'+esc(fmtDate(p.date||dkey(p.created||Date.now())))+' · '+(p.lines||[]).length+' صنف'+(tot>0?' · تقديري '+egp(tot):'')+'</small></div></div><div class="st"><span class="pill '+st[1]+'">'+st[0]+'</span></div></article>'}).join('');
-  return '<div class="fnote">أوامر الشراء بتتجهّز من الخامات اللي نزلت تحت الحد الأدنى، بتتقسّم على الموردين، وتتبعت واتساب. لما البضاعة توصل علّمها "اتسلّم" وهيتسجّل مصروف.</div>'+
+  return '<details class="tip"><summary>معلومة عن الصفحة</summary><p>أوامر الشراء بتتجهّز من الخامات اللي نزلت تحت الحد الأدنى، بتتقسّم على الموردين، وتتبعت واتساب. لما البضاعة توصل علّمها "اتسلّم" وهيتسجّل مصروف.</p></details>'+
     '<div class="ctrl"><button class="btn pri" data-sk="po-auto">+ أمر من النواقص</button><button class="btn" data-sk="po-new">+ أمر يدوي</button></div>'+
     '<div class="list">'+(rows||'<div class="empty">'+(PO.list===null?'بيحمّل…':'مفيش أوامر شراء لسه.')+'</div>')+'</div>';
 }

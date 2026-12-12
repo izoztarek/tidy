@@ -7,6 +7,7 @@ var C=null,pairUn=null,st={code:null,at:0,used:false,name:'',devs:[],devsReady:f
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function mkCode(){var a=new Uint8Array(8),o='';(window.crypto||window.msCrypto).getRandomValues(a);for(var i=0;i<8;i++)o+=AL[a[i]%32];return o}
 function fmtD(ms){try{return new Date(ms).toLocaleDateString('ar-EG',{day:'numeric',month:'short'})}catch(e){return ''}}
+function sv(){try{if(st.code&&!st.used&&C)localStorage.setItem('tidypair.'+C.tid,JSON.stringify({code:st.code,at:st.at,name:st.name}));else if(C)localStorage.removeItem('tidypair.'+C.tid)}catch(e){}}
 function ms(v){return v&&v.toMillis?v.toMillis():(typeof v==='number'?v:0)}
 function el(){return document.getElementById('tidy-pair')}
 function left(){return st.code&&!st.used?Math.max(0,st.at+LIFE-Date.now()):0}
@@ -41,9 +42,9 @@ function newCode(){
   st.busy=true;st.err='';draw();
   var code=mkCode(),ref=C.db.doc('pairs/'+code),d={tid:C.tid,by:C.uid,createdAt:firebase.firestore.FieldValue.serverTimestamp()};if(st.name)d.name=st.name;
   ref.set(d).then(function(){
-    st.code=code;st.at=Date.now();st.used=false;st.expShown=false;st.busy=false;draw();
+    st.code=code;st.at=Date.now();st.used=false;st.expShown=false;st.busy=false;sv();draw();
     unwatchPair();
-    var first=true;pairUn=(ref.onSnapshot(function(s){if(st.code!==code)return;if(first){first=false;if(s.exists)return}if(!s.exists){st.used=true;draw();setTimeout(function(){if(st.code===code&&st.used){st.open=false;st.code=null;draw()}},4000)}},function(){}));
+    var first=true;pairUn=(ref.onSnapshot(function(s){if(st.code!==code)return;if(first){first=false;if(s.exists)return}if(!s.exists){st.used=true;sv();draw();setTimeout(function(){if(st.code===code&&st.used){st.open=false;st.code=null;draw()}},4000)}},function(){}));
   }).catch(function(e){st.busy=false;st.err=(e&&e.code==='permission-denied')?'مفيش صلاحية. اتأكد إن اشتراكك شغال.':'مقدرناش نعمل الكود. اتأكد من النت وجرب تاني.';draw()});
 }
 function revoke(id){
@@ -54,12 +55,18 @@ function revoke(id){
   }).then(function(){draw()}).catch(function(){st.err='مقدرناش نفصل الجهاز. جرب تاني.';draw()});
 }
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-tp]');if(!b)return;e.preventDefault();
-  if(b.dataset.tp==='open'){st.open=true;draw()}else if(b.dataset.tp==='close'){st.open=false;st.code=null;st.err='';unwatchPair();draw()}else if(b.dataset.tp==='new'){st.open=true;newCode()}else if(b.dataset.tp==='rev')revoke(b.dataset.id)});
+  if(b.dataset.tp==='open'){st.open=true;draw()}else if(b.dataset.tp==='close'){st.open=false;st.code=null;st.err='';unwatchPair();sv();draw()}else if(b.dataset.tp==='new'){st.open=true;newCode()}else if(b.dataset.tp==='rev')revoke(b.dataset.id)});
 new MutationObserver(function(){var e=el();if(e&&C&&!e.dataset.tpOk){e.dataset.tpOk='1';draw()}}).observe(document.documentElement,{childList:true,subtree:true});
 window.TidyPair={
   init:function(o){
     if(C&&C.tid===o.tid&&C.db===o.db){C.uid=o.uid;return}
     this.stop();C=o;ensureTick();
+    try{var raw=localStorage.getItem('tidypair.'+o.tid),sd=raw&&JSON.parse(raw);
+      if(sd&&sd.code&&sd.at&&Date.now()-sd.at<LIFE){var rf=o.db.doc('pairs/'+sd.code);
+        rf.get().then(function(s){if(!s.exists||!C||C.tid!==o.tid||st.code)return;
+          st.code=sd.code;st.at=sd.at;st.used=false;st.name=sd.name||'';st.open=true;st.expShown=false;draw();
+          var first=true;pairUn=rf.onSnapshot(function(x){if(st.code!==sd.code)return;if(first){first=false;if(x.exists)return}if(!x.exists){st.used=true;sv();draw();setTimeout(function(){if(st.code===sd.code&&st.used){st.open=false;st.code=null;draw()}},4000)}},function(){})
+        }).catch(function(){})}else if(sd)localStorage.removeItem('tidypair.'+o.tid)}catch(e){}
     unsubs.push(o.db.collection('tenants/'+o.tid+'/devices').onSnapshot(function(q){
       st.devsReady=true;st.devs=q.docs.map(function(d){var x=d.data();return {id:d.id,name:x.name,at:ms(x.createdAt)}}).sort(function(a,b){return b.at-a.at});draw();
     },function(){}));

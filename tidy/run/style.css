@@ -1075,3 +1075,17 @@ html:has(.sset-save){overscroll-behavior-y:none}
   body.kbd .sset-gap{display:none}
 }
 @media (max-width:899px){main.panel>.sset-save.sset-setup{bottom:calc(12px + env(safe-area-inset-bottom,0px))}}
+
+/* شرح الصفحة: سطر صغير بيتفتح بدل الشريط الأصفر الكبير */
+details.tip{margin:0 0 10px;font-size:.82rem;color:var(--muted,#5a4d51)}
+details.tip>summary{display:inline-flex;align-items:center;gap:6px;cursor:pointer;list-style:none;padding:4px 10px;border:1.5px solid var(--bd,#1B1416);border-radius:999px;background:var(--card,#FFFDF8);font-weight:600;user-select:none}
+details.tip>summary::-webkit-details-marker{display:none}
+details.tip>summary::before{content:'i';display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;background:var(--ink,#1B1416);color:var(--card,#FFFDF8);font:700 11px/1 serif}
+details.tip[open]>summary{box-shadow:2px 2px 0 var(--bd,#1B1416)}
+details.tip>p{margin:8px 2px 0;line-height:1.7}
+
+.ihead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:6px 0 4px}
+.ihead h3{margin:0}.ihead .iact{display:flex;gap:6px;flex-wrap:wrap}
+.qadd [data-aa=xquick]{width:100%;margin-top:8px;min-height:46px}
+
+.chips.subtabs{flex-wrap:wrap;overflow:visible}
