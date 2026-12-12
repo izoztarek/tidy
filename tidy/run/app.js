@@ -39,7 +39,7 @@ function lateOf(inMs,start,grace){
 
 const S={closed:new Set(),db:null,auth:null,fbUser:null,isAdmin:false,alerts:[],sent:new Set(),cfgErr:'',cfg:null,staff:[],swapreqs:[],pub:{},att:[],attFrom:'',dayCache:{},
   loaded:{cfg:false,staff:false,att:false},view:'kiosk',tab:'today',branch:'all',search:'',
-  adm:{until:0,keep:false,date:dkey(Date.now()),branch:'all'},rep:{from:'',to:'',branch:'all',recs:null,loading:false},draft:null,today:dkey(Date.now())};
+  adm:{until:0,keep:false,date:dkey(Date.now()),branch:'all'},rep:{from:'',to:'',branch:'all',emp:'all',recs:null,loading:false},draft:null,today:dkey(Date.now())};
 try{const b=localStorage.getItem('tidyrun.branch');if(b)S.branch=b}catch(e){}
 (function(){
   const H=location.hash.replace('#','');let M=(H==='me'||H==='order'||H==='factory'||H==='recipes'||H==='manager')?H:null;
@@ -832,10 +832,15 @@ function calc(st,recs,from,to){
 }
 function reportRows(){
   const R=S.rep,recs=R.recs||[];
-  const list=S.staff.filter(s=>(s.active!==false||recs.some(r=>r.staffId===s.id))&&(R.branch==='all'||s.branch===R.branch));
+  const list=S.staff.filter(s=>(s.active!==false||recs.some(r=>r.staffId===s.id))&&(R.branch==='all'||s.branch===R.branch)&&(R.emp==='all'||s.id===R.emp));
   const ids=new Set(S.staff.map(s=>s.id));
-  recs.forEach(r=>{if(!ids.has(r.staffId)&&(R.branch==='all'||r.branch===R.branch)&&!list.some(x=>x.id===r.staffId))list.push({id:r.staffId,name:r.name,branch:r.branch,orphan:true})});
+  recs.forEach(r=>{if(!ids.has(r.staffId)&&(R.branch==='all'||r.branch===R.branch)&&(R.emp==='all'||r.staffId===R.emp)&&!list.some(x=>x.id===r.staffId))list.push({id:r.staffId,name:r.name,branch:r.branch,orphan:true})});
   return list.sort((a,b)=>a.name.localeCompare(b.name,'ar')).map(st=>({st,c:calc(st,recs,R.from,R.to)}));
+}
+function empPick(R){
+  const list=S.staff.filter(s=>s.active!==false&&(R.branch==='all'||s.branch===R.branch)).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
+  if(list.length<2&&R.emp==='all')return '';
+  return '<label class="f rep-emp">الموظف<select id="r-emp" class="inp"><option value="all">كل الموظفين</option>'+list.map(s=>'<option value="'+esc(s.id)+'"'+(R.emp===s.id?' selected':'')+'>'+esc(s.name)+'</option>').join('')+'</select></label>';
 }
 function tabReport(){
   const R=S.rep;
@@ -862,11 +867,11 @@ function tabReport(){
       '</tbody>'+(rows.length?'<tfoot><tr><td>الإجمالي</td><td></td><td>'+T.present+'</td><td>'+T.exp+'</td><td>'+pp(tot)+'</td><td>'+fmtDur(T.mins)+'</td><td>'+(T.present?fmtDur(T.mins/T.present):'—')+'</td><td>'+(T.over?fmtDur(T.over):'—')+'</td><td>'+T.lateN+'</td><td>'+Math.round(T.lateM)+'</td><td>'+T.abs+'</td><td>'+T.forgot+'</td></tr></tfoot>':'')+'</table></div>'+
       '<small>اضغط على أي موظف تشوف تفاصيل أيامه. التأخير بيتحسب بعد فترة السماح اللي في الإعدادات. الساعات الإضافية = وقت الشغل الزيادة عن ساعات الشيفت (10 دقايق فأكتر).</small>';
   }
-  const rh=R.recs&&!R.loading?'<div class="rep-head"><b>'+esc(shopName())+'</b><span>تقرير الحضور والانصراف</span><span>'+esc(fmtDateY(R.from))+' لحد '+esc(fmtDateY(R.to))+(R.branch!=='all'?' · '+esc(brName(R.branch)):'')+'</span><small>اتطبع '+esc(fmtDateY(S.today))+'</small></div>':'';
+  const rh=R.recs&&!R.loading?'<div class="rep-head"><b>'+esc(shopName())+'</b><span>تقرير الحضور والانصراف</span><span>'+esc(fmtDateY(R.from))+' لحد '+esc(fmtDateY(R.to))+(R.branch!=='all'?' · '+esc(brName(R.branch)):'')+(R.emp!=='all'?' · '+esc((S.staff.find(x=>x.id===R.emp)||{}).name||''):'')+'</span><small>اتطبع '+esc(fmtDateY(S.today))+'</small></div>':'';
   return '<div class="chips">'+[['week','الأسبوع ده'],['lastweek','الأسبوع اللي فات'],['month','الشهر ده'],['lastmonth','الشهر اللي فات']].map(p=>'<button class="chip" data-act="preset" data-p="'+p[0]+'">'+p[1]+'</button>').join('')+'</div>'+
     '<div class="ctrl"><label class="f">من<input id="rfrom" class="inp" type="date" value="'+R.from+'"></label><label class="f">لحد<input id="rto" class="inp" type="date" value="'+R.to+'"></label>'+
-    '<button class="btn pri" data-act="rep-run">عرض التقرير</button></div>'+branchChips(R.branch,'r-chip')+rh+table+
-    (R.recs&&!R.loading?'<div class="actions rep-act"><button class="btn pri" data-act="rep-xlsx">تحميل Excel (ملخص + جدول الأيام + التسجيلات)</button><button class="btn" data-act="rep-print">طباعة / حفظ PDF</button></div>':'');
+    '<button class="btn pri" data-act="rep-run">عرض التقرير</button></div>'+branchChips(R.branch,'r-chip')+empPick(R)+rh+table+
+    (R.recs&&!R.loading?'<div class="actions rep-act"><button class="btn pri" data-act="rep-xlsx">'+(R.emp!=='all'?'تحميل تقرير '+esc((S.staff.find(x=>x.id===R.emp)||{}).name||'الموظف')+' (Excel)':'تحميل Excel (ملخص + جدول الأيام + التسجيلات)')+'</button><button class="btn" data-act="rep-print">طباعة / حفظ PDF</button></div>':'');
 }
 function repDetail(id){
   const row=reportRows().find(r=>r.st.id===id);if(!row)return;
@@ -899,13 +904,13 @@ async function repXlsx(){
     mat.push([r.st.name,brName(r.st.branch)].concat(dates.map(k=>{const d=byK[k];if(!d)return '';
       if(d.status==='present'){const h=d.rs.reduce((s,x)=>s+(x.outAt?(x.outAt-x.inAt)/3600000:0),0);return d.rs.some(x=>!x.outAt)&&!h?'من غير انصراف':+h.toFixed(2)}
       return d.status==='absent'?'غايب':d.status==='off'?'إجازة':''})).concat([+(r.c.mins/60).toFixed(2)]))});
-  const det=[['التاريخ','الموظف','الفرع','حضور','انصراف','الساعات','دقايق التأخير','تسجيل يدوي','نسي الانصراف']].concat((R.recs||[]).slice().sort((a,b)=>a.inAt-b.inAt).map(r=>[r.date,r.name,brName(r.branch),fmtT(r.inAt),r.outAt?fmtT(r.outAt):'',r.outAt?+((r.outAt-r.inAt)/3600000).toFixed(2):'',r.lateMin||0,r.manual?'نعم':'',r.forgotOut?'نعم':'']));
+  const det=[['التاريخ','الموظف','الفرع','حضور','انصراف','الساعات','دقايق التأخير','تسجيل يدوي','نسي الانصراف']].concat((R.recs||[]).filter(r=>R.emp==='all'||r.staffId===R.emp).slice().sort((a,b)=>a.inAt-b.inAt).map(r=>[r.date,r.name,brName(r.branch),fmtT(r.inAt),r.outAt?fmtT(r.outAt):'',r.outAt?+((r.outAt-r.inAt)/3600000).toFixed(2):'',r.lateMin||0,r.manual?'نعم':'',r.forgotOut?'نعم':'']));
   const wb=XLSX.utils.book_new();
   const add=(name,data,w)=>{const ws=XLSX.utils.aoa_to_sheet(data);ws['!cols']=w.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,name)};
   add('ملخص',sum,[22,16,11,11,11,12,14,12,12,12,12,13]);
   add('جدول الأيام',mat,[22,16].concat(dates.map(()=>7)).concat([14]));
   add('التسجيلات',det,[12,22,16,10,10,9,12,11,13]);
-  try{XLSX.writeFile(wb,'tidy-attendance-'+R.from+'_'+R.to+'.xlsx')}catch(e){toast('مقدرتش أنزّل الملف')}
+  try{XLSX.writeFile(wb,'tidy-attendance-'+(R.emp!=='all'?'emp-':'')+R.from+'_'+R.to+'.xlsx')}catch(e){toast('مقدرتش أنزّل الملف')}
 }
 function repPrint(){document.body.classList.add('printing-rep');setTimeout(()=>{try{window.print()}finally{setTimeout(()=>document.body.classList.remove('printing-rep'),500)}},50)}
 
@@ -1279,7 +1284,7 @@ document.addEventListener('click',async e=>{
     case 'rec-edit':{const r=recordsFor(S.adm.date).find(x=>x.id===t.dataset.id);if(r)recModal(r)}break;
     case 'preset':{const p=preset(t.dataset.p);S.rep.from=p[0];S.rep.to=p[1];runReport()}break;
     case 'rep-run':S.rep.from=$('#rfrom').value;S.rep.to=$('#rto').value;runReport();break;
-    case 'r-chip':S.rep.branch=t.dataset.b;adminBody();break;
+    case 'r-chip':S.rep.branch=t.dataset.b;S.rep.emp='all';adminBody();break;
     case 'rep-detail':repDetail(t.dataset.id);break;
     case 'rep-xlsx':await repXlsx();break;
     case 'rep-print':repPrint();break;
@@ -1313,6 +1318,7 @@ document.addEventListener('change',e=>{
   if(e.target.dataset&&e.target.dataset.geo&&S.draft){S.draft.geoLock=e.target.checked;return}
   if(e.target.dataset&&e.target.dataset.ck&&S.draft){S.draft.alertOn[e.target.dataset.ck]=e.target.checked;return}
   if(e.target.id==='adate'&&e.target.value){S.adm.date=e.target.value;adminBody()}
+  if(e.target.id==='r-emp'){S.rep.emp=e.target.value;adminBody()}
 });
 
 /* ---------- boot ---------- */

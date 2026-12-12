@@ -123,6 +123,7 @@ function salesOf(){
   const old=r2(A.cl.reduce((a,c)=>a+n(c.pos&&c.pos.total),0));
   return old>0?{v:old,src:'closings'}:{v:null,src:''};
 }
+function dim(m){const y=+m.slice(0,4),mo=+m.slice(5,7);return new Date(y,mo,0).getDate()}
 function pnl(){
   const byCat={};let draws=0,exTotal=0;
   A.ex.forEach(x=>{const a=n(x.amount);if(x.cat===DRAW)draws+=a;else{byCat[x.cat]=(byCat[x.cat]||0)+a;exTotal+=a}});
@@ -150,7 +151,7 @@ function tabPnl(){
     row('إجمالي المصروفات',money(p.exTotal),'big')+row('مرتبات الموظفين'+(A.sal&&A.sal.res&&A.sal.res.locked?'':' <small class="muted">(تقديري لحد ما الشهر يتقفل)</small>'),p.sal==null?'...':money(p.sal)+pc(p.sal))+
     row('إجمالي التكلفة',p.cost==null?'...':money(p.cost),'big')+'</section>'+
     '<section class="sum"><h3>صافي الربح</h3>'+(p.profit==null?'<div class="muted">'+(p.sales==null?'اكتب مبيعات الشهر فوق عشان يتحسب الربح.':'بيتحسب...')+'</div>':
-      row('المبيعات − المصروفات − المرتبات',money(p.profit),'big')+(p.sales?row('هامش الربح',Math.round(p.profit/p.sales*100)+'٪'):'')+row('نصيب كل شريك (÷ '+k+')',money(share))+
+      (p.profit<0?'<div class="fnote" style="background:var(--bad-bg,#fbe3df);color:var(--bad,#a33)">الشهر ده خسارة. المصروفات والمرتبات أكبر من المبيعات.</div>':'')+row('المبيعات − المصروفات − المرتبات',money(p.profit),'big')+(p.sales?row('هامش الربح',Math.round(p.profit/p.sales*100)+'٪')+row('المصروفات من المبيعات',Math.round(p.exTotal/p.sales*100)+'٪')+row('المرتبات من المبيعات',p.sal==null?'...':Math.round(p.sal/p.sales*100)+'٪'):'')+row('متوسط الربح في اليوم',money(r2(p.profit/dim(A.month))))+row('نصيب كل شريك (÷ '+k+')',money(share))+
       (p.draws?row('اتسحب فعلاً (شركا)',money(p.draws))+row('الباقي للتوزيع لكل شريك',money(r2(share-p.draws/k))):''))+
     '<label class="f" style="max-width:200px">عدد الشركاء<input class="inp num" type="number" min="1" max="20" data-acfg="partners" value="'+k+'"></label></section>'+
     '<small class="muted">تكلفة الخامات هنا = المشتريات المسجّلة في المصروفات.</small>'+
