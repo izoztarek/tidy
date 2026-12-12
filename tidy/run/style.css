@@ -1100,3 +1100,5 @@ details.tip>p{margin:8px 2px 0;line-height:1.7}
 .dday .dact .btn{min-height:36px;padding:4px 12px;font-size:.85rem}
 .pd .sum,.pd .list,.pd .actions{margin-top:10px}
 .pd .actions{display:flex;flex-wrap:wrap;gap:8px}
+
+.item[hidden],label[hidden]{display:none!important}

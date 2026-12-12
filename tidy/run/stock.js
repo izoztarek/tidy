@@ -42,10 +42,12 @@ function packFor(g){
   const u=U[g.buyUnit];const sz=u&&u.k===kind?n(g.buyQty)*u.f:0;
   return sz>0&&sz!==1000&&sz!==1?{n:'عبوة',s:sz}:null;
 }
-const itemsAdmin=()=>K.ings.map(g=>{const pk=packFor(g);return {id:g.id,name:g.name,kind:g.kind||'p',pn:pk?pk.n:'',ps:pk?pk.s:0,mn:n(K.cfg.min&&K.cfg.min[g.id])}});
+const tracked=g=>g.stock!==false;/* القديم من غير الحقل = متتبَّع */
+const mkItem=(g,pk)=>{return {id:g.id,name:g.name,kind:g.kind||'p',pn:pk?pk.n:'',ps:pk?pk.s:0,mn:n(K.cfg.min&&K.cfg.min[g.id])}};
+const itemsAdmin=()=>K.ings.filter(tracked).map(g=>{const pk=packFor(g);return mkItem(g,pk)});
 function itemsPub(){const p=T().S.pub&&T().S.pub._items;return p&&Array.isArray(p.items)?p.items:[]}
 const items=()=>K.ings.length?itemsAdmin():itemsPub();
-const itemOf=id=>items().find(x=>x.id===id);
+const itemOf=id=>items().find(x=>x.id===id)||(()=>{const g=K.ings.find(x=>x.id===id);return g?mkItem(g,null):undefined})();
 
 /* ---------- حسابات ---------- */
 const openB=()=>(K.kb||K.batches).filter(b=>b.open!==false&&n(b.qtyLeft)>0);
@@ -119,7 +121,7 @@ function list(){
   const {esc}=T();const q=T().norm(K.q);
   const rows=items().filter(g=>(!q||T().norm(g.name).includes(q))).map(g=>({g,s:state(g.id)}))
     .filter(x=>K.f==='all'?true:K.f==='low'?x.s.low:K.f==='exp'?(x.s.soon||x.s.expired):x.s.have>0);
-  if(!rows.length)return '<div class="empty">'+(items().length?'مفيش خامة بالشكل ده':'ضيف الخامات الأول من "الخامات" في نفس القسم، والتابلت هيعرضها للباريستا لوحده.')+'</div>';
+  if(!rows.length)return '<div class="empty">'+(items().length?'مفيش خامة بالشكل ده':'لسه مفيش خامات في المخزون. ضيف خامة جديدة، أو ارفع قالب Excel، أو اختار من خامات الوصفات.')+'</div>';
   return rows.map(({g,s})=>'<article class="item" data-sk="open" data-id="'+esc(g.id)+'" role="button" tabindex="0"><div class="who"><span class="av">'+esc(Array.from(g.name)[0]||'؟')+'</span><div><b>'+esc(g.name)+'</b>'+
     '<small>'+(s.min>0?'الحد الأدنى '+fmtQty(s.min,g.kind):'من غير حد أدنى')+'</small></div></div>'+
     '<div class="st"><b class="num">'+fmtQty(s.have,g.kind)+'</b>'+(s.low?'<span class="pill warn">ناقص</span>':'')+(s.have<=0&&!s.low?'<span class="pill">فاضي</span>':'')+expPill(s)+'</div></article>').join('');
@@ -131,8 +133,9 @@ function tab(name){
 function tabStock(){
   const {esc}=T();
   return '<div id="stk-top">'+top()+'</div>'+
-    '<details class="tip"><summary>معلومة عن الصفحة</summary><p>التسجيل بيعمله الباريستا من التابلت (زرار "استلام خامات"). هنا بتتابع الرصيد والحركات وتصحّح لو حصلت غلطة.</p></details>'+
+    '<details class="tip"><summary>معلومة عن الصفحة</summary><p>قايمة المخزون منفصلة عن مكونات الوصفات: الخامة بتظهر هنا لما تضيفها أو تعلّم عليها. التسجيل بيعمله الباريستا من التابلت (زرار "استلام خامات"). هنا بتتابع الرصيد والحركات وتصحّح لو حصلت غلطة.</p></details>'+
     '<div class="ctrl"><button class="btn" data-sk="recv">+ استلام من عندي</button><button class="btn" data-sk="waste">تسجيل هدر</button></div>'+
+    stkTools()+
     '<label class="search" style="max-width:none"><input id="stk-q" class="inp" type="search" autocomplete="off" placeholder="دوّر على خامة" value="'+esc(K.q)+'"></label>'+
     '<div class="chips">'+[['all','الكل'],['have','الموجود'],['low','ناقص'],['exp','صلاحية']].map(c=>'<button class="chip" data-sk="f" data-f="'+c[0]+'" aria-pressed="'+(K.f===c[0])+'">'+c[1]+'</button>').join('')+'</div>'+
     '<div class="list" id="stk-list">'+list()+'</div>';
@@ -577,10 +580,138 @@ async function kUndo(i){
   if(await wr(()=>b.commit())){l.undone=true;toast('اتلغى');kDraw()}
 }
 
+/* ---------- خامات المخزون: منفصلة عن مكونات الوصفات ---------- */
+/* الخامة بتبقى في المخزون لو stock!==false. الخامات اللي جت من الوصفات بتتحفظ stock:false. الداتا القديمة ما بتتغيّرش. */
+const nmz=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
+const SK_KIND={'وزن':'w','سائل':'v','قطعة':'p'},SK_UNIT={'كيلو':'kg','كجم':'kg','جرام':'g','جم':'g','لتر':'l','مل':'ml','حبة':'pc','قطعة':'pc'};
+const SK_UN={w:['kg','g'],v:['l','ml'],p:['pc']};
+const SK_KN={w:'وزن (جرام / كيلو)',v:'سائل (مل / لتر)',p:'قطعة (حبة)'};
+let xlsxP=null,SKX=null;
+function loadXlsx(){
+  if(window.XLSX)return Promise.resolve();
+  return xlsxP||(xlsxP=new Promise((ok,no)=>{const s=document.createElement('script');s.src='xlsx.mini.min.js?v=32';s.onload=ok;s.onerror=()=>{xlsxP=null;no()};document.head.appendChild(s)}));
+}
+async function commitOps(ops){
+  const {S,wr}=T();
+  for(let i=0;i<ops.length;i+=400){
+    const b=S.db.batch();ops.slice(i,i+400).forEach(f=>f(b));
+    if(!(await wr(()=>b.commit())))return false;
+  }
+  return true;
+}
+function stkTools(){
+  return '<div class="ctrl"><button class="btn" data-sk="s-new">+ خامة مخزون جديدة</button><button class="btn" data-sk="s-manage">اختار خامات المخزون</button>'+
+    '<button class="btn" data-sk="s-tpl">قالب Excel</button><button class="btn" data-sk="s-up">رفع Excel</button><input type="file" id="sk-file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></div>';
+}
+function unitSel(kind,cur){return SK_UN[kind].map(u=>'<option value="'+u+'"'+(cur===u?' selected':'')+'>'+U[u].n+'</option>').join('')}
+function newModal(){
+  const {openModal}=T();
+  openModal('<h2>خامة مخزون جديدة</h2><p class="muted" style="margin:0">دي خامة بتتجرد وتتتبّع رصيدها. لو عايز تسعّرها وتدخلها في وصفة، هتلاقيها في "الخامات" بعد كده.</p>'+
+    '<label class="f">الاسم<input id="sn-name" class="inp" autocomplete="off"></label>'+
+    '<label class="f">بتتحسب إزاي؟<select id="sn-kind" class="inp">'+Object.keys(SK_KN).map(k=>'<option value="'+k+'">'+SK_KN[k]+'</option>').join('')+'</select></label>'+
+    '<div class="row2"><label class="f">وحدة الشراء<select id="sn-unit" class="inp">'+unitSel('w')+'</select></label>'+
+    '<label class="f">الحد الأدنى (اختياري)<input id="sn-min" class="inp num" type="number" inputmode="decimal" min="0" step="any"></label></div>'+
+    '<div class="err" id="sn-err"></div><div class="actions"><button class="btn pri" data-sk="s-newsave">حفظ</button><button class="btn" data-act="close">إلغاء</button></div>');
+}
+async function newSave(){
+  const t=T(),{$,S,toast,closeModal,uid}=t;const err=m=>{$('#sn-err').textContent=m};
+  const name=$('#sn-name').value.trim();if(!name){err('اكتب اسم الخامة');return}
+  const kind=$('#sn-kind').value,unit=$('#sn-unit').value,mn=n($('#sn-min').value);
+  const old=K.ings.find(g=>nmz(g.name)===nmz(name));
+  if(old&&tracked(old)){err('الخامة دي موجودة في المخزون');return}
+  const id=old?old.id:uid('i'),now=Date.now(),ops=[];
+  if(old)ops.push(b=>b.set(S.db.doc('ingredients/'+id),{stock:true,updatedAt:now},{merge:true}));
+  else ops.push(b=>b.set(S.db.doc('ingredients/'+id),{name,kind,buyUnit:unit,buyQty:1,buyPrice:0,waste:0,note:'',history:[],seed:true,stock:true,updatedAt:now}));
+  if(mn>0){const v=r3(mn*U[unit].f);ops.push(b=>b.set(S.db.doc('inv_cfg/main'),{min:{[id]:v}},{merge:true}))}
+  if(await commitOps(ops)){closeModal();toast(old?'الخامة كانت موجودة في الوصفات، واتضافت للمخزون':'اتضافت للمخزون ✅')}
+}
+function manageModal(){
+  const {openModal,esc}=T();
+  const rows=K.ings.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar'));
+  openModal('<h2>اختار خامات المخزون</h2><p class="muted" style="margin:0">علّم على الخامات اللي عايز تتابع رصيدها وصلاحيتها. اللي مش معلّم بيفضل في الوصفات بس. الرصيد والحركات القديمة ما بتتمسحش لو شلت خامة.</p>'+
+    '<label class="search" style="max-width:none"><input id="sm-q" class="inp" type="search" autocomplete="off" placeholder="دوّر"></label>'+
+    '<div class="list" id="sm-list" style="max-height:48vh;overflow-y:auto">'+(rows.length?rows.map(g=>'<label class="item" data-smn="'+esc(nmz(g.name))+'" style="cursor:pointer"><div class="who"><input type="checkbox" data-smid="'+esc(g.id)+'" data-was="'+(tracked(g)?1:0)+'" style="width:22px;height:22px"'+(tracked(g)?' checked':'')+'><div><b>'+esc(g.name)+'</b></div></div></label>').join(''):'<div class="empty">مفيش خامات لسه.</div>')+'</div>'+
+    '<div class="actions"><button class="btn pri" data-sk="s-mansave">حفظ</button><button class="btn" data-act="close">إلغاء</button></div>');
+}
+async function manageSave(){
+  const {S,toast,closeModal}=T();const ops=[],now=Date.now();let on=0,off=0;
+  document.querySelectorAll('#sm-list input[data-smid]').forEach(c=>{
+    const was=c.dataset.was==='1';if(c.checked===was)return;
+    c.checked?on++:off++;ops.push(b=>b.set(S.db.doc('ingredients/'+c.dataset.smid),{stock:c.checked,updatedAt:now},{merge:true}));
+  });
+  if(!ops.length){closeModal();return}
+  if(await commitOps(ops)){closeModal();toast('اتحدّث المخزون: +'+on+' و -'+off)}
+}
+function downloadTpl(){
+  const {toast}=T();
+  loadXlsx().then(()=>{
+    const ws=XLSX.utils.aoa_to_sheet([['الاسم','النوع','الوحدة','الحد الأدنى'],['لبن كامل','سائل','لتر',10],['سكر','وزن','كيلو',5],['كاسات ورق 12 أوز','قطعة','حبة',200]]);
+    ws['!cols']=[{wch:28},{wch:12},{wch:12},{wch:14}];
+    const wi=XLSX.utils.aoa_to_sheet([['تعليمات'],['الاسم: اسم الخامة زي ما بتناديها'],['النوع: وزن أو سائل أو قطعة'],['الوحدة: كيلو أو جرام (للوزن)، لتر أو مل (للسائل)، حبة (للقطعة)'],['الحد الأدنى: اختياري. بنفس الوحدة المكتوبة. تحته هيجيلك تنبيه إن الخامة ناقصة'],['ارفع الملف من زر "رفع Excel" في صفحة المخزون. هتشوف ملخص قبل ما يتسجّل أي حاجة']]);
+    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'خامات المخزون');XLSX.utils.book_append_sheet(wb,wi,'تعليمات');
+    XLSX.writeFile(wb,'tidy-stock-template.xlsx');
+  }).catch(()=>toast('مقدرتش أحمّل أداة Excel. جرّب تاني'));
+}
+function parseStockRows(rows){
+  const warns=[],items=[];const seen=new Set();
+  rows.slice(1).forEach((r,ix)=>{
+    const name=String(r[0]||'').trim();if(!name)return;
+    const row='سطر '+(ix+2)+' ('+name+'): ';
+    let kind=SK_KIND[String(r[1]||'').trim()],u=String(r[2]||'').trim();u=u?(U[u]?u:(SK_UNIT[u]||null)):'';
+    if(u===null){warns.push(row+'الوحدة مش مفهومة');return}
+    if(!kind&&u)kind=U[u].k;
+    if(!kind){warns.push(row+'اكتب النوع (وزن / سائل / قطعة)');return}
+    if(!u)u=BUDEF2[kind];
+    if(!SK_UN[kind].includes(u)){warns.push(row+'الوحدة مش مناسبة للنوع');return}
+    const k=nmz(name);if(seen.has(k)){warns.push(row+'مكررة في الملف، اتخطّت');return}seen.add(k);
+    items.push({name,kind,unit:u,min:n(r[3])});
+  });
+  return {items,warns};
+}
+const BUDEF2={w:'kg',v:'l',p:'pc'};
+async function readStockXlsx(file){
+  const {toast,openModal,esc}=T();
+  try{await loadXlsx()}catch(e){toast('مقدرتش أحمّل أداة Excel. جرّب تاني');return}
+  const fr=new FileReader();
+  fr.onload=()=>{
+    let wb;try{wb=XLSX.read(fr.result,{type:'array'})}catch(e){toast('الملف مش سليم');return}
+    const sn=wb.SheetNames.find(x=>x.trim()==='خامات المخزون')||wb.SheetNames[0];
+    const rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:''});
+    if(!rows.length||String(rows[0][0]||'').trim()!=='الاسم'){toast('الملف مش قالب المخزون (أول عمود لازم يكون "الاسم")');return}
+    const p=parseStockRows(rows);if(p.items.length>400){toast('أقصى عدد 400 خامة في المرة');return}
+    const plan={add:[],enable:[],same:0};
+    p.items.forEach(x=>{const o=K.ings.find(g=>nmz(g.name)===nmz(x.name));x.old=o||null;if(!o)plan.add.push(x);else if(!tracked(o))plan.enable.push(x);else plan.same++});
+    SKX={items:p.items,plan};
+    openModal('<h2>مراجعة قبل الرفع</h2><div class="tiles"><div class="stat ok"><b class="num">'+plan.add.length+'</b><span>خامة جديدة</span></div><div class="stat"><b class="num">'+plan.enable.length+'</b><span>من الوصفات وهتتضاف للمخزون</span></div><div class="stat"><b class="num">'+plan.same+'</b><span>موجودة أصلاً</span></div></div>'+
+      (p.warns.length?'<div class="fnote">'+p.warns.slice(0,8).map(esc).join('<br>')+(p.warns.length>8?'<br>و'+(p.warns.length-8)+' كمان':'')+'</div>':'')+
+      '<div class="actions"><button class="btn pri" data-sk="s-upgo"'+(plan.add.length||plan.enable.length||p.items.some(x=>x.min>0)?'':' disabled')+'>تأكيد الرفع</button><button class="btn" data-act="close">إلغاء</button></div>');
+  };
+  fr.onerror=()=>toast('مقدرتش أقرا الملف');
+  fr.readAsArrayBuffer(file);
+}
+async function applyStockXlsx(){
+  const {S,toast,closeModal,uid}=T();if(!SKX)return;const now=Date.now(),ops=[];
+  SKX.items.forEach(x=>{
+    let id;
+    if(x.old){id=x.old.id;if(!tracked(x.old))ops.push(b=>b.set(S.db.doc('ingredients/'+id),{stock:true,updatedAt:now},{merge:true}))}
+    else{id=uid('i');ops.push(b=>b.set(S.db.doc('ingredients/'+id),{name:x.name,kind:x.kind,buyUnit:x.unit,buyQty:1,buyPrice:0,waste:0,note:'',history:[],seed:true,stock:true,updatedAt:now}))}
+    if(x.min>0){const v=r3(x.min*U[x.unit].f);ops.push(b=>b.set(S.db.doc('inv_cfg/main'),{min:{[id]:v}},{merge:true}))}
+  });
+  SKX=null;
+  if(await commitOps(ops)){closeModal();toast('اتسجّلت خامات المخزون ✅')}
+}
+
 /* ---------- أحداث ---------- */
 document.addEventListener('click',async e=>{
   const el=e.target.closest('[data-sk]');if(!el)return;const t=T();if(!t)return;const {S,$}=t;
   switch(el.dataset.sk){
+    case 's-new':newModal();break;
+    case 's-newsave':await newSave();break;
+    case 's-manage':manageModal();break;
+    case 's-mansave':await manageSave();break;
+    case 's-tpl':downloadTpl();break;
+    case 's-up':{const f=$('#sk-file');if(f)f.click()}break;
+    case 's-upgo':await applyStockXlsx();break;
     case 'recv':recvModal(el.dataset.id);break;
     case 'waste':wasteModal(el.dataset.id);break;
     case 'recvsave':await recvSave();break;
@@ -626,6 +757,7 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('[data-sk="open"]')){e.preventDefault();e.target.click()}});
 document.addEventListener('input',e=>{
+  if(e.target.id==='sm-q'){const q=nmz(e.target.value);document.querySelectorAll('#sm-list [data-smn]').forEach(r=>{r.hidden=!!q&&!r.dataset.smn.includes(q)})}
   if(e.target.id==='stk-q'){K.q=e.target.value;const el=document.getElementById('stk-list');if(el)el.innerHTML=list()}
   if(e.target.id==='ct-q'){CT.q=e.target.value;const el=document.getElementById('ct-list');if(el)el.innerHTML=ctList()}
   if(e.target.dataset&&e.target.dataset.ct){const id=e.target.dataset.ct,g=itemOf(id);CT.vals[id]=e.target.value;const p=document.getElementById('cd-'+id);if(p&&g){const d=ctDiffTxt(g,e.target.value);p.textContent=d.t;p.className='pill '+d.c}const c=document.getElementById('ct-n');if(c)c.textContent=Object.keys(CT.vals).filter(k=>CT.vals[k]!=='').length}
@@ -633,6 +765,9 @@ document.addEventListener('input',e=>{
   if(e.target.id==='k-q'){KS.q=e.target.value;KS._focus=true;kDraw();KS._focus=false}
 });
 document.addEventListener('change',e=>{
+  const x0=e.target;
+  if(x0.id==='sk-file'){if(x0.files&&x0.files[0])readStockXlsx(x0.files[0]);x0.value='';return}
+  if(x0.id==='sn-kind'){const u=document.getElementById('sn-unit');if(u)u.innerHTML=unitSel(x0.value);return}
   const x=e.target;if(x.id!=='sk-ing')return;const g=itemOf(x.value);const u=document.getElementById('sk-unit');
   if(g&&u)u.innerHTML=unitOpts(g.kind);haveHint();
 });

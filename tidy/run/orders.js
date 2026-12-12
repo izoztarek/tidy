@@ -290,7 +290,7 @@ function tabOset(){
     d.cats.map((c,ci)=>'<div class="sec ocat"><div class="line"><label class="f">اسم القسم<input class="inp" data-oc="'+ci+'" value="'+esc(c.name)+'" placeholder="مثلاً: آيس كريم"></label><button class="btn sm bad" data-oa="cdel" data-ci="'+ci+'">حذف القسم</button></div>'+
       c.items.map((f,i)=>'<div class="line"><label class="f">اسم الصنف<input class="inp" data-oi="'+ci+'" data-ii="'+i+'" value="'+esc(f.name)+'" placeholder="مثلاً: أكياس زبالة"></label><label class="f">الخيارات (اختياري)<input class="inp" data-oo="'+ci+'" data-ii="'+i+'" value="'+esc(f.opts||'')+'" placeholder="مثلاً: مطبخ، صالة"></label><button class="btn sm" data-oa="fdup" data-ci="'+ci+'" data-i="'+i+'" title="صنف جديد بنفس الخيارات">نسخ</button><button class="btn sm bad" data-oa="fdel" data-ci="'+ci+'" data-i="'+i+'" aria-label="حذف">حذف</button></div>').join('')+
       '<div class="actions"><button class="btn" data-oa="fadd" data-ci="'+ci+'">+ صنف</button></div></div>').join('')+
-    '<div class="actions"><button class="btn pri" data-oa="cadd">+ قسم جديد</button>'+(d.cats.length?'':'<button class="btn" data-oa="fdef">حمّل أقسام مقترحة</button>')+'</div></section>'+
+    '<div class="actions"><button class="btn pri" data-oa="cadd">+ قسم جديد</button><button class="btn" data-oa="otpl">قالب Excel</button><button class="btn" data-oa="oup">رفع Excel</button><input type="file" id="o-file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>'+(d.cats.length?'':'<button class="btn" data-oa="fdef">حمّل أقسام مقترحة</button>')+'</div></section>'+
     '<section class="sec"><h3>قفل شاشة المصنع (اختياري)</h3><label class="f">رقم سري من 4 أرقام<input id="f-newpin" class="inp num" inputmode="numeric" maxlength="4" autocomplete="off" value="'+esc(d.pin)+'" placeholder="'+(O.cfg&&O.cfg.pinHash?'فيه رقم محفوظ. اكتب جديد لو عايز تغيّره':'سيبه فاضي لو مش عايز قفل')+'"></label>'+
     (O.cfg&&O.cfg.pinHash?'<label class="f" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" id="f-clr" style="width:20px;height:20px"'+(d.clearPin?' checked':'')+'> شيل القفل</label>':'')+'</section>'+
     '<div class="err" id="o-err"></div><div class="actions"><button class="btn pri" data-oa="osave" id="o-save">حفظ</button></div>'+
@@ -324,6 +324,51 @@ async function saveSet(){
   const data={cats:cs.filter(c=>c.items.length),flavors:fl,factoryTopic:(O.cfg&&O.cfg.factoryTopic)||newTopic().replace('tidy-','tidy-fac-'),pinHash,updatedAt:Date.now()};
   const b=$('#o-save');if(b)b.disabled=true;
   if(await wr(()=>S.db.doc('config/orders').set(data))){err('');O.cfg=Object.assign({},O.cfg,data);O.draft=null;toast('اتحفظ ✅');T().adminBody()}else if(b)b.disabled=false;
+}
+
+
+/* ---------- قالب Excel للأقسام والأصناف: بيتضاف على المسودة وبيتحفظ بزر "حفظ" ---------- */
+let xlsxP=null;
+function loadXlsx(){
+  if(window.XLSX)return Promise.resolve();
+  return xlsxP||(xlsxP=new Promise((ok,no)=>{const s=document.createElement('script');s.src='xlsx.mini.min.js?v=32';s.onload=ok;s.onerror=()=>{xlsxP=null;no()};document.head.appendChild(s)}));
+}
+function ordTpl(){
+  loadXlsx().then(()=>{
+    const ws=XLSX.utils.aoa_to_sheet([['القسم','الصنف','الخيارات (اختياري، بينهم فاصلة)'],['آيس كريم','فانيليا','كبير، ميني'],['آيس كريم','شوكولاتة','كبير، ميني'],['خامات المحل','مناديل',''],['خامات المحل','أكياس زبالة','مطبخ، صالة']]);
+    ws['!cols']=[{wch:20},{wch:24},{wch:32}];
+    const wi=XLSX.utils.aoa_to_sheet([['تعليمات'],['كل سطر = صنف واحد. القسم والصنف لازم يتكتبوا.'],['الخيارات اختيارية: لو الصنف بيتطلب بأحجام أو أنواع (كبير، ميني) اكتبها بفاصلة. من غيرها الصنف بيتطلب بكمية واحدة'],['لو القسم أو الصنف موجود قبل كده، مش هيتكرر'],['بعد الرفع راجع القايمة وادوس "حفظ"']]);
+    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'الأصناف');XLSX.utils.book_append_sheet(wb,wi,'تعليمات');
+    XLSX.writeFile(wb,'tidy-orders-template.xlsx');
+  }).catch(()=>T().toast('مقدرتش أحمّل أداة Excel. جرّب تاني'));
+}
+async function ordUp(file){
+  const {toast,uid}=T();
+  try{await loadXlsx()}catch(e){toast('مقدرتش أحمّل أداة Excel. جرّب تاني');return}
+  const fr=new FileReader();
+  fr.onload=()=>{
+    let wb;try{wb=XLSX.read(fr.result,{type:'array'})}catch(e){toast('الملف مش سليم');return}
+    const sn=wb.SheetNames.find(x=>x.trim()==='الأصناف')||wb.SheetNames[0];
+    const rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:''});
+    if(!rows.length||String(rows[0][0]||'').trim()!=='القسم'||String(rows[0][1]||'').trim()!=='الصنف'){toast('الملف مش قالب الطلبات (العمودين الأولانيين "القسم" و"الصنف")');return}
+    if(!O.draft)O.draft=newDraft();const d=O.draft;let ac=0,ai=0,dup=0,bad=0;
+    const kk=x=>String(x||'').trim().toLowerCase();
+    rows.slice(1).forEach(r=>{
+      const cn=String(r[0]||'').trim().slice(0,40),fn=String(r[1]||'').trim().slice(0,60);
+      if(!cn&&!fn)return;if(!cn||!fn){bad++;return}
+      let c=d.cats.find(x=>kk(x.name)===kk(cn));
+      if(!c){c={id:uid('c'),name:cn,items:[]};d.cats.push(c);ac++}
+      const ex=c.items.find(x=>kk(x.name)===kk(fn));
+      if(ex){dup++;return}
+      c.items.push({id:uid('f'),name:fn,opts:String(r[2]||'').trim()});ai++;
+    });
+    /* قسم جديد كان فيه صنف فاضي افتراضي: شيل الأصناف الفاضية */
+    d.cats.forEach(c=>{if(c.items.length>1)c.items=c.items.filter(x=>String(x.name||'').trim())});
+    T().adminBody();
+    toast('اتضاف '+ai+' صنف و'+ac+' قسم'+(dup?' · '+dup+' موجود قبل كده':'')+(bad?' · '+bad+' سطر ناقص':'')+'. ادوس "حفظ" عشان يتثبّت');
+  };
+  fr.onerror=()=>toast('مقدرتش أقرا الملف');
+  fr.readAsArrayBuffer(file);
 }
 
 /* ---------- events ---------- */
@@ -370,6 +415,8 @@ document.addEventListener('click',async e=>{
     }break;
     case 'xdel':O.extra.splice(Number(el.dataset.i),1);$('#o-extra').innerHTML=extraHTML();cartBar();break;
     case 'osave':await saveSet();break;
+    case 'otpl':ordTpl();break;
+    case 'oup':{const f=$('#o-file');if(f)f.click()}break;
     case 'ftest':push('🔔 تجربة: تنبيهات المصنع شغالة',{priority:3,tag:'bell'});toast('اتبعتت تجربة');break;
   }
 });
@@ -383,7 +430,7 @@ document.addEventListener('input',e=>{
   if(t.dataset&&t.dataset.oi!=null&&O.draft){O.draft.cats[Number(t.dataset.oi)].items[Number(t.dataset.ii)].name=t.value;return}
   if(t.id==='f-newpin'&&O.draft){O.draft.pin=t.value}
 });
-document.addEventListener('change',e=>{if(e.target.id==='o-urg')O.urgent=e.target.checked});
+document.addEventListener('change',e=>{if(e.target.id==='o-urg')O.urgent=e.target.checked;if(e.target.id==='o-file'){const f=e.target.files&&e.target.files[0];if(f)ordUp(f);e.target.value=''}});
 document.addEventListener('pointerdown',()=>{const {S}=T();if(S&&S.view==='factory')unlock()},true);
 document.addEventListener('pointerdown',()=>{O.last=Date.now()},true);
 setInterval(()=>{const {S}=T()||{};if(S&&S.view==='order'&&O.who&&Date.now()-O.last>4*60000){resetWho();render()}},20000);

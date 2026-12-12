@@ -220,6 +220,7 @@ function openIng(id,pre){
     '<label class="f">المورّد (لأوامر الشراء)<input id="i-sup" class="inp" maxlength="60" value="'+esc(d.supplier||'')+'" autocomplete="off"></label>'+
     '<label class="f">ملاحظة (ماركة..)<input id="i-note" class="inp" value="'+esc(d.note||'')+'"></label>'+hist+
     (g?'<div class="muted" style="font-size:.9rem">داخلة في '+used.length+' وصفة'+(used.length?': '+esc(used.slice(0,6).map(r=>r.name).join('، '))+(used.length>6?'...':''):'')+'</div>':'')+
+    '<label class="f" style="flex-direction:row;align-items:center;gap:10px"><input id="i-stk" type="checkbox" style="width:22px;height:22px"'+((g?g.stock!==false:false)?' checked':'')+'> بتتجرد وبتتتابع في المخزون<small class="muted" style="display:block">سيبها فاضية لو دي مجرد مكوّن في وصفة (مش بتتشتري وتتخزّن).</small></label>'+
     '<div class="err" id="i-err"></div><div class="actions"><button class="btn pri" data-ca="isave">حفظ</button><button class="btn" data-act="close">إلغاء</button>'+(g?'<button class="btn bad sm" data-ca="idel" style="margin-inline-start:auto">حذف</button>':'')+'</div>');
   ingPrev();
 }
@@ -239,7 +240,7 @@ async function saveIng(){
   const id=old?old.id:t.uid('i');
   const hist=(old&&old.history?old.history.slice():[]);
   if(!old||old.buyPrice!==buyPrice||old.buyQty!==buyQty||old.buyUnit!==buyUnit){if(buyPrice>0)hist.push({t:Date.now(),p:buyPrice,q:buyQty,u:buyUnit})}
-  const data={name,kind,buyUnit,buyQty,buyPrice,waste,note:$('#i-note').value.trim(),supplier:($('#i-sup')?$('#i-sup').value.trim():''),history:hist.slice(-12),updatedAt:Date.now()};
+  const data={name,kind,buyUnit,buyQty,buyPrice,waste,note:$('#i-note').value.trim(),supplier:($('#i-sup')?$('#i-sup').value.trim():''),stock:!!($('#i-stk')&&$('#i-stk').checked),history:hist.slice(-12),updatedAt:Date.now()};
   if(old&&old.seed&&buyPrice>0)data.seed=false;
   const b=S.db.batch();b.set(S.db.doc('ingredients/'+id),data);
   if(old&&old.name!==name){ // الاسم اتغيّر: حدّث كتاب الوصفات
@@ -311,7 +312,7 @@ async function saveBulk(){
     const old=C.ings.find(g=>nm(g.name)===nm(r.name));
     const hist=old&&old.history?old.history.slice():[];if(r.price>0)hist.push({t:Date.now(),p:r.price,q:r.qty,u:r.unit});
     if(old){upd++;b.set(S.db.doc('ingredients/'+old.id),{buyPrice:r.price,buyQty:r.qty,buyUnit:r.unit,history:hist.slice(-12),updatedAt:Date.now()},{merge:true})}
-    else{add++;b.set(S.db.doc('ingredients/'+uid('i')),{name:r.name,kind:r.kind,buyUnit:r.unit,buyQty:r.qty,buyPrice:r.price,waste:r.waste||0,note:'',history:hist,updatedAt:Date.now()})}
+    else{add++;b.set(S.db.doc('ingredients/'+uid('i')),{name:r.name,kind:r.kind,buyUnit:r.unit,buyQty:r.qty,buyPrice:r.price,waste:r.waste||0,note:'',history:hist,stock:false,updatedAt:Date.now()})}
   });
   if(await wr(()=>b.commit())){closeModal();toast('اتضافت '+add+' وتحدّثت '+upd+(skipped.length?' · '+skipped.length+' سطر اتخطّى':''))}
 }
@@ -607,7 +608,7 @@ async function importGo(){
   const t=T();const {S,wr,toast,closeModal,$}=t;const p=C.pendingImport;if(!p)return;
   const bt=$('[data-ca="importgo"]');if(bt)bt.disabled=true;
   const now=Date.now();const ops=[];
-  p.ings.forEach(i=>ops.push(['s','ingredients/'+i.id,{name:i.name,kind:i.kind,buyUnit:i.buyUnit,buyQty:i.buyQty||1,buyPrice:n(i.price),waste:n(i.waste),note:'',history:n(i.price)>0?[{t:now,p:n(i.price),q:i.buyQty||1,u:i.buyUnit}]:[],seed:!(n(i.price)>0),updatedAt:now}]));
+  p.ings.forEach(i=>ops.push(['s','ingredients/'+i.id,{name:i.name,kind:i.kind,buyUnit:i.buyUnit,buyQty:i.buyQty||1,buyPrice:n(i.price),waste:n(i.waste),note:'',history:n(i.price)>0?[{t:now,p:n(i.price),q:i.buyQty||1,u:i.buyUnit}]:[],seed:!(n(i.price)>0),stock:false,updatedAt:now}]));
   const newIngMap={};p.ings.forEach(i=>newIngMap[i.id]=i);
   p.recs.forEach(r=>{
     const doc={name:r.name,nick:r.nick||'',desc:r.desc||'',cat:r.cat||'أخرى',status:r.status||'done',pub:!!r.pub,yield:r.yield_||1,
