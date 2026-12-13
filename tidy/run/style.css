@@ -1107,3 +1107,4 @@ details.tip>p{margin:8px 2px 0;line-height:1.7}
 .ctrl .f{min-width:0;flex:1 1 140px}
 .ctrl input[type=date],.f input[type=date]{min-width:0;max-width:100%;width:100%}
 .pd .fnote{font-size:.85rem;font-weight:500;padding:.35rem .7rem;border-style:solid;border-width:1px}
+.actions .btn,.ctrl .btn{max-width:100%;white-space:normal;text-align:center}
