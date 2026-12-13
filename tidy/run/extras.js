@@ -284,7 +284,7 @@ function creditDraw(){
   const keep=(i)=>{const e=document.getElementById(i);return e?e.value:''};
   const it=keep('cr-i'),am=keep('cr-a');
   openModal('<h2>أجل — '+esc(w.name)+'</h2><small>سجّل اللي خدته من المحل. بيتخصم من مرتبك آخر الشهر، والمدير بيشوفه من غير ما تبعتله.</small>'+
-    '<label class="f">اللي خدته<input id="cr-i" class="inp" maxlength="60" autocomplete="off" placeholder="مثلاً: علبة آيس كريم"></label>'+
+    '<label class="f">اللي خدته<input id="cr-i" class="inp" maxlength="60" autocomplete="off" placeholder="مثلاً: ساندوتش ومياه"></label>'+
     '<label class="f">المبلغ (ج)<input id="cr-a" class="inp num" type="number" inputmode="decimal" min="1" max="2000" step="any"></label>'+
     '<div class="err" id="cr-err"></div><div class="actions"><button class="btn pri" data-xa="cr-go" style="min-height:52px">سجّل</button><button class="btn" data-act="close">رجوع</button></div>'+
     '<section class="sec"><h3>أجل الشهر ده'+(mine&&mine.length?' · '+nf(tot)+' ج':'')+'</h3>'+(mine==null?'<small class="muted">بيحمّل…</small>':mine.length?'<div class="list">'+mine.map(r=>'<div class="item"><div class="who"><div><b>'+esc(r.item||'')+'</b><small>'+esc(fmtDate(r.date))+'</small></div></div><div class="st"><span class="num">'+nf(+r.amount||0)+' ج</span></div></div>').join('')+'</div>':'<small class="muted">مفيش حاجة متسجلة الشهر ده.</small>')+'</section>');

@@ -1,9 +1,8 @@
-/* Thrills - طلب نواقص الأيس كريم: الفرع بيطلب، المصنع بيجهّز ويبعت، الفرع يأكد الاستلام.
+/* Tidy - طلب نواقص الفرع من المصنع أو المخزن: الفرع بيطلب، المصنع بيجهّز ويبعت، الفرع يأكد الاستلام.
    بيشتغل فوق app.js (بياخد منه window.__T). الصفحات: #order (الفرع) و #factory (المصنع). */
 (function(){
 'use strict';
 const T=()=>window.__T;
-const DEFAULT_FLAVORS=['فانيليا','شوكولاتة','فراولة','مانجو','كوكيز','بيستاشيو','كراميل','لوتس','نوتيلا','ليمون','كوكونت','أوريو'];
 const ST={new:['جديد','warn'],prep:['بيتجهز','warn'],sent:['اتبعت','ok'],done:['اتسلّم',''],cancelled:['اتلغى','bad']};
 const SIZE={big:'كبير',mini:'ميني'};
 const O={cfg:null,orders:[],loaded:false,subbed:false,first:true,
@@ -12,7 +11,7 @@ const O={cfg:null,orders:[],loaded:false,subbed:false,first:true,
 
 
 const ICE='آيس كريم';
-const DEFAULT_CATS=()=>[{id:T().uid('c'),name:ICE,items:DEFAULT_FLAVORS.map(n=>({id:T().uid('f'),name:n,opts:['كبير','ميني']}))},{id:T().uid('c'),name:'خامات المحل',items:[{n:'مناديل'},{n:'أكياس زبالة',o:['مطبخ','صالة']},{n:'كاسات'},{n:'معالق'},{n:'أغطية'}].map(x=>({id:T().uid('f'),name:x.n,opts:x.o||[]}))}];
+const DEFAULT_CATS=()=>[{id:T().uid('c'),name:'مستلزمات المحل',items:[{n:'مناديل'},{n:'أكياس زبالة',o:['مطبخ','صالة']},{n:'كاسات'},{n:'معالق'},{n:'أغطية'}].map(x=>({id:T().uid('f'),name:x.n,opts:x.o||[]}))},{id:T().uid('c'),name:'خامات من المخزن',items:[{n:'سكر'},{n:'لبن',o:['كبير','صغير']},{n:'قهوة'},{n:'شاي'}].map(x=>({id:T().uid('f'),name:x.n,opts:x.o||[]}))}];
 /* الأقسام: لو المدير لسه ماعملش أقسام، قايمة الأطعمة القديمة بتبقى قسم "آيس كريم" */
 const BIGMINI=['كبير','ميني'];
 /* كل صنف ليه "خيارات" اختيارية (كبير/ميني، مطبخ/صالة...) بيحددها المدير. من غير خيارات = كمية واحدة */
@@ -72,7 +71,7 @@ function sub(){
     if(!O.first){
       q.docChanges().forEach(ch=>{
         if(ch.doc.metadata.hasPendingWrites)return;const d=ch.doc.data();
-        if(S.view==='factory'&&ch.type==='added'&&d.status==='new'){beep();flashTitle('🍦 طلب جديد!');T().toast('طلب جديد من '+(d.branchName||''))}
+        if(S.view==='factory'&&ch.type==='added'&&d.status==='new'){beep();flashTitle('🔔 طلب جديد!');T().toast('طلب جديد من '+(d.branchName||''))}
         if(S.view==='order'&&ch.type==='modified'&&d.branch===S.branch&&d.status==='sent'){beep();T().toast('طلبك اتبعت من المصنع 🚚')}
       });
     }
@@ -184,7 +183,7 @@ async function send(){
   O.busy=false;
   if(!ok){if(b)b.disabled=false;return}
   try{localStorage.setItem('tidyrun.orderBy',by)}catch(e){}
-  push('🍦 طلب '+(data.urgent?'مستعجل ':'')+'جديد من '+data.branchName+' ('+by+'):\n'+items.map(itemTxt).join('\n')+(data.note?'\nملاحظة: '+data.note:''),{priority:data.urgent?5:4,title:'Thrills - طلب جديد'});
+  push('🔔 طلب '+(data.urgent?'مستعجل ':'')+'جديد من '+data.branchName+' ('+by+'):\n'+items.map(itemTxt).join('\n')+(data.note?'\nملاحظة: '+data.note:''),{priority:data.urgent?5:4,title:'Thrills - طلب جديد'});
   resetWho();
   closeModal();toast('الطلب اتبعت للمصنع ✅');render();
 }
@@ -221,7 +220,7 @@ function factoryHTML(){
     '<div class="tiles"><div class="stat '+(open.some(o=>o.status==='new')?'bad':'')+'"><b>'+open.filter(o=>o.status==='new').length+'</b><span>جديد</span></div><div class="stat warn"><b>'+open.filter(o=>o.status==='prep').length+'</b><span>بيتجهز</span></div><div class="stat ok"><b>'+doneToday.length+'</b><span>اتبعت النهارده</span></div></div>'+
     (aggRows.length?'<section class="sec"><h3>إجمالي المطلوب تجهيزه دلوقتي</h3><div class="agg">'+aggRows.map(aggRowHTML).join('')+'</div></section>':'')+
     '<div class="chips">'+[['open','المفتوحة ('+open.length+')'],['sent','مستنية استلام ('+waiting.length+')'],['hist','آخر طلبات خلصت']].map(t=>'<button class="chip" data-oa="ftab" data-t="'+t[0]+'" aria-pressed="'+(tab===t[0])+'">'+t[1]+'</button>').join('')+'</div>'+
-    (list.length?list.map(factoryCard).join(''):'<div class="empty">'+(tab==='open'?'مفيش طلبات مفتوحة. 🍦':'مفيش حاجة هنا.')+'</div>')+
+    (list.length?list.map(factoryCard).join(''):'<div class="empty">'+(tab==='open'?'مفيش طلبات مفتوحة.':'مفيش حاجة هنا.')+'</div>')+
     '</main><div class="foot"><span>'+(O.ac&&O.ac.state==='running'?'🔔 الصوت شغّال':'<button class="linkbtn" data-oa="snd">🔔 فعّل صوت التنبيه</button>')+'</span>'+homeBtn()+'</div>';
 }
 function factoryCard(o){
@@ -286,8 +285,8 @@ function tabOset(){
   const base=location.origin+location.pathname;
   const topic=O.cfg&&O.cfg.factoryTopic;
   return '<h2 style="font-size:1.3rem">الأقسام والمصنع</h2>'+
-    '<section class="sec"><h3>أقسام الطلبات</h3><div class="muted" style="font-size:.9rem">كل قسم فيه الأصناف اللي الفرع بيطلبها (آيس كريم، خامات المحل...). لكل صنف تقدر تكتب "الخيارات" اللي بتظهر للي بيطلب، مثلاً الآيس كريم: كبير، ميني. أكياس الزبالة: مطبخ، صالة. سيبها فاضية لو الصنف كميته واحدة. والفرع دايمًا يقدر يكتب "أخرى" لأي حاجة مش في القايمة.</div>'+
-    d.cats.map((c,ci)=>'<div class="sec ocat"><div class="line"><label class="f">اسم القسم<input class="inp" data-oc="'+ci+'" value="'+esc(c.name)+'" placeholder="مثلاً: آيس كريم"></label><button class="btn sm bad" data-oa="cdel" data-ci="'+ci+'">حذف القسم</button></div>'+
+    '<section class="sec"><h3>أقسام الطلبات</h3><div class="muted" style="font-size:.9rem">كل قسم فيه الأصناف اللي الفرع بيطلبها (مستلزمات المحل، خامات من المخزن...). لكل صنف تقدر تكتب "الخيارات" اللي بتظهر للي بيطلب، مثلاً اللبن: كبير، صغير. أكياس الزبالة: مطبخ، صالة. سيبها فاضية لو الصنف كميته واحدة. والفرع دايمًا يقدر يكتب "أخرى" لأي حاجة مش في القايمة.</div>'+
+    d.cats.map((c,ci)=>'<div class="sec ocat"><div class="line"><label class="f">اسم القسم<input class="inp" data-oc="'+ci+'" value="'+esc(c.name)+'" placeholder="مثلاً: مستلزمات المحل"></label><button class="btn sm bad" data-oa="cdel" data-ci="'+ci+'">حذف القسم</button></div>'+
       c.items.map((f,i)=>'<div class="line"><label class="f">اسم الصنف<input class="inp" data-oi="'+ci+'" data-ii="'+i+'" value="'+esc(f.name)+'" placeholder="مثلاً: أكياس زبالة"></label><label class="f">الخيارات (اختياري)<input class="inp" data-oo="'+ci+'" data-ii="'+i+'" value="'+esc(f.opts||'')+'" placeholder="مثلاً: مطبخ، صالة"></label><button class="btn sm" data-oa="fdup" data-ci="'+ci+'" data-i="'+i+'" title="صنف جديد بنفس الخيارات">نسخ</button><button class="btn sm bad" data-oa="fdel" data-ci="'+ci+'" data-i="'+i+'" aria-label="حذف">حذف</button></div>').join('')+
       '<div class="actions"><button class="btn" data-oa="fadd" data-ci="'+ci+'">+ صنف</button></div></div>').join('')+
     '<div class="actions"><button class="btn pri" data-oa="cadd">+ قسم جديد</button><button class="btn" data-oa="otpl">قالب Excel</button><button class="btn" data-oa="oup">رفع Excel</button><input type="file" id="o-file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>'+(d.cats.length?'':'<button class="btn" data-oa="fdef">حمّل أقسام مقترحة</button>')+'</div></section>'+
@@ -335,7 +334,7 @@ function loadXlsx(){
 }
 function ordTpl(){
   loadXlsx().then(()=>{
-    const ws=XLSX.utils.aoa_to_sheet([['القسم','الصنف','الخيارات (اختياري، بينهم فاصلة)'],['آيس كريم','فانيليا','كبير، ميني'],['آيس كريم','شوكولاتة','كبير، ميني'],['خامات المحل','مناديل',''],['خامات المحل','أكياس زبالة','مطبخ، صالة']]);
+    const ws=XLSX.utils.aoa_to_sheet([['القسم','الصنف','الخيارات (اختياري، بينهم فاصلة)'],['مستلزمات المحل','مناديل',''],['مستلزمات المحل','أكياس زبالة','مطبخ، صالة'],['خامات من المخزن','لبن','كبير، صغير'],['خامات من المخزن','سكر','']]);
     ws['!cols']=[{wch:20},{wch:24},{wch:32}];
     const wi=XLSX.utils.aoa_to_sheet([['تعليمات'],['كل سطر = صنف واحد. القسم والصنف لازم يتكتبوا.'],['الخيارات اختيارية: لو الصنف بيتطلب بأحجام أو أنواع (كبير، ميني) اكتبها بفاصلة. من غيرها الصنف بيتطلب بكمية واحدة'],['لو القسم أو الصنف موجود قبل كده، مش هيتكرر'],['بعد الرفع راجع القايمة وادوس "حفظ"']]);
     const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'الأصناف');XLSX.utils.book_append_sheet(wb,wi,'تعليمات');

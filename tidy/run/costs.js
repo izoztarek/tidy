@@ -9,7 +9,7 @@ const KU={w:['g','kg'],v:['ml','l','tbsp','tsp','cup'],p:['pc']};
 const BU={w:['kg','g'],v:['l','ml'],p:['pc']};
 const KN={w:'بالوزن (جرام/كيلو)',v:'بالحجم (مل/لتر)',p:'بالحبة'};
 const BL={w:'جم',v:'مل',p:'حبة'};
-const CATS=['ماتشا','V60 / قهوة','وافل','مشروبات خاصة','ميلك شيك','تارو','موهيتو ومنعشات','إضافات','أيس كريم كبير','شوكولاتة تغليف','فيلينج','ميني ثريلي','مشروب ساخن','مشروب بارد','أخرى'];
+const CATS=['مشروبات ساخنة','مشروبات باردة','قهوة','حلويات','وجبات رئيسية','سناكس','إضافات','أخرى'];
 const DEF_CFG={overhead:0,margin:65,low:50,round:1};
 const blank=()=>({id:null,name:'',nick:'',desc:'',cat:'أخرى',pub:false,yield:1,lines:[],steps:'',price:'',margin:'',cost0:0,order:0,status:'done'});
 const C={ings:[],recs:[],cfg:Object.assign({},DEF_CFG),subUid:null,unsubs:[],ok:{i:false,r:false},
