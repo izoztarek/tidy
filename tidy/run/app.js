@@ -1432,3 +1432,21 @@ boot();
 
 
 })();
+
+/* تشخيص الرعشة (بيشتغل بس لو الرابط فيه ?dbg=1): بيسجّل اللي بيحصل للحقل والكيبورد والصفحة على الشاشة */
+(function(){
+  if(!/[?&]dbg=1/.test(location.search))return;
+  const box=document.createElement('pre');box.style.cssText='position:fixed;top:0;left:0;right:0;z-index:99999;margin:0;padding:4px 6px;background:rgba(255,255,255,.92);color:#000;font:10px/1.25 monospace;direction:ltr;max-height:34vh;overflow:hidden;pointer-events:none;white-space:pre-wrap';
+  document.documentElement.appendChild(box);const L=[];const t0=Date.now();
+  const log=m=>{L.push(((Date.now()-t0)/1000).toFixed(2)+' '+m);if(L.length>22)L.shift();box.textContent=L.join('\n')};
+  const nm=e=>e?((e.tagName||'?')+(e.id?'#'+e.id:'')+(e.dataset&&e.dataset.c?'['+e.dataset.c+']':'')):'null';
+  document.addEventListener('focusin',e=>log('focusin '+nm(e.target)),true);
+  document.addEventListener('focusout',e=>log('focusout '+nm(e.target)+' ->'+nm(e.relatedTarget)+' conn='+e.target.isConnected),true);
+  document.addEventListener('scroll',()=>log('scroll y='+Math.round(scrollY)),true);
+  window.addEventListener('resize',()=>log('resize '+innerWidth+'x'+innerHeight));
+  if(window.visualViewport)visualViewport.addEventListener('resize',()=>log('vv '+Math.round(visualViewport.height)+' top='+Math.round(visualViewport.offsetTop)));
+  const mo=new MutationObserver(m=>{m.forEach(r=>{if(r.type==='childList'&&r.target){const id=r.target.id||r.target.className||r.target.tagName;if(/^(app|abody|modal)$/.test(r.target.id||''))log('DOM '+id+' +'+r.addedNodes.length+' -'+r.removedNodes.length)}
+    if(r.type==='attributes'&&r.target===document.body)log('body.class='+document.body.className)})});
+  mo.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+  log('dbg on '+navigator.userAgent.slice(-40));
+})();
