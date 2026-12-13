@@ -1327,7 +1327,8 @@ document.addEventListener('click',async e=>{
   const off=()=>{if(!isF(document.activeElement))document.body.classList.remove('kbd')};
   document.addEventListener('focusin',e=>{if(isF(e.target)){clearTimeout(tm);document.body.classList.add('kbd')}else off()});
   document.addEventListener('focusout',()=>{clearTimeout(tm);tm=setTimeout(off,120)});
-  document.addEventListener('pointerdown',()=>{setTimeout(off,400)},true);
+  /* نخفي بار التنقل بمجرد لمس حقل كتابة (قبل ما iOS يبدأ يحرّك الصفحة) عشان ما يرعّش */
+  document.addEventListener('pointerdown',e=>{if(isF(e.target)){clearTimeout(tm);document.body.classList.add('kbd')}else setTimeout(off,400)},true);
   window.addEventListener('pageshow',off);document.addEventListener('visibilitychange',off);
   setInterval(()=>{if(document.body.classList.contains('kbd'))off()},800);})();
 /* اقتراحات الكتابة (بدل datalist بتاع المتصفح اللي بيرعّش كيبورد iOS): القايمة بتظهر تحت الحقل في مكانها من غير ما تتحرك الشاشة */

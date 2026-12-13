@@ -1144,3 +1144,12 @@ button.stat:focus-visible{outline:3px solid var(--accent,#F28C82);outline-offset
 .pd .pds .actions .btn{width:100%}
 .pd>.actions{justify-content:flex-end}
 .pd .dday .dact:empty{display:none}
+
+/* v92: تثبيت الشاشة مع كيبورد الموبايل: من غير طبقة خلفية ثابتة، ومن غير انتقالات على الحقول، وبار التنقل بيتخفّى بدري */
+@media (max-width:899px){
+  body::before{display:none}
+  .inp,input,select,textarea{transition:none!important;transform:none!important}
+  .inp:focus{transform:none!important}
+  body.kbd{overscroll-behavior-y:none}
+  body.kbd .side{display:none}
+}
