@@ -1055,7 +1055,7 @@ html{scrollbar-gutter:stable}
 .sgrp[open]>summary{border-radius:11.5px 11.5px 0 0}
 .sset-save{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--surface)}
 .side{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--surface)}
-body.kbd .side{display:none}
+@media (max-width:899px){body.kbd .side{display:none}}
 body.kbd .sset-save{position:static}
 
 .sdbox{display:flex;flex-direction:column;gap:8px;padding:10px 0;border-top:1.5px dashed var(--line)}.sdbox:first-of-type{border-top:0}
@@ -1108,3 +1108,39 @@ details.tip>p{margin:8px 2px 0;line-height:1.7}
 .ctrl input[type=date],.f input[type=date]{min-width:0;max-width:100%;width:100%}
 .pd .fnote{font-size:.85rem;font-weight:500;padding:.35rem .7rem;border-style:solid;border-width:1px}
 .actions .btn,.ctrl .btn{max-width:100%;white-space:normal;text-align:center}
+
+/* v90: مربعات الأعداد بقت أزرار (نفس الشكل) + قايمة الأسماء */
+button.stat{font:inherit;color:inherit;text-align:start;align-items:stretch;cursor:pointer;width:100%}
+button.stat:focus-visible{outline:3px solid var(--accent,#F28C82);outline-offset:2px}
+.tl-list{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+.tl-r{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+
+.sug{display:flex;flex-direction:column;gap:4px;margin-top:6px;max-height:232px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.sug[hidden]{display:none}
+.sug-i{min-height:44px;padding:8px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;text-align:start;cursor:pointer}
+.sug-i:active{background:var(--mint,#8FD6B5)}
+.cl>.sug{flex:1 1 100%}
+
+/* v90: تفاصيل كشف الشهر مترتبة: ترويسة، أرقام، أقسام بمسافات واضحة */
+.pd{display:flex;flex-direction:column;gap:16px}
+.pd .sum,.pd .list,.pd .actions,.pd .dlist{margin-top:0}
+.pdh{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.pdh h2{margin:0;font-size:1.4rem}
+.pdm{color:var(--muted);font-weight:600;font-size:.95rem}
+.pdr{display:flex;gap:10px;flex-wrap:wrap}
+.pdr span{flex:1 1 120px;padding:8px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);display:flex;justify-content:space-between;gap:8px;font-size:.9rem;color:var(--muted)}
+.pdr b{color:var(--ink);font-variant-numeric:tabular-nums}
+.pdw{display:flex;flex-direction:column;gap:6px}
+.pd .sum{gap:0;padding:6px 14px}
+.pd .sum .sr{padding:9px 0;border-bottom:1px dashed var(--line)}
+.pd .sum .sr.big{border-top:0;border-bottom:0;padding-top:12px;margin-top:2px}
+.pd .sum>.muted{padding:9px 0}
+.pds{display:flex;flex-direction:column;gap:10px}
+.pds h3{margin:0;font-size:1.05rem}
+.pd .dlist{max-height:none;overflow:visible;padding:0;gap:10px}
+.pd .dday{padding:10px 12px;background:var(--surface)}
+.pd .dday .dh b{font-size:1.05rem}
+.pd .pds .actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.pd .pds .actions .btn{width:100%}
+.pd>.actions{justify-content:flex-end}
+.pd .dday .dact:empty{display:none}

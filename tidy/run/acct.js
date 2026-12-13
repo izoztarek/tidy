@@ -60,7 +60,7 @@ function tabExps(){
   const list=all.filter(x=>A.cat==='all'||x.cat===A.cat);
   const total=r2(list.filter(x=>x.cat!==DRAW).reduce((a,x)=>a+n(x.amount),0));
   const names=Array.from(new Set(all.map(x=>String(x.note||'').trim()).filter(Boolean))).slice(0,60);
-  const quick='<form class="qadd" data-aa-form="xquick" autocomplete="off"><label class="f">إيه المصروف؟<input class="inp" id="xq-note" maxlength="150" list="xq-names" placeholder="مثال: تنظيف زجاج" enterkeyhint="next"><datalist id="xq-names">'+names.map(s=>'<option value="'+esc(s)+'">').join('')+'</datalist></label>'+
+  const quick='<form class="qadd" data-aa-form="xquick" autocomplete="off"><label class="f">إيه المصروف؟<input class="inp" id="xq-note" maxlength="150" data-sug="xq-names" placeholder="مثال: تنظيف زجاج" enterkeyhint="next"><datalist id="xq-names">'+names.map(s=>'<option value="'+esc(s)+'">').join('')+'</datalist></label>'+
     '<label class="f">المبلغ (ج)<input class="inp num" id="xq-amt" type="number" inputmode="decimal" min="0" step="any" placeholder="200" enterkeyhint="done"></label>'+
     '<label class="f">النوع<select class="inp" id="xq-cat">'+CATS.concat([DRAW]).map(c=>'<option'+(A.lastCat===c?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select></label>'+
     brSel('xq-br',A.lastBr||(brs()[0]||{}).id)+'<button type="submit" class="btn pri" data-aa="xquick">+ سجّل</button><div class="err" id="xq-err"></div></form>';

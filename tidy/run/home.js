@@ -43,8 +43,7 @@ function tab(){
   return '<div><small class="muted">'+esc(fmtDate(S.today))+'</small><h2 style="font-size:1.4rem;margin:2px 0 0">'+(h<12?'صباح الخير':'مساء الخير')+'</h2></div>'+
     (window.TIDY?window.TIDY.linkCard(S.staff||[]):'')+
     '<section class="kpis"><div class="kpi-main"><div class="ring" style="--p:'+pc+'"><b class="num">'+pc+'%</b></div><div><b>الحضور النهارده</b><small class="muted">'+pr+' من '+exp+' موظف متوقع</small></div></div>'+
-    '<div class="tiles"><div class="stat ok"><b class="num">'+c.in+'</b><span>جوه دلوقتي</span></div><div class="stat"><b class="num">'+c.done+'</b><span>خلصوا</span></div>'+
-    '<div class="stat warn"><b class="num">'+c.late+'</b><span>متأخرين</span></div><div class="stat bad"><b class="num">'+c.absent+'</b><span>غايبين</span></div></div></section>'+
+    t.tilesHtml(c,S.today,'all')+'</section>'+
     '<section class="sec"><h3>محتاج قرارك دلوقتي</h3>'+(list.length?'<div class="list">'+list.map(card).join('')+'</div>':'<div class="best"><span class="star">✓</span><div><b>كله تمام</b><span>مفيش حاجة محتاجة تتدخل فيها دلوقتي.</span></div></div>')+'</section>'+
     '<section class="sec"><h3>بسرعة</h3><div class="actions">'+
     '<button class="btn pri" data-act="rec-new">+ تسجيل حضور يدوي</button><button class="btn" data-xa="fin-open">+ بند مالي (سلفة/مكافأة/خصم)</button>'+

@@ -143,6 +143,7 @@ function refresh(){
 /* ---------- statement tab ---------- */
 const ST={present:'حاضر',absent:'غياب',leave:'إجازة بإذن',waived:'معفى',off:'إجازة أسبوعية',future:'',before:'',today:'النهارده'};
 function tabPayroll(){
+  try{autoPub()}catch(e){}
   sub();if(!ready())return '<div class="empty cloading">جاري التحميل...</div>';
   if(!P.month)P.month=defMonth();
   loadRecs();
@@ -200,9 +201,9 @@ function openDetail(id){
   const itemsHTML=its.length&&!locked?'<h3>اللي اتسجّل</h3><div class="list">'+its.map(i=>'<div class="fr"><b>'+esc(TL[i.type]||i.type)+(i.date?' <small class="muted">'+esc(i.date.slice(5))+'</small>':'')+'</b><span>'+(i.amount?nf(i.amount):i.mins?i.mins+' د':i.hours?i.hours+' س':'')+(i.note?' · '+esc(i.note):'')+'</span><button class="btn sm bad" data-pa="delitem" data-id="'+esc(i.id)+'">شيل</button></div>').join('')+'</div>':'';
   const adds=locked?'':'<div class="actions"><button class="btn sm" data-pa="add" data-t="advance">+ سلفة</button><button class="btn sm" data-pa="add" data-t="shortage">+ عجز كاشير</button><button class="btn sm" data-pa="add" data-t="bonus">+ مكافأة</button><button class="btn sm" data-pa="add" data-t="penalty">+ جزاء</button><button class="btn sm" data-pa="add" data-t="leave">+ إجازة بإذن</button><button class="btn sm" data-pa="add" data-t="ot">+ إضافي</button></div>';
   const snap=P.months[P.month],paid=snap&&snap.paid&&snap.paid[id];
-  openModal('<div class="pd"><h2>'+esc(r.name)+' <small class="muted">· '+fmtMonth(P.month)+'</small></h2>'+
-    (r.salary>0?'<div class="muted">اليوم = '+money(r.day||0)+' · الساعة = '+money(r.hour||0)+'</div>':'<div class="fnote">مفيش مرتب مسجّل للموظف ده. حدده من "المرتبات والقواعد".</div>')+
-    warns+sum+table+itemsHTML+adds+
+  openModal('<div class="pd"><header class="pdh"><h2>'+esc(r.name)+'</h2><span class="pdm">'+fmtMonth(P.month)+'</span></header>'+
+    (r.salary>0?'<div class="pdr"><span>اليوم <b>'+money(r.day||0)+'</b></span><span>الساعة <b>'+money(r.hour||0)+'</b></span></div>':'<div class="fnote">مفيش مرتب مسجّل للموظف ده. حدده من "المرتبات والقواعد".</div>')+
+    (warns?'<div class="pdw">'+warns+'</div>':'')+sum+(table?'<section class="pds">'+table+'</section>':'')+(itemsHTML?'<section class="pds">'+itemsHTML+'</section>':'')+(adds?'<section class="pds"><h3>تسجيل بند</h3>'+adds+'</section>':'')+
     (locked&&r.salary>0?'<div class="actions"><button class="btn '+(paid?'':'pri')+'" data-pa="paid" data-id="'+esc(id)+'">'+(paid?'اتدفع ✓ (دوس للإلغاء)':'تم دفع المرتب')+'</button></div>':'')+
     '<div class="actions"><button class="btn" data-act="close">إغلاق</button></div></div>','wide');
 }
@@ -381,7 +382,7 @@ async function ready2(){
   for(let i=0;i<50&&!ready();i++)await sleepP(150);
   return ready();
 }
-/* ملخص الباريستا (من غير مرتبات ولا خصم تأخير بالجنيه) بيتنشر في pub/{id} */
+/* ملخص الموظف (من غير مرتبات ولا خصم تأخير بالجنيه) بيتنشر في pub/{id} */
 async function publish(){
   const t=T(),S=t.S;if(!(await ready2()))return false;
   await loadRecs();for(let i=0;i<50&&P.recsFor!==P.month;i++)await sleepP(150);
@@ -397,5 +398,6 @@ function suggest(){
   return rows().filter(r=>r.cnt&&!r.cnt.late&&!r.cnt.absent&&!r.cnt.forgot&&!r.pen&&(r.days||[]).some(d=>d.status==='present'))
     .map(r=>({id:r.id,name:r.name,present:(r.days||[]).filter(d=>d.status==='present').length,bonus:(r.bonus||0)/100})).sort((a,b)=>b.present-a.present||b.bonus-a.bonus);
 }
-window.ThrillsPay={ensure:ready2,publish,suggest,month:()=>P.month,items:()=>P.items,defMonth:()=>defMonth(),shiftM,payCfg:()=>P.cfg,addItem,salaryCost,isLocked,tab(name){return name==='payset'?tabSet():tabPayroll()},clear,_t:{compute,DEF,c100}};
+let lastPub=0;function autoPub(){if(Date.now()-lastPub<180000)return;lastPub=Date.now();publish().catch(()=>{})}
+window.ThrillsPay={autoPub,ensure:ready2,publish,suggest,month:()=>P.month,items:()=>P.items,defMonth:()=>defMonth(),shiftM,payCfg:()=>P.cfg,addItem,salaryCost,isLocked,tab(name){return name==='payset'?tabSet():tabPayroll()},clear,_t:{compute,DEF,c100}};
 })();

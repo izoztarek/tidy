@@ -311,7 +311,7 @@ function fillGrid(){
 /* ---------- خدمات الكشك: كل الاختصارات في مكان واحد ---------- */
 const kOk=m=>!window.TIDY||window.TIDY.modOk(m);
 function svcOpen(){
-  openModal('<h2>الخدمات</h2><nav class="dock-row svc" aria-label="الخدمات">'+(isStandalone()?'':dk('install','download','ثبّت التطبيق'))+(kOk('inv')?dk('ba-open','book','وصفات الباريستا'):'')+dk('who-swap','swap','بدّل شيفت')+dk('who-rec','rec','سجلي')+dk('who-leave','check','طلب إجازة')+(kOk('pay')?dk('who-cr','bag','أجل (مشتريات)'):'')+(kOk('inv')?dk('who-inv','stock','استلام خامات'):'')+(kOk('po')?dk('oa-open','box','طلب نواقص'):'')+'</nav><div class="actions"><button class="btn" data-act="close">رجوع</button></div>');
+  openModal('<h2>الخدمات</h2><nav class="dock-row svc" aria-label="الخدمات">'+(isStandalone()?'':dk('install','download','ثبّت التطبيق'))+(kOk('inv')?dk('ba-open','book','كتاب الوصفات'):'')+dk('who-swap','swap','بدّل شيفت')+dk('who-rec','rec','سجلي')+dk('who-leave','check','طلب إجازة')+(kOk('pay')?dk('who-cr','bag','أجل (مشتريات)'):'')+(kOk('inv')?dk('who-inv','stock','استلام خامات'):'')+(kOk('po')?dk('oa-open','box','طلب نواقص'):'')+'</nav><div class="actions"><button class="btn" data-act="close">رجوع</button></div>');
 }
 
 /* ---------- PIN pad ---------- */
@@ -731,6 +731,20 @@ function tabMirror(){
     '<div class="grid mirgrid">'+(tiles||'<div class="empty">لسه مفيش موظفين.</div>')+'</div>'+
     (window.ThrillsX?window.ThrillsX.bestBanner():'');
 }
+
+/* مربعات الأعداد (جوه/خلصوا/متأخرين/غايبين): بتتضغط وتفتح قايمة بسيطة بالأسماء */
+function tilesHtml(c,k,br){
+  const b=(cls,key,n,txt)=>'<button type="button" class="stat '+cls+'" data-act="tl" data-k="'+key+'" data-d="'+esc(k)+'" data-b="'+esc(br||'all')+'"><b class="num">'+n+'</b><span>'+txt+'</span></button>';
+  return '<div class="tiles">'+b('ok','in',c.in,'جوه دلوقتي')+b('','done',c.done,'خلصوا')+b('warn','late',c.late,'متأخرين')+b('bad','absent',c.absent,'غايبين')+'</div>';
+}
+function tileList(key,d,br){
+  const rows=dayRows(d||S.today,br||'all').rows.filter(x=>!x.st.orphan);
+  const T={in:['جوه دلوقتي',x=>x.status==='in'],done:['خلصوا',x=>x.status==='done'],late:['متأخرين',x=>x.rs[0]&&x.rs[0].lateMin>0],absent:['غايبين',x=>x.status==='absent']}[key];
+  if(!T)return;
+  const l=rows.filter(T[1]);
+  openModal('<h2>'+T[0]+' ('+l.length+')</h2>'+(l.length?'<div class="tl-list">'+l.map(x=>'<div class="tl-r"><b>'+esc(x.st.name)+'</b>'+(key!=='absent'&&x.rs[0]&&x.rs[0].lateMin>0?'<span class="pill warn">متأخر '+fmtDur(x.rs[0].lateMin)+'</span>':'')+'</div>').join('')+'</div>':'<p class="muted" style="margin:0">مفيش حد.</p>')+
+    '<div class="actions"><button class="btn" data-act="close">إغلاق</button></div>');
+}
 function tabToday(){
   const k=S.adm.date,{rows,c}=dayRows(k,S.adm.branch);
   const pill=x=>({in:'<span class="pill ok">جوه دلوقتي</span>',done:'<span class="pill">خلّص</span>',absent:'<span class="pill bad">غايب</span>',
@@ -741,8 +755,7 @@ function tabToday(){
     '<h2 style="font-size:1.3rem">'+esc(fmtDate(k))+'</h2>'+branchChips(S.adm.branch,'a-chip')+
     (function(){const exp=rows.filter(x=>x.status!=='off'&&x.status!=='future').length,pr=c.in+c.done,pc=exp?Math.round(pr/exp*100):0;
       return '<section class="kpis"><div class="kpi-main"><div class="ring" style="--p:'+pc+'"><b class="num">'+pc+'%</b></div><div><b>نسبة الحضور</b><small class="muted">'+pr+' من '+exp+' موظف متوقع النهارده</small></div></div>'+
-      '<div class="tiles"><div class="stat ok"><b class="num">'+c.in+'</b><span>جوه دلوقتي</span></div><div class="stat"><b class="num">'+c.done+'</b><span>خلصوا</span></div>'+
-      '<div class="stat warn"><b class="num">'+c.late+'</b><span>متأخرين</span></div><div class="stat bad"><b class="num">'+c.absent+'</b><span>غايبين</span></div></div></section>'})()+
+      tilesHtml(c,k,S.adm.branch)+'</section>'})()+
     '<div class="list">'+(rows.length?rows.map(x=>{
       const st=x.st,rr=x.rs[0],sh=(rr&&shiftAt(rr.shiftId,k))||shiftOn(st,k),swNote=rr&&rr.shiftId&&rr.shiftId!==shiftIdOn(st,k)?'بدّل الشيفت':'';
       return '<article class="item"><div class="who"><span class="av">'+esc(Array.from(st.name)[0]||'؟')+'</span><div><b>'+esc(st.name)+'</b><small>'+
@@ -1269,6 +1282,7 @@ document.addEventListener('click',async e=>{
     case 'd-prev':S.adm.date=addDays(S.adm.date,-1);adminBody();break;
     case 'd-next':S.adm.date=addDays(S.adm.date,1);adminBody();break;
     case 'd-today':S.adm.date=S.today;adminBody();break;
+    case 'tl':tileList(t.dataset.k,t.dataset.d,t.dataset.b);break;
     case 'rec-new':recModal(null,t.dataset.staff);break;
     case 'cl-add':{const v=($('#cl-d')||{}).value;if(!/^\d{4}-\d{2}-\d{2}$/.test(v)){toast('اختار اليوم الأول');break}
       const nx=new Set(S.closed);nx.add(v);await closedSave(nx,'اتقفل اليوم ده');break}
@@ -1301,10 +1315,36 @@ document.addEventListener('click',async e=>{
     case 'cfg-save':await saveCfg(!S.cfg);break;
   }
 });
-/* الكيبورد مفتوح: نخفي الشريط الثابت وشريط التنقل السفلي عشان iOS ما يرعّش الصفحة */
-(function(){const isF=e=>e&&e.tagName&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName)&&!/^(checkbox|radio|button|submit)$/.test(e.type||'');let tm=0;
-  document.addEventListener('focusin',e=>{if(isF(e.target)){clearTimeout(tm);document.body.classList.add('kbd')}});
-  document.addEventListener('focusout',()=>{clearTimeout(tm);tm=setTimeout(()=>{if(!isF(document.activeElement))document.body.classList.remove('kbd')},120)});})();
+/* الكيبورد مفتوح: نخفي شريط التنقل السفلي (موبايل بس) عشان iOS ما يرعّش الصفحة.
+   القايمة المنسدلة (select) مش بتفتح كيبورد فمش بتتحسب. ولو الحقل اتشال من الصفحة من غير focusout
+   (إعادة رسم)، الكلاس بيتشال لوحده فالشريط ما يفضلش مخفي. */
+(function(){const isF=e=>e&&e.tagName&&/^(INPUT|TEXTAREA)$/.test(e.tagName)&&!/^(checkbox|radio|button|submit|file|range|color)$/.test(e.type||'');let tm=0;
+  const off=()=>{if(!isF(document.activeElement))document.body.classList.remove('kbd')};
+  document.addEventListener('focusin',e=>{if(isF(e.target)){clearTimeout(tm);document.body.classList.add('kbd')}else off()});
+  document.addEventListener('focusout',()=>{clearTimeout(tm);tm=setTimeout(off,120)});
+  document.addEventListener('pointerdown',()=>{setTimeout(off,400)},true);
+  window.addEventListener('pageshow',off);document.addEventListener('visibilitychange',off);
+  setInterval(()=>{if(document.body.classList.contains('kbd'))off()},800);})();
+/* اقتراحات الكتابة (بدل datalist بتاع المتصفح اللي بيرعّش كيبورد iOS): القايمة بتظهر تحت الحقل في مكانها من غير ما تتحرك الشاشة */
+(function(){
+  const src=i=>{const d=document.getElementById(i.dataset.sug);return d?Array.from(d.options).map(o=>o.value):[]};
+  const box=i=>{let b=i.parentNode.querySelector(':scope>.sug');if(!b){b=document.createElement('div');b.className='sug';b.hidden=true;i.after(b)}return b};
+  function show(i){
+    const q=i.value.trim().toLowerCase(),all=src(i);
+    const l=all.filter(v=>v&&v.toLowerCase()!==q&&(!q||v.toLowerCase().indexOf(q)>-1)).slice(0,8),b=box(i);
+    if(!l.length){b.hidden=true;b.innerHTML='';return}
+    b.innerHTML='';l.forEach(v=>{const x=document.createElement('button');x.type='button';x.className='sug-i';x.textContent=v;b.appendChild(x)});b.hidden=false;
+  }
+  document.addEventListener('input',e=>{const i=e.target;if(i&&i.dataset&&i.dataset.sug)show(i)});
+  document.addEventListener('focusin',e=>{const i=e.target;if(i&&i.dataset&&i.dataset.sug)show(i)});
+  document.addEventListener('pointerdown',e=>{const x=e.target&&e.target.closest&&e.target.closest('.sug-i');if(x)e.preventDefault()},true);
+  document.addEventListener('click',e=>{
+    const x=e.target&&e.target.closest&&e.target.closest('.sug-i');
+    if(x){const b=x.parentNode,i=b.previousElementSibling;if(i&&i.dataset&&i.dataset.sug){i.value=x.textContent;b.hidden=true;b.innerHTML='';i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}))}return}
+    document.querySelectorAll('.sug:not([hidden])').forEach(b=>{if(b.previousElementSibling!==e.target){b.hidden=true;b.innerHTML=''}});
+  });
+  document.addEventListener('focusout',e=>{const i=e.target;if(i&&i.dataset&&i.dataset.sug)setTimeout(()=>{const b=i.parentNode&&i.parentNode.querySelector(':scope>.sug');if(b&&document.activeElement!==i){b.hidden=true;b.innerHTML=''}},200)});
+})();
 document.addEventListener('toggle',e=>{const t=e.target&&e.target.dataset;if(!t)return;if(t.adv)S.advOpen=e.target.open;if(t.g){S.setOpen=S.setOpen||{};S.setOpen[t.g]=e.target.open}},true);
 document.addEventListener('input',e=>{
   const t=e.target;
@@ -1381,7 +1421,7 @@ function startData(){
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 document.addEventListener('click',e=>{const i=e.target;if(i&&i.matches&&i.matches('.stp-date input')&&i.showPicker){try{i.showPicker()}catch(x){}}});
-window.__T={staffLimit,staffRoom,freeSlots,limitModal,inTenant,monthStepper,pickMonth,dayStatus,dayRows,forgotList,swapOf,swTxt,shiftIdOn,hoursOf,shiftAt,doAction,isOffOn,openPin,S,$,esc,toast,wr,offsetOf,atTime,addDays,fromKey,OPEN_MAX,DAYS,fmtDateY,shiftOf,fmtHM,hm,push,openModal,closeModal,mapDocs,fmtT,fmtDate,fmtDur,dkey,uid,brName,hashPin,newTopic,setApp,head,render,norm,adminBody};
+window.__T={tilesHtml,staffLimit,staffRoom,freeSlots,limitModal,inTenant,monthStepper,pickMonth,dayStatus,dayRows,forgotList,swapOf,swTxt,shiftIdOn,hoursOf,shiftAt,doAction,isOffOn,openPin,S,$,esc,toast,wr,offsetOf,atTime,addDays,fromKey,OPEN_MAX,DAYS,fmtDateY,shiftOf,fmtHM,hm,push,openModal,closeModal,mapDocs,fmtT,fmtDate,fmtDur,dkey,uid,brName,hashPin,newTopic,setApp,head,render,norm,adminBody};
 boot();
 
 

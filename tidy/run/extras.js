@@ -1,4 +1,4 @@
-/* Thrills - إضافات: تبديل الشيفت من الموظف، سجل الباريستا والموظف المثالي، تسجيل البنود المالية من الداشبورد، النسخة الاحتياطية. */
+/* Thrills - إضافات: تبديل الشيفت من الموظف، سجل الموظف والموظف المثالي، تسجيل البنود المالية من الداشبورد، النسخة الاحتياطية. */
 (function(){
 'use strict';
 const T=()=>window.__T;
@@ -50,7 +50,7 @@ async function swapGo(){
   }else if(btn)btn.disabled=false;
 }
 
-/* ---------- سجل الباريستا ---------- */
+/* ---------- سجل الموظف ---------- */
 function bestBanner(){
   const S=T().S,b=S.pub&&S.pub._best;if(!b||!b.name)return '';
   return '<div class="best"><span class="star" aria-hidden="true">★</span><div><b>الموظف المثالي'+(b.label?' · '+T().esc(b.label):'')+'</b><span>'+T().esc(b.name)+(b.note?' — '+T().esc(b.note):'')+'</span></div></div>';
@@ -180,13 +180,14 @@ function bestBox(){
   const t=T(),{S,esc}=t,P=window.ThrillsPay;
   const best=S.pub&&S.pub._best,sg=P&&P.suggest?P.suggest():[];
   const act=S.staff.filter(s=>s.active!==false).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
-  const idl='<section class="sec"><h3>الموظف المثالي وسجل الباريستا</h3>'+(best?'<div class="best"><span class="star">★</span><div><b>الحالي: '+esc(best.name)+'</b><span>'+esc(best.label||'')+(best.note?' — '+esc(best.note):'')+'</span></div></div>':'')+
+  try{window.ThrillsPay.autoPub()}catch(e){}
+  const idl='<section class="sec"><h3>الموظف المثالي وسجل الموظفين</h3>'+(best?'<div class="best"><span class="star">★</span><div><b>الحالي: '+esc(best.name)+'</b><span>'+esc(best.label||'')+(best.note?' — '+esc(best.note):'')+'</span></div></div>':'')+
     (sg.length?'<small>مرشحين تلقائي (من غير تأخير ولا غياب ولا جزاءات): '+sg.slice(0,5).map(x=>'<b>'+esc(x.name)+'</b>').join('، ')+'</small>':'<small class="muted">لسه مفيش مرشح تلقائي للشهر ده.</small>')+
     '<div class="row2"><label class="f">الموظف<select id="xb-st" class="inp"><option value="">اختار</option>'+act.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join('')+'</select></label>'+
     '<label class="f">الشهر<input id="xb-lbl" class="inp" value="'+esc(P?P.month():'')+'" autocomplete="off"></label></div>'+
     '<label class="f">ملاحظة (اختياري)<input id="xb-note" class="inp" autocomplete="off" placeholder="مثلاً: ولا يوم تأخير وعمل ممتاز"></label>'+
-    '<div class="actions"><button class="btn pri" data-xa="best-set">اعتمد الموظف المثالي</button>'+(best?'<button class="btn bad" data-xa="best-clear">شيل</button>':'')+'<button class="btn" data-xa="pub-now">نشر سجل الباريستا</button></div>'+
-    '<small>الحضور والتأخير بيظهروا للموظف في "سجلي" لوحدهم. المكافآت والجزاءات بتتحدّث لما تسجّل بند، و"نشر سجل الباريستا" لو عايز تحدّثها يدوي.</small></section>';
+    '<div class="actions"><button class="btn pri" data-xa="best-set">اعتمد الموظف المثالي</button>'+(best?'<button class="btn bad" data-xa="best-clear">شيل</button>':'')+'</div>'+
+    '<small>سجل كل موظف (الحضور والتأخير والمكافآت والجزاءات) بيتحدّث لوحده على التابلت.</small></section>';
   return idl;
 }
 /* سجل تدقيق الحضور: كل تعديل/حذف/تسجيل يدوي من المدير */
@@ -372,7 +373,6 @@ document.addEventListener('click',async e=>{
     case 'fin-save':await finSave();break;
     case 'best-set':await bestSet();break;
     case 'best-clear':await bestClear();break;
-    case 'pub-now':{b.disabled=true;const ok=await window.ThrillsPay.publish();t.toast(ok?'اتنشر سجل الباريستا':'مقدرتش أنشر');b.disabled=false;break}
     case 'swap-cancel':await swapCancelReq(b.dataset.id);break;
     case 'backup':await backup();break;
   }

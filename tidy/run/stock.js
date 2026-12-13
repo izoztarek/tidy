@@ -1,5 +1,5 @@
 /* Thrills - المخزون والصلاحية.
-   الباريستا (من التابلت) هو اللي بيسجّل استلام الخامات والهدر: يختار اسمه ورقمه السري، يدوس على الخامة، يكتب الكمية ويختار الصلاحية.
+   الموظف (من التابلت) هو اللي بيسجّل استلام الخامات والهدر: يختار اسمه ورقمه السري، يدوس على الخامة، يكتب الكمية ويختار الصلاحية.
    المدير بيشوف الرصيد والصلاحية وكل الحركات (مين سجّل إيه وامتى) ويقدر يصحّح أو يمسح دفعة.
    الكميات بتتخزن بالوحدة الأساسية (جم / مل / حبة). inv_batches: دفعة لكل استلام. inv_moves: سجل ثابت. inv_cfg/main: الحد الأدنى وأيام التنبيه.
    قايمة الخامات للتابلت (من غير أسعار) بتتنسخ تلقائي من المدير في pub/_items. */
@@ -133,7 +133,7 @@ function tab(name){
 function tabStock(){
   const {esc}=T();
   return '<div id="stk-top">'+top()+'</div>'+
-    '<details class="tip"><summary>معلومة عن الصفحة</summary><p>قايمة المخزون منفصلة عن مكونات الوصفات: الخامة بتظهر هنا لما تضيفها أو تعلّم عليها. التسجيل بيعمله الباريستا من التابلت (زرار "استلام خامات"). هنا بتتابع الرصيد والحركات وتصحّح لو حصلت غلطة.</p></details>'+
+    '<details class="tip"><summary>معلومة عن الصفحة</summary><p>قايمة المخزون منفصلة عن مكونات الوصفات: الخامة بتظهر هنا لما تضيفها أو تعلّم عليها. التسجيل بيعمله الموظف من التابلت (زرار "استلام خامات"). هنا بتتابع الرصيد والحركات وتصحّح لو حصلت غلطة.</p></details>'+
     '<div class="ctrl"><button class="btn" data-sk="recv">+ استلام من عندي</button><button class="btn" data-sk="waste">تسجيل هدر</button></div>'+
     stkTools()+
     '<label class="search" style="max-width:none"><input id="stk-q" class="inp" type="search" autocomplete="off" placeholder="دوّر على خامة" value="'+esc(K.q)+'"></label>'+
@@ -150,7 +150,7 @@ function tabExpiry(){
       (d<0?'<button class="btn sm bad" data-sk="discard" data-id="'+esc(b.id)+'">اعتبرها هدر</button>':'')+'</div></article>'}).join('')+'</div></section>':'';
   const exp=bs.filter(x=>x.d<0),soon=bs.filter(x=>x.d>=0&&x.d<=alertDays(x.b.ingId)),later=bs.filter(x=>x.d>alertDays(x.b.ingId)).slice(0,30);
   return '<div id="stk-top">'+top()+'</div>'+exPanel()+
-    (bs.length?grp('منتهية',exp,'bad')+grp('قربت تنتهي',soon,'warn')+grp('لسه كويسة',later,''):'<div class="empty">مفيش دفعات بتاريخ صلاحية لسه. أول ما الباريستا يسجّل استلام بتاريخ انتهاء هتظهر هنا.</div>')+
+    (bs.length?grp('منتهية',exp,'bad')+grp('قربت تنتهي',soon,'warn')+grp('لسه كويسة',later,''):'<div class="empty">مفيش دفعات بتاريخ صلاحية لسه. أول ما الموظف يسجّل استلام بتاريخ انتهاء هتظهر هنا.</div>')+
     '<small class="muted">الحد الأدنى وأيام التنبيه بتتظبط من تفاصيل كل خامة في تبويب "المخزون".</small>';
 }
 const MT={recv:['استلام','ok'],waste:['هدر','bad'],adjust:['تصحيح','warn'],undo:['تراجع',''],used:['استُخدمت قبل الانتهاء','ok']};
@@ -208,7 +208,7 @@ function itemModal(id){
       '<button class="btn sm" data-sk="fix" data-id="'+esc(b.id)+'">صحّح</button></div></article>'}).join('')+'</div>':'<div class="empty">مفيش دفعات.</div>')+
     '<div class="row2"><label class="f">الحد الأدنى ('+U[mnU].n+')<input id="sk-min" class="inp num" type="number" inputmode="decimal" min="0" step="any" value="'+(mnv===''?'':esc(mnv))+'"></label>'+
     '<label class="f">نبّهني قبل الانتهاء بـ (يوم)<input id="sk-al" class="inp num" type="number" inputmode="numeric" min="0" step="1" value="'+esc(alertDays(id))+'"></label></div>'+
-    (g.kind==='w'||g.kind==='v'?'<div class="f" style="gap:6px"><span>عبوة الاستلام <small class="muted">(اللي الباريستا بيعدّها: زجاجة / كيس / علبة)</small></span><div class="row2"><input id="sk-pn" class="inp" autocomplete="off" placeholder="الاسم (زجاجة)" value="'+esc((K.cfg.pack&&K.cfg.pack[id]&&K.cfg.pack[id].n)||(g.pn||''))+'">'+
+    (g.kind==='w'||g.kind==='v'?'<div class="f" style="gap:6px"><span>عبوة الاستلام <small class="muted">(اللي الموظف بيعدّها: زجاجة / كيس / علبة)</small></span><div class="row2"><input id="sk-pn" class="inp" autocomplete="off" placeholder="الاسم (زجاجة)" value="'+esc((K.cfg.pack&&K.cfg.pack[id]&&K.cfg.pack[id].n)||(g.pn||''))+'">'+
       '<div class="row2"><input id="sk-ps" class="inp num" type="number" inputmode="decimal" min="0" step="any" placeholder="حجمها" value="'+(pk0?esc(r3(pk0.s/U[mnU].f)):'')+'"><select class="inp" disabled><option>'+U[mnU].n+'</option></select></div></div><small class="muted">سيبها فاضية لو مفيش عبوة معيّنة.</small></div>':'')+
     '<div class="err" id="sk-err"></div><div class="actions"><button class="btn pri" data-sk="cfgsave" data-id="'+esc(id)+'">حفظ</button><button class="btn" data-act="close">إغلاق</button></div>');
 }
@@ -399,7 +399,7 @@ function poModal(){
   const lines=(p.lines||[]).map((l,i)=>{const d=dispU(l.kind);return '<div class="item po-l"><div class="who"><div><b>'+esc(l.name)+'</b><small class="muted">'+(perBase(l.ingId)>0?egp(n(l.qty)*perBase(l.ingId)):'')+'</small></div></div><div class="st"><label class="cnt-in"><input class="inp num" type="number" inputmode="decimal" min="0" step="any" data-pl="'+i+'" value="'+r3(n(l.qty)/d.f)+'"'+(ro?' disabled':'')+'><small>'+d.n+'</small></label>'+(ro?'':'<button class="btn sm bad" data-sk="po-del" data-i="'+i+'" aria-label="شيل">✕</button>')+'</div></div>'}).join('');
   const addOpts=items().map(g=>'<option value="'+esc(g.id)+'">'+esc(g.name)+'</option>').join('');
   openModal('<h2>'+(p.id?'أمر شراء':'أمر شراء جديد')+' <span class="pill '+(POST[p.status]||POST.draft)[1]+'">'+(POST[p.status]||POST.draft)[0]+'</span></h2>'+
-    '<div class="row2"><label class="f">المورّد<input id="po-sup" class="inp" list="po-sups" maxlength="60" value="'+esc(p.supplier||'')+'"'+(ro?' disabled':'')+'><datalist id="po-sups">'+sups.map(s=>'<option value="'+esc(s)+'">').join('')+'</datalist></label>'+
+    '<div class="row2"><label class="f">المورّد<input id="po-sup" class="inp" data-sug="po-sups" maxlength="60" value="'+esc(p.supplier||'')+'"'+(ro?' disabled':'')+'><datalist id="po-sups">'+sups.map(s=>'<option value="'+esc(s)+'">').join('')+'</datalist></label>'+
     '<label class="f">واتساب المورّد<input id="po-ph" class="inp" type="tel" inputmode="tel" dir="ltr" maxlength="20" value="'+esc(p.phone||'')+'"'+(ro?' disabled':'')+'></label></div>'+
     '<div class="list">'+(lines||'<div class="empty">ضيف خامات للأمر</div>')+'</div>'+
     (ro?'':'<div class="row2"><label class="f">إضافة خامة<select id="po-add" class="inp"><option value="">اختار…</option>'+addOpts+'</select></label></div>')+
@@ -488,7 +488,7 @@ async function cfgSave(id){
   if(await wr(()=>S.db.doc('inv_cfg/main').set({min,alert,pack,updatedAt:Date.now()}))){K.cfg={min,alert,pack};syncItems();closeModal();toast('اتحفظ');fill()}
 }
 
-/* ================= شاشة الباريستا (التابلت) ================= */
+/* ================= شاشة الموظف (التابلت) ================= */
 function kSub(){
   const t=T(),S=t.S;if(K.kUnsub||!S.db||K.subUid)return;
   K.kb=K.kb||[];
@@ -837,7 +837,7 @@ function exPanel(){
   const tile=(c,v,l)=>'<div class="stat '+c+'"><b class="num">'+v+'</b><span>'+l+'</span></div>';
   return '<section class="sec"><h3>حصيلة الصلاحية · '+monthLabel(curMonth())+'</h3><div class="tiles">'+
     tile('ok',egp(m.saved),'وفّرنا (استُخدمت قبل ما تنتهي)')+tile(m.lost>0?'bad':'ok',egp(m.lost),'هدر انتهاء صلاحية')+tile(m.risk>0?'warn':'ok',egp(m.risk),'معرّض للهدر دلوقتي ('+L.length+' دفعة)')+'</div>'+
-    '<small class="muted">"وفّرنا" بيتحسب لما الباريستا يدوس "استخدمتها" على دفعة قربت تنتهي من التابلت. القيم بسعر الشراء المسجّل في الخامة.</small></section>';
+    '<small class="muted">"وفّرنا" بيتحسب لما الموظف يدوس "استخدمتها" على دفعة قربت تنتهي من التابلت. القيم بسعر الشراء المسجّل في الخامة.</small></section>';
 }
 function whoOpenK(){window.ThrillsX&&window.ThrillsX.whoOpen('inv')}
 window.ThrillsStock={tab,clear,sub,ensure,attention,summary,kioskOpen:(id,m)=>{const pm=K.preMode;K.preMode=null;kOpen(id,m||pm)},banner:exBanner,watch:kSub,exList,lowItems,hasItems:()=>itemsPub().length>0,_t:{plan,state,K,KS,onHand,itemsPub}};

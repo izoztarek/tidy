@@ -1,5 +1,5 @@
 /* Thrills - التكلفة والوصفات (للمدير بس): خامات بأسعارها، وصفات بتتسعّر تلقائي، حاسبة كوست، واستيراد المنيو.
-   الوصفات بتتنسخ تلقائي (من غير أسعار) لـ recipebook عشان شاشة الباريستا #recipes. */
+   الوصفات بتتنسخ تلقائي (من غير أسعار) لـ recipebook عشان شاشة الموظف #recipes. */
 (function(){
 'use strict';
 const T=()=>window.__T;
@@ -109,11 +109,11 @@ function lineHTML(k,i){
   const us=unitsFor(l);
   const unitSel=us.length?'<select class="inp un" data-c="unit" aria-label="الوحدة">'+us.map(u=>'<option value="'+u[0]+'"'+(l.unit===u[0]?' selected':'')+'>'+u[1]+'</option>').join('')+'</select>':'<span class="muted un">—</span>';
   return '<div class="cl'+(known?'':' unk')+'" data-i="'+i+'">'+
-    '<input class="inp nmi" data-c="ref" list="dl-'+k+'" placeholder="اختار خامة أو وصفة" value="'+esc(name)+'" autocomplete="off">'+
+    '<input class="inp nmi" data-c="ref" data-sug="dl-'+k+'" placeholder="اختار خامة أو وصفة" value="'+esc(name)+'" autocomplete="off">'+
     '<input class="inp num qt" data-c="qty" type="number" inputmode="decimal" min="0" step="any" placeholder="الكمية" value="'+esc(l.qty==null||l.qty===0?'':l.qty)+'">'+unitSel+
     '<output class="lc"></output><button class="btn sm bad xb" data-ca="ldel" data-k="'+k+'" data-i="'+i+'" aria-label="شيل المكوّن">×</button>'+
     (known?'':'<div class="unkmsg">'+(name?'مش مسجّلة. <button class="linkbtn" data-ca="newing" data-k="'+k+'" data-i="'+i+'">سجّلها كخامة جديدة</button>':'اكتب اسم الخامة أو اختارها من القايمة')+'</div>')+
-    '<input class="inp lnote" data-c="note" placeholder="ملاحظة للباريستا (اختياري)" value="'+esc(l.note||'')+'"></div>';
+    '<input class="inp lnote" data-c="note" placeholder="ملاحظة للموظف (اختياري)" value="'+esc(l.note||'')+'"></div>';
 }
 function linesHTML(k){const st=stateOf(k);return st.lines.length?st.lines.map((_,i)=>lineHTML(k,i)).join(''):'<div class="muted" style="padding:6px 2px">لسه مفيش مكوّنات. دوس "+ مكوّن".</div>'}
 function catSelect(st){
@@ -129,9 +129,9 @@ function edHTML(k,full){
     '<div class="row2"><label class="f">سعر البيع للحصة (ج)<input class="inp num" data-c="price" type="number" inputmode="decimal" min="0" step="any" value="'+esc(st.price)+'"></label>'+
     '<label class="f">هامش ربح مستهدف ٪<input class="inp num" data-c="margin" type="number" inputmode="decimal" min="0" max="99" step="any" placeholder="'+esc(C.cfg.margin)+'" value="'+esc(st.margin)+'"></label></div>'+
     '<div class="ihead"><h3>المكوّنات</h3><div class="iact"><button class="btn sm" data-ca="ladd" data-k="'+k+'">+ مكوّن</button><button class="btn sm" data-ca="rpaste" data-k="'+k+'">ألصق وصفة</button></div></div><div id="lines-'+k+'" class="cls">'+linesHTML(k)+'</div>'+dlHTML(k)+
-    (full?'<label class="f">الخطوات / ملاحظات للباريستا (كل سطر خطوة)<textarea class="inp" data-c="steps" style="min-height:90px">'+esc(st.steps||'')+'</textarea></label>'+
+    (full?'<label class="f">الخطوات / ملاحظات للموظف (كل سطر خطوة)<textarea class="inp" data-c="steps" style="min-height:90px">'+esc(st.steps||'')+'</textarea></label>'+
       '<label class="f">وصف قصير للمنيو (اختياري)<textarea class="inp" data-c="desc" style="min-height:56px">'+esc(st.desc||'')+'</textarea></label>'+
-      '<label class="f" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" data-c="pub" style="width:20px;height:20px"'+(st.pub?' checked':'')+'> تظهر للباريستا في كتاب الوصفات</label>':'')+
+      '<label class="f" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" data-c="pub" style="width:20px;height:20px"'+(st.pub?' checked':'')+'> تظهر للموظفين في كتاب الوصفات</label>':'')+
     '<div class="sum" id="sum-'+k+'"></div></div>';
 }
 function sumInner(st,r){
@@ -348,7 +348,7 @@ function recList(){
   const {esc}=T();const rows=recRows();
   if(!rows.length)return '<div class="empty">'+(C.recs.length?'مفيش وصفة بالشكل ده':'لسه مفيش وصفات. دوس "+ وصفة" أو استورد المنيو من الملف.')+'</div>';
   const sm=!!C.sel;
-  return rows.map(({r,c})=>'<article class="item rc'+(sm&&C.sel.has(r.id)?' picked':'')+'" data-ca="'+(sm?'rpick':'redit')+'" data-id="'+esc(r.id)+'" role="button" tabindex="0"><div class="who">'+(sm?'<span class="pk" aria-hidden="true">'+(C.sel.has(r.id)?'✓':'')+'</span>':'')+'<span class="av">'+esc(Array.from(r.name)[0]||'؟')+'</span><div><b>'+esc(r.name)+(r.nick?' <small>· '+esc(r.nick)+'</small>':'')+'</b><small>'+esc(r.cat||'')+' · '+(r.lines||[]).length+' مكوّن'+(r.pub?'':' · مخفية عن الباريستا')+'</small></div></div>'+
+  return rows.map(({r,c})=>'<article class="item rc'+(sm&&C.sel.has(r.id)?' picked':'')+'" data-ca="'+(sm?'rpick':'redit')+'" data-id="'+esc(r.id)+'" role="button" tabindex="0"><div class="who">'+(sm?'<span class="pk" aria-hidden="true">'+(C.sel.has(r.id)?'✓':'')+'</span>':'')+'<span class="av">'+esc(Array.from(r.name)[0]||'؟')+'</span><div><b>'+esc(r.name)+(r.nick?' <small>· '+esc(r.nick)+'</small>':'')+'</b><small>'+esc(r.cat||'')+' · '+(r.lines||[]).length+' مكوّن'+(r.pub?'':' · مخفية عن الموظف')+'</small></div></div>'+
     '<div class="st">'+(c.per>0?'<span class="pill">تكلفة '+money(c.per)+'</span>':'')+(n(r.price)>0?'<span class="pill">بيع '+nf(r.price,0)+' ج</span>':'')+mgPill(c.mg)+(c.unpriced?'<span class="pill warn">'+c.unpriced+' من غير سعر</span>':'')+'</div></article>').join('');
 }
 function selBar(){
@@ -407,7 +407,7 @@ async function saveRecipe(){
   $('.sheet button[data-ca="rsave"]').disabled=true;
   if(await wr(()=>b.commit())){
     const i=C.recs.findIndex(r=>r.id===id);const full=Object.assign({id},doc);if(i>=0)C.recs[i]=full;else C.recs.push(full);
-    C.draft=null;closeModal();toast('اتحفظت'+(doc.pub?' وظهرت للباريستا':''));fillRecs();
+    C.draft=null;closeModal();toast('اتحفظت'+(doc.pub?' وظهرت للموظفين':''));fillRecs();
   }else{const bt=$('.sheet button[data-ca="rsave"]');if(bt)bt.disabled=false}
 }
 async function delRecipe(){
