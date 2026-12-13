@@ -1308,7 +1308,12 @@ document.addEventListener('click',async e=>{
     case 'set-go':{const g=document.getElementById('sg-'+t.dataset.g);if(g){g.open=true;S.setOpen=S.setOpen||{};S.setOpen[t.dataset.g]=true;g.scrollIntoView({behavior:'smooth',block:'start'})}}break;
     case 'cfg-add':{const l=t.dataset.l;S.draft[l].push(l==='branches'?{id:uid('b'),name:''}:{id:uid('sh'),name:'',start:'09:00'});S.view==='admin'?adminBody():render()}break;
     case 'cfg-loc':{const i=Number(t.dataset.i);t.disabled=true;
-      getPos().then(p=>{const b=S.draft.branches[i];if(b){b.lat=p.lat;b.lng=p.lng}toast('اتحدد المكان (دقة ±'+Math.round(p.acc)+' م). اضغط حفظ');S.view==='admin'?adminBody():render()}).catch(er=>{t.disabled=false;toast(geoMsg(er))})}break;
+      getPos().then(async p=>{const b=S.draft.branches[i];if(b){b.lat=p.lat;b.lng=p.lng}
+        /* لو الفرع محفوظ قبل كده، المكان بيتحفظ فورًا (من غير ما تحتاج تدوس حفظ) عشان ما يضيعش لو خرجت من الصفحة */
+        const sv=b&&S.cfg&&(S.cfg.branches||[]).some(x=>x.id===b.id);let saved=false;
+        if(sv&&S.isAdmin){const nb=S.cfg.branches.map(x=>x.id===b.id?Object.assign({},x,{lat:p.lat,lng:p.lng}):x);
+          saved=await wr(()=>S.db.doc('config/main').update({branches:nb}));if(saved)S.cfg=Object.assign({},S.cfg,{branches:nb})}
+        toast(saved?'اتحدد مكان المحل واتحفظ (دقة ±'+Math.round(p.acc)+' م)':'اتحدد المكان (دقة ±'+Math.round(p.acc)+' م). اضغط حفظ');S.view==='admin'?adminBody():render()}).catch(er=>{t.disabled=false;toast(geoMsg(er))})}break;
     case 'sd-add':{const x=S.draft.shifts[Number(t.dataset.i)];x.sd=x.sd||[];const used=x.sd.map(r=>String(r.day)),free=[5,6,0,1,2,3,4].find(n=>!used.includes(String(n)));x.sd.push({day:String(free==null?5:free),start:'',hours:''});S.view==='admin'?adminBody():render()}break;
     case 'sd-del':{S.draft.shifts[Number(t.dataset.i)].sd.splice(Number(t.dataset.j),1);S.view==='admin'?adminBody():render()}break;
     case 'cfg-del':{S.draft[t.dataset.l].splice(Number(t.dataset.i),1);S.view==='admin'?adminBody():render()}break;
