@@ -74,9 +74,13 @@ function listen(){
 }
 
 /* ---------- computed ---------- */
+/* حسابات الديمو والتجربة الداخلية: بتظهر في القايمة بس مش بتتحسب في الأرقام */
+var DEMO_EMAILS=['oyy2417@gmail.com'];
+function isDemo(t){return !!t&&(t.demo===true||DEMO_EMAILS.indexOf(String(t.ownerEmail||'').toLowerCase())>=0)}
 function counts(){
   var c={active:0,trial:0,overdue:0,suspended:0,cancelled:0},mrr=0,ending=[],renew=[];
   S.tenants.forEach(function(t){
+    if(isDemo(t))return;
     c[t.status]=(c[t.status]||0)+1;
     if(t.status==='active'||t.status==='overdue'){ if(t.status==='active')mrr+=(PLANS[t.plan]||{p:0}).p; var n=dl(t.nextBilling); if(n!==null&&n<=3)renew.push(t)}
     if(t.status==='trial'){var d=dl(tEnd(t)); if(d!==null&&d<=3)ending.push(t)}
