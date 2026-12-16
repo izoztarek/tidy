@@ -705,7 +705,9 @@ const forgotList=()=>S.att.filter(r=>!r.outAt&&Date.now()-r.inAt>=OPEN_MAX).sort
 function dayRows(k,branch){
   const recs=recordsFor(k);
   const staff=S.staff.filter(s=>s.active!==false&&(branch==='all'||s.branch===branch)).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
-  const rows=staff.map(st=>{const rs=recs.filter(r=>r.staffId===st.id).sort((a,b)=>a.inAt-b.inAt);return{st,rs,status:dayStatus(st,rs,k)}});
+  const rows=staff.map(st=>{const rs=recs.filter(r=>r.staffId===st.id).sort((a,b)=>a.inAt-b.inAt);let status=dayStatus(st,rs,k),carry=null;
+    if(k===S.today&&status!=='in'){carry=S.att.find(r=>r.staffId===st.id&&!r.outAt&&r.date<k&&Date.now()-r.inAt<OPEN_MAX)||null;if(carry)status='in'}   // شيفت عدّى منتصف الليل: لسه جوه من إمبارح
+    return{st,rs,status,carry}});
   const ids=new Set(staff.map(s=>s.id));
   recs.filter(r=>!ids.has(r.staffId)&&(branch==='all'||r.branch===branch)).forEach(r=>{
     let row=rows.find(x=>x.st.id===r.staffId);
@@ -760,7 +762,7 @@ function tabToday(){
       const st=x.st,rr=x.rs[0],sh=(rr&&shiftAt(rr.shiftId,k))||shiftOn(st,k),swNote=rr&&rr.shiftId&&rr.shiftId!==shiftIdOn(st,k)?'بدّل الشيفت':'';
       return '<article class="item"><div class="who"><span class="av">'+esc(Array.from(st.name)[0]||'؟')+'</span><div><b>'+esc(st.name)+'</b><small>'+
         esc([brName(st.branch),sh?sh.name+' '+fmtHM(sh.start):'',swapOf(st,k)?(swapOf(st,k).solo?'شيفت متغيّر لليوم':'تبديل مع '+swapOf(st,k).with):'',swNote].filter(Boolean).join(' · '))+'</small></div></div><div class="st">'+pill(x)+'</div><div class="tm">'+
-        (x.rs.length?x.rs.map(r=>'<div><span>'+fmtT(r.inAt)+' ← '+(r.outAt?fmtT(r.outAt):(Date.now()-r.inAt>=OPEN_MAX?'<span class="pill bad">نسي الانصراف</span> <button class="btn sm" data-act="rec-fix" data-id="'+esc(r.id)+'">اقفله</button>':'لسه'))+'</span>'+(r.forgotOut?'<span class="pill warn">نسي الانصراف</span>':'')+
+        (x.carry?'<div><span>'+fmtT(x.carry.inAt)+' ← <span class="pill ok">لسه جوه (من إمبارح)</span></span></div>':'')+(x.rs.length?x.rs.map(r=>'<div><span>'+fmtT(r.inAt)+' ← '+(r.outAt?fmtT(r.outAt):(Date.now()-r.inAt>=OPEN_MAX?'<span class="pill bad">نسي الانصراف</span> <button class="btn sm" data-act="rec-fix" data-id="'+esc(r.id)+'">اقفله</button>':'لسه'))+'</span>'+(r.forgotOut?'<span class="pill warn">نسي الانصراف</span>':'')+
           (r.outAt?'<small>'+fmtDur((r.outAt-r.inAt)/60000)+'</small>':'')+(r.lateMin>0?'<span class="pill warn">متأخر '+fmtDur(r.lateMin)+'</span>':'')+
           (r.manual?'<small>(يدوي)</small>':'')+clockFlag(r)+'<button class="btn sm" data-act="rec-edit" data-id="'+esc(r.id)+'">تعديل</button></div>').join(''):
           (st.orphan?'':'<div><button class="btn sm" data-act="rec-new" data-staff="'+esc(st.id)+'">سجّل يدوي</button></div>'))+'</div></article>';
