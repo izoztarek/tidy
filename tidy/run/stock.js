@@ -179,6 +179,7 @@ function recvModal(pre){
     '<label class="f">الخامة<select id="sk-ing" class="inp">'+ingOpts(first.id)+'</select></label>'+
     '<div class="row2"><label class="f">الكمية<input id="sk-qty" class="inp num" type="number" inputmode="decimal" min="0" step="any" autocomplete="off"></label>'+
     '<label class="f">الوحدة<select id="sk-unit" class="inp">'+unitOpts(first.kind)+'</select></label></div>'+
+    '<label class="f">تاريخ الاستلام <small>(لو نسيت تسجّل امبارح مثلاً، اختار اليوم الصح)</small><input id="sk-rd" class="inp" type="date" value="'+todayK()+'" max="'+todayK()+'"></label>'+
     '<label class="f">تاريخ الانتهاء <small>(سيبه فاضي لو مالوش صلاحية)</small><input id="sk-exp" class="inp" type="date"></label>'+
     '<div class="err" id="sk-err"></div><div class="actions"><button class="btn pri" data-sk="recvsave">حفظ الاستلام</button><button class="btn" data-act="close">إلغاء</button></div>');
 }
@@ -222,11 +223,11 @@ function fixModal(batchId){
 
 /* ---------- كتابة (مشتركة بين المدير والتابلت) ---------- */
 const who=()=>{const t=T(),S=t.S;if(KS.staffId&&S.view!=='admin')return {byId:KS.staffId,byName:KS.name};return {byId:'admin',byName:'المدير'}};
-async function doRecv(g,qty,exp,w){
-  const t=T();const {S,wr,uid}=t;
+async function doRecv(g,qty,exp,w,rd){
+  const t=T();const {S,wr,uid}=t;rd=rd||todayK();
   const bid=uid('b'),ts=firebase.firestore.FieldValue.serverTimestamp(),b=S.db.batch();
-  b.set(S.db.doc('inv_batches/'+bid),{ingId:g.id,name:g.name,qty:r3(qty),qtyLeft:r3(qty),open:true,recv:todayK(),exp:exp||null,byId:w.byId,byName:w.byName,ts});
-  b.set(S.db.doc('inv_moves/'+uid('m')),Object.assign({type:'recv',ingId:g.id,name:g.name,qty:r3(qty),batchId:bid,date:todayK(),exp:exp||null,byId:w.byId,byName:w.byName,ts}));
+  b.set(S.db.doc('inv_batches/'+bid),{ingId:g.id,name:g.name,qty:r3(qty),qtyLeft:r3(qty),open:true,recv:rd,exp:exp||null,byId:w.byId,byName:w.byName,ts});
+  b.set(S.db.doc('inv_moves/'+uid('m')),Object.assign({type:'recv',ingId:g.id,name:g.name,qty:r3(qty),batchId:bid,date:rd,exp:exp||null,byId:w.byId,byName:w.byName,ts}));
   const ok=await wr(()=>b.commit());return ok?bid:null;
 }
 /* بيصرف من الأقدم صلاحية الأول (FEFO) */
@@ -441,10 +442,14 @@ async function recvSave(){
   const id=$('#sk-ing').value,g=itemOf(id),u=U[$('#sk-unit').value],qty=n($('#sk-qty').value);
   const err=m=>{$('#sk-err').textContent=m};
   if(!g)return err('اختار الخامة');if(!(qty>0))return err('اكتب الكمية');
+  const rdEl=$('#sk-rd'),rd=(rdEl&&rdEl.value)||todayK();
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(rd))return err('اختار تاريخ الاستلام');
+  if(rd>todayK())return err('تاريخ الاستلام لسه ماجاش. اختار النهارده أو قبله');
   const exp=$('#sk-exp').value||null;if(exp&&exp<todayK())return err('تاريخ الانتهاء فات. راجع التاريخ');
+  if(exp&&exp<rd)return err('تاريخ الانتهاء قبل تاريخ الاستلام');
   $('.sheet [data-sk="recvsave"]').disabled=true;
-  const r=await doRecv(g,qty*u.f,exp,who());
-  if(r){closeModal();toast('اتسجّل استلام '+g.name)}else{const bt=$('.sheet [data-sk="recvsave"]');if(bt)bt.disabled=false}
+  const r=await doRecv(g,qty*u.f,exp,who(),rd);
+  if(r){closeModal();toast('اتسجّل استلام '+g.name+(rd!==todayK()?' بتاريخ '+rd:''))}else{const bt=$('.sheet [data-sk="recvsave"]');if(bt)bt.disabled=false}
 }
 async function wasteSave(){
   const {toast,closeModal,$}=T();
