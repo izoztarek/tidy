@@ -161,6 +161,45 @@ describe('4) مالك المنصة', () => {
   test('حد عادي مايبقاش مالك منصة', () => no(user('ownerA').doc('platformAdmins/ownerA').set({ ok: true })));
 });
 
+describe('4ب) لوحة المدير التنفيذي (ceo) واستخدام المحلات لمالك المنصة', () => {
+  const seedCeo = async () => env.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().doc('ceo/tasks/items/t1').set({ title: 'x' });
+    await ctx.firestore().doc('ceo/goals/items/2026-12').set({ revenue: 1000 });
+  });
+  test('مالك المنصة بيقرا ويكتب ويحذف في ceo', async () => {
+    await seedCeo();
+    await ok(user('pa').doc('ceo/tasks/items/t1').get());
+    await ok(user('pa').doc('ceo/support/items/n1').set({ text: 'x' }));
+    await ok(user('pa').doc('ceo/goals/items/2026-12').update({ revenue: 2000 }));
+    await ok(user('pa').doc('ceo/tasks/items/t1').delete());
+  });
+  test('مالك محل ومديره وتابلت وغريب مايقروش ولا يكتبوش في ceo', async () => {
+    await seedCeo();
+    for (const db of [user('ownerA'), user('mgrA'), devA(), anon()]) {
+      await no(db.doc('ceo/tasks/items/t1').get());
+      await no(db.doc('ceo/tasks/items/t2').set({ title: 'x' }));
+      await no(db.doc('ceo/goals/items/2026-12').delete());
+    }
+  });
+  test('ceo: مجموعة مش من القايمة مرفوضة حتى لمالك المنصة', () => no(user('pa').doc('ceo/secrets/items/x').set({ a: 1 })));
+  test('مالك المنصة بيقرا عدّادات الاستخدام (موظفين/حضور/مخزون/إعدادات/أشهر المرتبات) لأي محل', async () => {
+    for (const p of ['staff/sA', 'attendance/old1', 'paymonths/2026-12', 'payitems/i1', 'ingredients/g1']) await ok(user('pa').doc('tenants/A/' + p).get());
+    await ok(user('pa').collection('tenants/B/staff').get());
+  });
+  test('مالك المنصة لسه مايكتبش في بيانات المحل ومايقراش المرتبات والإعدادات المالية', async () => {
+    await no(user('pa').doc('tenants/A/staff/sA').update({ name: 'x' }));
+    await no(user('pa').doc('tenants/A/payitems/i1').update({ amount: 1 }));
+    await no(user('pa').doc('tenants/A/ingredients/g1').delete());
+    await no(user('pa').doc('tenants/A/pay/p1').get());
+    await no(user('pa').doc('tenants/A/paycfg/rules').get());
+  });
+  test('عميل عادي (حتى مالك محل) مايبقاش قادر يقرا محل تاني بسبب التعديل', async () => {
+    await no(user('ownerA').doc('tenants/B/staff/sB').get());
+    await no(user('ownerA').doc('tenants/B/paymonths/2026-12').get());
+    await no(user('ownerA').doc('tenants/B/ingredients/g1').get());
+  });
+});
+
 describe('5) الأجل (credits) من التابلت', () => {
   test('طلب سليم ينجح', () => ok(devA().collection('tenants/A/credits').add(cr())));
   test('مبلغ فوق 2000 مرفوض', () => no(devA().collection('tenants/A/credits').add(cr({ amount: 5000 }))));

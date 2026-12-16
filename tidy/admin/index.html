@@ -130,7 +130,7 @@ function mainView(){
    '<span class="sp"></span><button class="btn dark" data-a="newT">+ عميل جديد</button></div>';
   if(S.tab==='home')p+=homeView(k);else if(S.tab==='tenants')p+=tenantsView();else if(S.tab==='pays')p+=paysView();else p+=leadsView();
   p+='</div>';
-  return '<div class="w"><div class="bar">'+LOGO+'<span class="who">إدارة الشركة · '+esc(S.user.email)+'</span><span class="sp"></span><button class="btn s" data-a="logout">خروج</button></div>'+p+'</div>';
+  return '<div class="w"><div class="bar">'+LOGO+'<span class="who">إدارة الشركة · '+esc(S.user.email)+'</span><span class="sp"></span><a class="btn s" href="../ceo/">لوحة المدير التنفيذي</a><button class="btn s" data-a="logout">خروج</button></div>'+p+'</div>';
 }
 function tab(id,label){return '<button class="tab'+(S.tab===id?' on':'')+'" data-a="tab" data-v="'+id+'">'+label+'</button>'}
 
@@ -305,6 +305,7 @@ function saveEdit(id,f){
   var t=byId(id);
   var up={name:f.name.trim(),ownerName:f.owner.trim(),phone:f.phone.trim(),plan:f.plan,status:f.st,trialEnds:toMs(f.tr),nextBilling:toMs(f.nb),notes:f.notes.trim()};
   if(up.name.length<2)return merr('اكتب اسم المحل');
+  if(t&&t.status!==up.status)up.statusAt=now();   // تاريخ تغيير الحالة: للوحة المدير التنفيذي (معدل الإلغاء الشهري)
   db.doc('tenants/'+id).update(up).then(function(){closeM();toast('اتحفظ')}).catch(function(e){merr('فشل الحفظ: '+(e&&e.message||e))});
 }
 function savePay(id,f){
@@ -328,7 +329,7 @@ function confirmReq(id){
 }
 function rejectReq(id){db.doc('payReqs/'+id).update({status:'rejected'}).then(function(){toast('اترفض الطلب')}).catch(function(e){toast('فشل: '+(e&&e.message||e))})}
 function setSt(id,v){
-  db.doc('tenants/'+id).update({status:v}).then(function(){toast(v==='suspended'?'اتوقف':'اتفعّل')}).catch(function(e){toast('فشل: '+(e&&e.message||e))});
+  db.doc('tenants/'+id).update({status:v,statusAt:now()}).then(function(){toast(v==='suspended'?'اتوقف':'اتفعّل')}).catch(function(e){toast('فشل: '+(e&&e.message||e))});
 }
 function resetPw(id){
   var t=byId(id);if(!t||!t.ownerEmail)return;
