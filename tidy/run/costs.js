@@ -13,7 +13,7 @@ const CATS=['مشروبات ساخنة','مشروبات باردة','قهوة','
 const DEF_CFG={overhead:0,margin:65,low:50,round:1};
 const blank=()=>({id:null,name:'',nick:'',desc:'',cat:'أخرى',pub:false,yield:1,lines:[],steps:'',price:'',margin:'',cost0:0,order:0,status:'done'});
 const C={ings:[],recs:[],cfg:Object.assign({},DEF_CFG),subUid:null,unsubs:[],ok:{i:false,r:false},
-  iq:'',ifilter:'all',rq:'',rcat:'all',draft:null,calc:{A:blank(),B:null},ret:null,sure:null,pendingImport:null,sel:null};
+  iq:'',ifilter:'all',rq:'',rcat:'all',draft:null,calc:{A:blank(),B:null},ret:null,sure:null,pendingImport:null,sel:null,isel:null};
 
 /* ---------- helpers ---------- */
 const AR='٠١٢٣٤٥٦٧٨٩';
@@ -81,7 +81,7 @@ function refresh(){
   if($('#abody .cloading')&&C.ok.i&&C.ok.r&&['ings','recs','calc'].indexOf(S.tab)>=0){$('#abody').innerHTML=window.ThrillsCost.tab(S.tab);return}
   document.querySelectorAll('.ced').forEach(e=>updateSum(e.dataset.k));
   const a=document.activeElement;const typing=a&&a.closest&&a.closest('#ing-list');
-  if(S.tab==='ings'){if(!typing){fillIngs();const s=$('#ing-stats');if(s)s.innerHTML=ingStats()}}
+  if(S.tab==='ings'){if(!typing){fillIngs();fillISel();const s=$('#ing-stats');if(s)s.innerHTML=ingStats()}}
   else if(S.tab==='recs'){fillRecs()}
 }
 
@@ -181,15 +181,30 @@ function ingRow(g){
   const {esc}=T();const base=ingBase(g);
   const per=g.kind==='p'?base:base*1000;
   const used=C.recs.filter(r=>(r.lines||[]).some(l=>l.type==='ing'&&l.ref===g.id)).length;
+  if(C.isel){const on=C.isel.has(g.id);
+    return '<article class="item ir'+(on?' picked':'')+'" data-ca="ipick" data-id="'+esc(g.id)+'" role="button" tabindex="0"><div class="who"><span class="pk" aria-hidden="true">'+(on?'✓':'')+'</span><div><b>'+esc(g.name)+'</b><small>'+(base>0?'= '+money(per)+(g.kind==='w'?' للكيلو':g.kind==='v'?' للتر':' للحبة'):'<span style="color:var(--warn)">من غير سعر</span>')+' · داخلة في '+used+' وصفة</small></div></div></article>';
+  }
   return '<article class="item ir" data-id="'+esc(g.id)+'"><div class="who"><div><b>'+esc(g.name)+'</b><small>'+(base>0?'= '+money(per)+(g.kind==='w'?' للكيلو':g.kind==='v'?' للتر':' للحبة'):'<span style="color:var(--warn)">من غير سعر</span>')+' · داخلة في '+used+' وصفة</small></div></div>'+
     '<div class="irf"><input class="inp num" data-ci="price" type="number" inputmode="decimal" min="0" step="any" placeholder="ج" value="'+(g.buyPrice?esc(g.buyPrice):'')+'" aria-label="سعر الشراء">'+
     '<span class="muted">لكل</span><input class="inp num" data-ci="qty" type="number" inputmode="decimal" min="0" step="any" value="'+esc(g.buyQty||1)+'" aria-label="الكمية">'+
     '<select class="inp un" data-ci="unit" aria-label="وحدة الشراء">'+BU[g.kind].map(u=>'<option value="'+u+'"'+(g.buyUnit===u?' selected':'')+'>'+UNITS[u].n+'</option>').join('')+'</select></div>'+
     '<div class="st">'+trend(g)+'<button class="btn sm" data-ca="iedit" data-id="'+esc(g.id)+'">تفاصيل</button></div></article>';
 }
-function ingList(){
+function ingRows(){
   const q=nm(C.iq);
-  const list=C.ings.filter(g=>(!q||nm(g.name).includes(q))&&(C.ifilter==='all'||ingBase(g)<=0)).sort((a,b)=>a.name.localeCompare(b.name));
+  return C.ings.filter(g=>(!q||nm(g.name).includes(q))&&(C.ifilter==='all'||ingBase(g)<=0)).sort((a,b)=>a.name.localeCompare(b.name));
+}
+function ingSelBar(){
+  if(!C.isel)return '';
+  const rows=ingRows(),n0=C.isel.size,allOn=rows.length>0&&rows.every(g=>C.isel.has(g.id));
+  return '<div class="selbar"><button class="btn sm" data-ca="ipickall">'+(allOn?'إلغاء تحديد الكل':'تحديد الكل ('+rows.length+')')+'</button><span class="muted">'+n0+' محددة</span>'+
+    '<button class="btn sm" data-ca="ibedit"'+(n0?'':' disabled')+'>تعديل المحدد</button>'+
+    '<button class="btn bad sm" data-ca="idelsel"'+(n0?'':' disabled')+'>'+(C.sure==='idelsel'?'دوس تاني للتأكيد: حذف '+n0:'حذف المحدد')+'</button><button class="btn sm" data-ca="iselmode">خلصت</button></div>';
+}
+function fillISel(){const {$}=T();const b=$('#ing-sel');if(b)b.innerHTML=ingSelBar()}
+function fillIngsAll(){fillIngs();fillISel();const s=T().$('#ing-stats');if(s)s.innerHTML=ingStats()}
+function ingList(){
+  const list=ingRows();
   return list.length?list.map(ingRow).join(''):'<div class="empty">'+(C.ings.length?'مفيش خامة بالشكل ده':'لسه مفيش خامات. ضيف أول خامة، أو استورد المنيو.')+'</div>';
 }
 function fillIngs(){const {$}=T();const el=$('#ing-list');if(el)el.innerHTML=ingList()}
@@ -197,7 +212,7 @@ function importBtns(){return '<button class="btn" data-ca="import">استيرا�
 function tabIngs(){
   sub();if(!(C.ok.i&&C.ok.r))return '<div class="empty cloading">جاري التحميل...</div>';
   return '<h2 style="font-size:1.3rem">الخامات وأسعارها</h2><div id="ing-stats">'+ingStats()+'</div>'+
-    '<div class="ctrl"><button class="btn pri" data-ca="iadd">+ خامة</button><button class="btn" data-ca="ibulk">إضافة كذا خامة مرة واحدة</button>'+importBtns()+'</div>'+
+    '<div class="ctrl"><button class="btn pri" data-ca="iadd">+ خامة</button><button class="btn" data-ca="ibulk">إضافة كذا خامة مرة واحدة</button>'+importBtns()+'<button class="btn" data-ca="iselmode">تحديد وتعديل وحذف</button></div><div id="ing-sel">'+ingSelBar()+'</div>'+
     '<div class="bar"><div class="chips">'+[['all','الكل'],['np','من غير سعر']].map(f=>'<button class="chip" data-ca="ifilter" data-f="'+f[0]+'" aria-pressed="'+(C.ifilter===f[0])+'">'+f[1]+'</button>').join('')+'</div>'+
     '<label class="search"><input id="ing-q" class="inp" type="search" autocomplete="off" placeholder="دوّر على خامة" value="'+T().esc(C.iq)+'"></label></div>'+
     '<div class="muted" style="font-size:.9rem">اكتب السعر والكمية اللي بتشتريها (مثلاً 450 ج لكل 1 كيلو) وهيتحفظ لوحده. كل الوصفات بتتحدّث.</div>'+
@@ -267,6 +282,43 @@ async function delIng(){
   if(C.sure!=='idel'){C.sure='idel';if(bt)bt.textContent=used?('داخلة في '+used+' وصفة. دوس تاني للتأكيد'):'دوس تاني للتأكيد';return}
   C.sure=null;
   if(await wr(()=>S.db.doc('ingredients/'+id).delete())){closeModal();toast('اتحذفت');fillIngs()}
+}
+async function delSelIngs(){
+  const {S,wr,toast}=T();const ids=Array.from(C.isel||[]).filter(id=>ingOf(id));if(!ids.length)return;
+  if(C.sure!=='idelsel'){C.sure='idelsel';fillISel();return}
+  C.sure=null;let ok=true;
+  for(let i=0;i<ids.length&&ok;i+=300){
+    const b=S.db.batch();ids.slice(i,i+300).forEach(id=>b.delete(S.db.doc('ingredients/'+id)));
+    ok=await wr(()=>b.commit());
+  }
+  if(ok){const set=new Set(ids);C.ings=C.ings.filter(g=>!set.has(g.id));toast('اتحذفت '+ids.length+' خامة');C.isel=null;if(S.tab==='ings')T().$('#abody').innerHTML=tabIngs()}
+}
+function bulkEditModal(){
+  const {openModal}=T();const ids=Array.from(C.isel||[]).filter(id=>ingOf(id));if(!ids.length)return;
+  openModal('<h2>تعديل '+ids.length+' خامة مرة واحدة</h2><p class="muted" style="margin:0">املا بس اللي عايز تغيّره. اللي تسيبه فاضي مش هيتغيّر. الأسعار والوحدات بتتعدّل لكل خامة لوحدها.</p>'+
+    '<label class="f">نسبة هالك ٪<input id="be-waste" class="inp num" type="number" inputmode="decimal" min="0" max="95" step="any" placeholder="سيبها فاضية لو مش عايز تغيّرها"></label>'+
+    '<label class="f">المورّد<input id="be-sup" class="inp" maxlength="60" autocomplete="off" placeholder="سيبه فاضي لو مش عايز تغيّره"></label>'+
+    '<label class="f">بتتجرد وبتتتابع في المخزون؟<select id="be-stk" class="inp"><option value="">من غير تغيير</option><option value="1">آه، بتتجرد</option><option value="0">لأ، مجرد مكوّن في وصفة</option></select></label>'+
+    '<div class="err" id="be-err"></div><div class="actions"><button class="btn pri" data-ca="besave">حفظ على '+ids.length+' خامة</button><button class="btn" data-act="close">إلغاء</button></div>');
+}
+async function saveBulkEdit(){
+  const t=T();const {$,S,wr,toast,closeModal}=t;
+  const ids=Array.from(C.isel||[]).filter(id=>ingOf(id));if(!ids.length){closeModal();return}
+  const w=$('#be-waste').value.trim(),sup=$('#be-sup').value.trim(),stk=$('#be-stk').value;
+  const patch={};
+  if(w!==''){const wn=n(w);if(!(wn>=0&&wn<=95)){$('#be-err').textContent='نسبة الهالك من 0 لـ 95';return}patch.waste=wn}
+  if(sup!=='')patch.supplier=sup;
+  if(stk!=='')patch.stock=stk==='1';
+  if(!Object.keys(patch).length){$('#be-err').textContent='اختار حاجة واحدة على الأقل تتغيّر';return}
+  patch.updatedAt=Date.now();
+  const bt=$('.sheet button[data-ca="besave"]');if(bt)bt.disabled=true;
+  let ok=true;
+  for(let i=0;i<ids.length&&ok;i+=300){
+    const b=S.db.batch();ids.slice(i,i+300).forEach(id=>b.update(S.db.doc('ingredients/'+id),patch));
+    ok=await wr(()=>b.commit());
+  }
+  if(ok){ids.forEach(id=>Object.assign(ingOf(id),patch));closeModal();toast('اتعدّلت '+ids.length+' خامة ✅');fillIngsAll()}
+  else if(bt)bt.disabled=false;
 }
 async function saveInline(el){
   const t=T();const {S,wr,toast}=t;const row=el.closest('.ir');if(!row)return;
@@ -630,7 +682,7 @@ async function importGo(){
 document.addEventListener('click',async e=>{
   const el=e.target.closest('[data-ca]');if(!el)return;
   const t=T();if(!t)return;const {S,$}=t;const a=el.dataset.ca,k=el.dataset.k;
-  if(a!=='idel'&&a!=='rdel'&&a!=='rdelsel')C.sure=null;
+  if(a!=='idel'&&a!=='rdel'&&a!=='rdelsel'&&a!=='idelsel')C.sure=null;
   switch(a){
     case 'iadd':C.ret=null;openIng(null);break;
     case 'iedit':C.ret=null;openIng(el.dataset.id);break;
@@ -639,6 +691,12 @@ document.addEventListener('click',async e=>{
     case 'ibulk':bulkModal();break;
     case 'bulksave':await saveBulk();break;
     case 'ifilter':C.ifilter=el.dataset.f;S.tab==='ings'&&($('#abody').innerHTML=tabIngs());break;
+    case 'iselmode':C.isel=C.isel?null:new Set();C.sure=null;S.tab==='ings'&&($('#abody').innerHTML=tabIngs());break;
+    case 'ipick':{const id=el.dataset.id;if(!C.isel)break;C.isel.has(id)?C.isel.delete(id):C.isel.add(id);C.sure=null;fillIngsAll()}break;
+    case 'ipickall':{if(!C.isel)break;const rows=ingRows();const allOn=rows.every(g=>C.isel.has(g.id));rows.forEach(g=>allOn?C.isel.delete(g.id):C.isel.add(g.id));C.sure=null;fillIngsAll()}break;
+    case 'idelsel':await delSelIngs();break;
+    case 'ibedit':bulkEditModal();break;
+    case 'besave':await saveBulkEdit();break;
     case 'import':{const f=$('#imp-file');if(f)f.click()}break;
     case 'importgo':await importGo();break;
     case 'rselmode':C.sel=C.sel?null:new Set();C.sure=null;S.tab==='recs'&&($('#abody').innerHTML=tabRecs());break;
