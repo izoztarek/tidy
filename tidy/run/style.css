@@ -1153,3 +1153,7 @@ button.stat:focus-visible{outline:3px solid var(--accent,#F28C82);outline-offset
   body.kbd{overscroll-behavior-y:none}
   body.kbd .side{display:none}
 }
+
+.databar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--surface2);border-radius:20px;padding:10px 12px;margin:10px 0 0}.databar .muted{flex:1;min-width:200px;font-size:.92rem}
+
+.item .st{max-width:100%;min-width:0}.item .st .pill{white-space:normal;max-width:100%}

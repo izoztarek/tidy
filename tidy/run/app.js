@@ -161,6 +161,7 @@ function adminShell(sec){
     '<div class="content"><header class="ph"><div>'+((TABN[S.tab]||sec[1])!==sec[1]?'<small class="muted">'+sec[1]+'</small>':'')+'<h1>'+esc(TABN[S.tab]||sec[1])+'</h1></div>'+
     '<span class="ph-r">'+langBtn()+'</span><button class="btn sm ph-out" data-act="logout">'+svgI('out',16)+'<span>خروج</span></button></header>'+
     (sec[2].length>1?subTabs(sec):'')+
+    (sec[0]==='inv'&&window.ThrillsCost&&ThrillsCost.dataBar&&!isLocked(S.tab)?ThrillsCost.dataBar():'')+
     '<main class="panel" id="abody"></main></div></div>';
 }
 

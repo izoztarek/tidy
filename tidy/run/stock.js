@@ -618,7 +618,7 @@ async function commitOps(ops){
 }
 function stkTools(){
   return '<div class="ctrl"><button class="btn" data-sk="s-new">+ خامة مخزون جديدة</button><button class="btn" data-sk="s-manage">اختار خامات المخزون</button>'+
-    '<button class="btn" data-sk="s-tpl">قالب Excel</button><button class="btn" data-sk="s-up">رفع Excel</button><input type="file" id="sk-file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></div>';
+    '</div>';
 }
 function unitSel(kind,cur){return SK_UN[kind].map(u=>'<option value="'+u+'"'+(cur===u?' selected':'')+'>'+U[u].n+'</option>').join('')}
 function newModal(){
@@ -859,5 +859,5 @@ function exPanel(){
     '<small class="muted">"وفّرنا" بيتحسب لما الموظف يدوس "استخدمتها" على دفعة قربت تنتهي من التابلت. القيم بسعر الشراء المسجّل في الخامة.</small></section>';
 }
 function whoOpenK(){window.ThrillsX&&window.ThrillsX.whoOpen('inv')}
-window.ThrillsStock={tab,clear,sub,ensure,attention,summary,kioskOpen:(id,m)=>{const pm=K.preMode;K.preMode=null;kOpen(id,m||pm)},banner:exBanner,watch:kSub,exList,lowItems,hasItems:()=>itemsPub().length>0,_t:{plan,state,K,KS,onHand,itemsPub}};
+window.ThrillsStock={importStockFile:readStockXlsx,tab,clear,sub,ensure,attention,summary,kioskOpen:(id,m)=>{const pm=K.preMode;K.preMode=null;kOpen(id,m||pm)},banner:exBanner,watch:kSub,exList,lowItems,hasItems:()=>itemsPub().length>0,_t:{plan,state,K,KS,onHand,itemsPub}};
 })();

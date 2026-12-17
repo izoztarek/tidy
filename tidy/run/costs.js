@@ -208,11 +208,38 @@ function ingList(){
   return list.length?list.map(ingRow).join(''):'<div class="empty">'+(C.ings.length?'مفيش خامة بالشكل ده':'لسه مفيش خامات. ضيف أول خامة، أو استورد المنيو.')+'</div>';
 }
 function fillIngs(){const {$}=T();const el=$('#ing-list');if(el)el.innerHTML=ingList()}
+function dataBar(){
+  return '<div class="databar"><span class="muted">ملف Excel واحد بيملّي الخامات والمخزون والوصفات مع بعض:</span><button class="btn sm pri" data-ca="uimport">استيراد من Excel</button><button class="btn sm" data-ca="utpl">نزّل القالب</button><input type="file" id="imp-file" accept=".xlsx,.xls,.json,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></div>';
+}
+function downloadUnifiedTpl(){
+  const {toast}=T();
+  loadXlsx().then(()=>{
+    const wi=XLSX.utils.aoa_to_sheet([['الخامة *','النوع *','وحدة الشراء *','كمية الشراء *','سعر الشراء (ج) *','نسبة الهالك %','المورّد','بتتجرد في المخزون؟ (آه / لأ)','الحد الأدنى (بوحدة الشراء)','الرصيد الحالي (بوحدة الشراء)']]);
+    wi['!cols']=[{wch:26},{wch:10},{wch:14},{wch:14},{wch:16},{wch:14},{wch:18},{wch:22},{wch:22},{wch:24}];
+    const wr_=XLSX.utils.aoa_to_sheet([['الوصفة *','التصنيف','سعر البيع (ج)','الخامة *','الكمية *','الوحدة','ملاحظة','الخطوات']]);
+    wr_['!cols']=[{wch:26},{wch:16},{wch:14},{wch:26},{wch:10},{wch:12},{wch:20},{wch:36}];
+    const wl=XLSX.utils.aoa_to_sheet([['النوع','وحدة الشراء','وحدة الوصفة'],['وزن','كيلو','جرام'],['وزن','جرام','جرام'],['سائل','لتر','مل'],['سائل','مل','مل'],['قطعة','حبة','حبة']]);
+    const wh=XLSX.utils.aoa_to_sheet([['طريقة التعبئة (الأعمدة اللي عليها * إجبارية)'],
+      ['ملف واحد بيملّي 3 أقسام: الخامات، المخزون، الوصفات. مفيش حاجة بتتكتب غير بعد شاشة المراجعة وتأكيدك.'],
+      ['ورقة "الخامات": سطر لكل خامة. الأعمدة من الأول لـ F إجبارية (الاسم والنوع والوحدة والكمية والسعر). الباقي اختياري.'],
+      ['النوع: وزن أو سائل أو قطعة. وحدة الشراء: كيلو أو جرام (للوزن)، لتر أو مل (للسائل)، حبة (للقطعة).'],
+      ['بتتجرد في المخزون؟ اكتب آه لو عايز تتابع رصيدها وصلاحيتها. لو سبتها فاضية بتفضل في الوصفات بس. لو كتبت حد أدنى أو رصيد، بتتحسب آه.'],
+      ['الحد الأدنى والرصيد الحالي: اكتبهم بنفس وحدة الشراء (مثلاً 5 يعني 5 كيلو). الرصيد بيتسجّل مرة واحدة بس للخامة اللي ملهاش رصيد.'],
+      ['ورقة "الوصفات": سطر لكل مكوّن. اسم الوصفة فاضي = نفس الوصفة اللي فوقها. الخامة اللي مش في ورقة الخامات بتتضاف من غير سعر.'],
+      ['الخامة الموجودة عندك قبل كده: سعرها ووحدتها مبيتغيّروش غير لو علّمت على "حدّث الأسعار" في شاشة المراجعة. الوصفة الموجودة بنفس الاسم بتتخطّى.'],
+      ['أقصى عدد 400 خامة في المرة. امسح أي سطر مثال قبل الرفع.'],
+      ['مثال لسطر خامة: لبن كامل | سائل | لتر | 1 | 45 | 0 | شركة النور | آه | 10 | 20']]);
+    wh['!cols']=[{wch:110}];
+    const wb=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb,wi,'الخامات');XLSX.utils.book_append_sheet(wb,wr_,'الوصفات');XLSX.utils.book_append_sheet(wb,wl,'القوائم');XLSX.utils.book_append_sheet(wb,wh,'اقرأني');
+    XLSX.writeFile(wb,'tidy-products-template.xlsx');
+  }).catch(()=>toast('مقدرتش أحمّل أداة Excel. جرّب تاني'));
+}
 function importBtns(){return '<button class="btn" data-ca="import">استيراد منيو (ملف)</button><a class="btn" href="menu-template.xlsx" download="tidy-menu-template.xlsx">نزّل نموذج Excel</a><input type="file" id="imp-file" accept=".xlsx,.xls,.json,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>'}
 function tabIngs(){
   sub();if(!(C.ok.i&&C.ok.r))return '<div class="empty cloading">جاري التحميل...</div>';
   return '<h2 style="font-size:1.3rem">الخامات وأسعارها</h2><div id="ing-stats">'+ingStats()+'</div>'+
-    '<div class="ctrl"><button class="btn pri" data-ca="iadd">+ خامة</button><button class="btn" data-ca="ibulk">إضافة كذا خامة مرة واحدة</button>'+importBtns()+'<button class="btn" data-ca="iselmode">تحديد وتعديل وحذف</button></div><div id="ing-sel">'+ingSelBar()+'</div>'+
+    '<div class="ctrl"><button class="btn pri" data-ca="iadd">+ خامة</button><button class="btn" data-ca="ibulk">إضافة كذا خامة مرة واحدة</button><button class="btn" data-ca="iselmode">تحديد وتعديل وحذف</button></div><div id="ing-sel">'+ingSelBar()+'</div>'+
     '<div class="bar"><div class="chips">'+[['all','الكل'],['np','من غير سعر']].map(f=>'<button class="chip" data-ca="ifilter" data-f="'+f[0]+'" aria-pressed="'+(C.ifilter===f[0])+'">'+f[1]+'</button>').join('')+'</div>'+
     '<label class="search"><input id="ing-q" class="inp" type="search" autocomplete="off" placeholder="دوّر على خامة" value="'+T().esc(C.iq)+'"></label></div>'+
     '<div class="muted" style="font-size:.9rem">اكتب السعر والكمية اللي بتشتريها (مثلاً 450 ج لكل 1 كيلو) وهيتحفظ لوحده. كل الوصفات بتتحدّث.</div>'+
@@ -429,7 +456,7 @@ function tabRecs(){
   sub();if(!(C.ok.i&&C.ok.r))return '<div class="empty cloading">جاري التحميل...</div>';
   const {esc}=T();const cs=[];C.recs.forEach(r=>{if(r.cat&&cs.indexOf(r.cat)<0)cs.push(r.cat)});
   return '<h2 style="font-size:1.3rem">الوصفات والتسعير</h2><div id="rec-top">'+recsTop(C.recs.map(r=>({r,c:calc(r)})))+'</div>'+
-    '<div class="ctrl"><button class="btn pri" data-ca="rnew">+ وصفة</button>'+importBtns()+'<button class="btn" data-ca="rcfg">إعدادات التسعير</button><button class="btn" data-ca="rselmode">تحديد وحذف</button></div><div id="rec-sel">'+selBar()+'</div>'+
+    '<div class="ctrl"><button class="btn pri" data-ca="rnew">+ وصفة</button><button class="btn" data-ca="rcfg">إعدادات التسعير</button><button class="btn" data-ca="rselmode">تحديد وحذف</button></div><div id="rec-sel">'+selBar()+'</div>'+
     '<label class="search" style="max-width:none"><input id="rec-q" class="inp" type="search" autocomplete="off" placeholder="دوّر على وصفة" value="'+esc(C.rq)+'"></label>'+
     '<div class="chips">'+['all'].concat(cs).map(c=>'<button class="chip" data-ca="rcat" data-c="'+esc(c)+'" aria-pressed="'+(C.rcat===c)+'">'+(c==='all'?'الكل':esc(c))+'</button>').join('')+'</div>'+
     '<div class="list" id="rec-list">'+recList()+'</div>';
@@ -570,6 +597,28 @@ async function saveCfg(){
 }
 
 /* ---------- import menu (json file) ---------- */
+function previewUnified(p,have,haveErr){
+  const {openModal,esc}=T();
+  const trk=g=>g.stock!==false;
+  p.ings.forEach(i=>{i.openOk=i.open>0&&!haveErr});
+  p.ups.forEach(u=>{u.openOk=u.open>0&&!haveErr&&!have.has(u.g.id)});
+  const extra=[];
+  if(haveErr&&(p.ings.some(i=>i.open>0)||p.ups.some(u=>u.open>0)))extra.push('مقدرتش أتأكد من الرصيد الحالي، فالأرصدة الافتتاحية اتخطّت');
+  const skipOpen=p.ups.filter(u=>u.open>0&&!haveErr&&have.has(u.g.id)).length;
+  if(skipOpen)extra.push(skipOpen+' خامة عندها رصيد في المخزون فالرصيد الافتتاحي اتخطّى (مبنكتبش فوق رصيد موجود)');
+  const newI=p.ings.length,newTrk=p.ings.filter(i=>i.stk).length+p.ups.filter(u=>u.stkOn&&!trk(u.g)).length;
+  const opens=p.ings.filter(i=>i.openOk).length+p.ups.filter(u=>u.openOk).length;
+  const mins=p.ings.filter(i=>i.min>0).length+p.ups.filter(u=>u.min>0).length;
+  const priceUps=p.ups.filter(u=>u.price!=null||u.waste!=null||u.bu).length;
+  const same=p.ups.length;
+  const nothing=!(newI||p.recs.length||newTrk||opens||mins||priceUps);
+  openModal('<h2>مراجعة قبل الاستيراد</h2><div class="tiles"><div class="stat ok"><b class="num">'+newI+'</b><span>خامة جديدة</span></div><div class="stat ok"><b class="num">'+p.recs.length+'</b><span>وصفة جديدة</span></div><div class="stat"><b class="num">'+newTrk+'</b><span>هتتضاف للمخزون</span></div><div class="stat"><b class="num">'+opens+'</b><span>رصيد افتتاحي</span></div></div>'+
+    '<p class="muted" style="margin:0">في الملف '+p.totR+' وصفة و'+p.totI+' خامة. '+same+' خامة موجودة عندك قبل كده'+(mins?'، و'+mins+' حد أدنى هيتسجّل':'')+'. الوصفة الموجودة بنفس الاسم بتتخطّى.</p>'+
+    (priceUps?'<label class="f" style="flex-direction:row;align-items:center;gap:10px"><input id="ui-prices" type="checkbox" style="width:22px;height:22px"> حدّث سعر وهالك ووحدة الخامات الموجودة ('+priceUps+') من الملف<small class="muted" style="display:block">سيبها فاضية لو مش عايز أسعارك الحالية تتغيّر.</small></label>':'')+
+    (p.ings.some(i=>!(n(i.price)>0))?'<div class="fnote">'+p.ings.filter(i=>!(n(i.price)>0)).length+' خامة جديدة من غير سعر. اكتب أسعارها من تاب "الخامات" وتكلفة الوصفات هتتحسب لوحدها.</div>':'')+
+    ((p.warns.length||extra.length)?'<div class="err" style="text-align:start">تنبيهات ('+(p.warns.length+extra.length)+'):<br>'+extra.concat(p.warns).slice(0,8).map(esc).join('<br>')+((p.warns.length+extra.length)>8?'<br>...':'')+'</div>':'')+
+    '<div class="actions"><button class="btn pri" data-ca="importgo"'+(nothing?' disabled':'')+'>تأكيد الاستيراد</button><button class="btn" data-act="close">إلغاء</button></div>','wide');
+}
 function previewImport(totR,totI,newI,newR,warns){
   const {openModal,esc}=T();
   const priced=newI.filter(i=>n(i.price)>0).length;
@@ -586,21 +635,39 @@ function loadXlsx(){
 const XK={'وزن':'w','سائل':'v','قطعة':'p'};
 const XU={'كيلو':'kg','كجم':'kg','جرام':'g','جم':'g','لتر':'l','مل':'ml','معلقة كبيرة':'tbsp','معلقة صغيرة':'tsp','كوب':'cup','حبة':'pc','قطعة':'pc'};
 const xunit=s=>{s=String(s||'').trim();if(!s)return '';return UNITS[s]?s:(XU[s]||null)};
+const r3c=x=>Math.round(x*1000)/1000;
+const YESF=/^(آه|اه|أه|نعم|yes|y|1|true|✓|✔|صح)$/i,NOF=/^(لأ|لا|no|n|0|false|✗|✘)$/i;
+const flagOf=v=>{const x=String(v==null?'':v).trim();return YESF.test(x)?1:NOF.test(x)?0:null};
+const isTracked=g=>g.stock!==false;
 function parseSheets(rowsI,rowsR){
-  const {uid}=T();const warns=[],ings=[],byName={};
-  C.ings.forEach(g=>byName[nm(g.name)]={id:g.id,kind:g.kind||'p',old:true});
+  const {uid}=T();const warns=[],ings=[],ups=[],byName={};
+  C.ings.forEach(g=>byName[nm(g.name)]={id:g.id,kind:g.kind||'p',old:true,g});
   rowsI.slice(1).forEach((r,ix)=>{
     const name=String(r[0]||'').trim();if(!name)return;
     const row='الخامات سطر '+(ix+2)+' ('+name+'): ';
+    const k=nm(name);const ex=byName[k]&&byName[k].old?byName[k]:null;
+    if(byName[k]&&!ex){warns.push(row+'مكررة في الملف، اتخطّت');return}
+    const sup=String(r[6]||'').trim().slice(0,60),fl=flagOf(r[7]),mn=n(r[8]),op=n(r[9]);
+    const wantStk=fl===1||((mn>0||op>0)&&fl!==0);
     let kind=XK[String(r[1]||'').trim()],bu=xunit(r[2]);
+    if(ex){
+      const g=ex.g;
+      if(bu===null){warns.push(row+'وحدة الشراء مش مفهومة، اتخطّت');return}
+      const okU=bu&&UNITS[bu]&&UNITS[bu].k===g.kind;
+      if(bu&&!okU&&(mn>0||op>0)){warns.push(row+'الوحدة مش مناسبة للخامة الموجودة، الحد الأدنى والرصيد اتخطّوا');}
+      const u=okU?bu:g.buyUnit,f=(UNITS[u]||UNITS.g).f,canQ=!bu||okU;
+      const wst=String(r[5]==null?'':r[5]).trim();
+      ups.push({g,sup,stkOn:wantStk,min:canQ&&mn>0?r3c(mn*f):0,open:canQ&&op>0?r3c(op*f):0,
+        price:String(r[4]==null?'':r[4]).trim()!==''?n(r[4]):null,qty:String(r[3]==null?'':r[3]).trim()!==''?(n(r[3])||1):null,bu:okU?bu:null,waste:wst!==''?Math.min(Math.max(n(wst),0),95):null});
+      return;
+    }
     if(bu===null){warns.push(row+'وحدة الشراء مش مفهومة');return}
     if(!kind&&bu)kind=UNITS[bu].k;
     if(!kind){warns.push(row+'اكتب النوع (وزن/سائل/قطعة)');return}
     if(!bu)bu=BU[kind][0];
     if(!BU[kind].includes(bu)){warns.push(row+'الوحدة مش مناسبة للنوع');return}
-    const k=nm(name);if(byName[k])return;
-    const id=uid('i'),qty=n(r[3])||1,price=n(r[4]),waste=Math.min(Math.max(n(r[5]),0),95);
-    const g={id,name,kind,buyUnit:bu,buyQty:qty,price,waste};ings.push(g);byName[k]={id,kind,old:false};
+    const id=uid('i'),qty=n(r[3])||1,price=n(r[4]),waste=Math.min(Math.max(n(r[5]),0),95),f=UNITS[bu].f;
+    const g={id,name,kind,buyUnit:bu,buyQty:qty,price,waste,sup,stk:wantStk,min:mn>0?r3c(mn*f):0,open:op>0?r3c(op*f):0};ings.push(g);byName[k]={id,kind,old:false};
   });
   const groups=[],gm={};let lastRn='';
   rowsR.slice(1).forEach((r,ix)=>{
@@ -625,19 +692,29 @@ function parseSheets(rowsI,rowsR){
   });
   const recs=groups.filter(g=>!g.skip&&g.lines.length).map(g=>({id:uid('r'),name:g.name,nick:'',desc:'',cat:g.cat||'أخرى',status:'done',pub:true,yield_:1,price:g.price||'',steps:g.steps,lines:g.lines}));
   groups.filter(g=>!g.skip&&!g.lines.length).forEach(g=>warns.push('وصفة "'+g.name+'" مالهاش مكونات سليمة، اتخطّت'));
-  return {ings,recs,totR:groups.length,totI:rowsI.slice(1).filter(r=>String(r[0]||'').trim()).length,warns};
+  return {ings,ups,recs,totR:groups.length,totI:rowsI.slice(1).filter(r=>String(r[0]||'').trim()).length,warns};
 }
 async function readXlsx(file){
   const {toast}=T();
   try{await loadXlsx()}catch(e){toast('مقدرتش أحمّل قارئ Excel. جرّب تاني');return}
   const fr=new FileReader();
-  fr.onload=()=>{
+  fr.onload=async()=>{
     let wb;try{wb=XLSX.read(fr.result,{type:'array'})}catch(e){toast('الملف مش سليم');return}
     const gs=nmx=>{const s=wb.SheetNames.find(x=>x.trim()===nmx);return s?XLSX.utils.sheet_to_json(wb.Sheets[s],{header:1,defval:''}):null};
     const ri=gs('الخامات'),rr=gs('الوصفات');
-    if(!ri||!rr){toast('الملف مش نموذج Tidy (ورقة "الخامات" و"الوصفات")');return}
-    const p=parseSheets(ri,rr);C.pendingImport={ings:p.ings,recs:p.recs};
-    previewImport(p.totR,p.totI,p.ings,p.recs,p.warns);
+    if(!ri||!rr){
+      /* قالب المخزون القديم (ورقة "خامات المخزون") بيتفتح بقارئ المخزون */
+      const ss=wb.SheetNames.find(x=>x.trim()==='خامات المخزون');
+      if(ss&&window.ThrillsStock&&ThrillsStock.importStockFile){ThrillsStock.importStockFile(file);return}
+      toast('الملف مش قالب Tidy (ورقة "الخامات" و"الوصفات"). نزّل القالب الجديد من زر "نزّل القالب"');return}
+    const p=parseSheets(ri,rr);
+    if(p.ings.length+p.ups.length>400){toast('أقصى عدد 400 خامة في المرة');return}
+    let have=new Set(),haveErr=false;
+    if(p.ings.some(i=>i.open>0)||p.ups.some(u=>u.open>0)){
+      try{const q=await T().S.db.collection('inv_batches').where('open','==',true).get();q.forEach(d=>{const v=d.data();if(n(v.qtyLeft)>0)have.add(v.ingId)})}catch(e){haveErr=true}
+    }
+    C.pendingImport={ings:p.ings,recs:p.recs,ups:p.ups,have,haveErr};
+    previewUnified(p,have,haveErr);
   };
   fr.onerror=()=>toast('مقدرتش أقرا الملف');
   fr.readAsArrayBuffer(file);
@@ -660,7 +737,38 @@ async function importGo(){
   const t=T();const {S,wr,toast,closeModal,$}=t;const p=C.pendingImport;if(!p)return;
   const bt=$('[data-ca="importgo"]');if(bt)bt.disabled=true;
   const now=Date.now();const ops=[];
-  p.ings.forEach(i=>ops.push(['s','ingredients/'+i.id,{name:i.name,kind:i.kind,buyUnit:i.buyUnit,buyQty:i.buyQty||1,buyPrice:n(i.price),waste:n(i.waste),note:'',history:n(i.price)>0?[{t:now,p:n(i.price),q:i.buyQty||1,u:i.buyUnit}]:[],seed:!(n(i.price)>0),stock:false,updatedAt:now}]));
+  const doPrices=!!($('#ui-prices')&&$('#ui-prices').checked);
+  const minMap={},ts=firebase.firestore.FieldValue.serverTimestamp(),today=t.S.today,nOpen={v:0},nTrk={v:0};
+  const openOps=(g,base)=>{ // رصيد افتتاحي: دفعة + حركة تصحيح (المدير بس بيكتب)
+    const bid=t.uid('b');
+    ops.push(['s','inv_batches/'+bid,{ingId:g.id,name:g.name,qty:base,qtyLeft:base,open:true,recv:today,exp:null,byId:'admin',byName:'المدير',ts}]);
+    ops.push(['s','inv_moves/'+t.uid('m'),{type:'adjust',ingId:g.id,name:g.name,qty:base,batchId:bid,reason:'رصيد افتتاحي من الملف',date:today,byId:'admin',byName:'المدير',ts}]);
+    nOpen.v++;
+  };
+  p.ings.forEach(i=>{
+    const d={name:i.name,kind:i.kind,buyUnit:i.buyUnit,buyQty:i.buyQty||1,buyPrice:n(i.price),waste:n(i.waste),note:'',history:n(i.price)>0?[{t:now,p:n(i.price),q:i.buyQty||1,u:i.buyUnit}]:[],seed:!(n(i.price)>0),stock:!!i.stk,updatedAt:now};
+    if(i.sup)d.supplier=i.sup;
+    ops.push(['s','ingredients/'+i.id,d]);
+    if(i.stk)nTrk.v++;
+    if(i.min>0)minMap[i.id]=i.min;
+    if(i.openOk&&i.open>0)openOps(i,i.open);
+  });
+  (p.ups||[]).forEach(u=>{
+    const g=u.g,patch={};
+    if(u.stkOn&&g.stock===false){patch.stock=true;nTrk.v++}
+    if(u.sup&&!g.supplier)patch.supplier=u.sup;
+    if(doPrices){
+      const bu=u.bu||g.buyUnit,bq=u.qty!=null?u.qty:(g.buyQty||1);
+      if(u.price!=null&&(u.price!==g.buyPrice||bq!==g.buyQty||bu!==g.buyUnit)){
+        patch.buyPrice=u.price;patch.buyQty=bq;patch.buyUnit=bu;
+        patch.history=((g.history||[]).concat(u.price>0?[{t:now,p:u.price,q:bq,u:bu}]:[])).slice(-12);if(g.seed&&u.price>0)patch.seed=false}
+      if(u.waste!=null&&u.waste!==n(g.waste))patch.waste=u.waste;
+    }
+    if(Object.keys(patch).length){patch.updatedAt=now;ops.push(['s','ingredients/'+g.id,patch,true]);u.patch=patch}
+    if(u.min>0)minMap[g.id]=u.min;
+    if(u.openOk&&u.open>0)openOps(g,u.open);
+  });
+  if(Object.keys(minMap).length)ops.push(['s','inv_cfg/main',{min:minMap},true]);
   const newIngMap={};p.ings.forEach(i=>newIngMap[i.id]=i);
   p.recs.forEach(r=>{
     const doc={name:r.name,nick:r.nick||'',desc:r.desc||'',cat:r.cat||'أخرى',status:r.status||'done',pub:!!r.pub,yield:r.yield_||1,
@@ -671,10 +779,11 @@ async function importGo(){
   });
   let ok=true;
   for(let i=0;i<ops.length&&ok;i+=300){
-    const b=S.db.batch();ops.slice(i,i+300).forEach(o=>b.set(S.db.doc(o[1]),o[2]));
+    const b=S.db.batch();ops.slice(i,i+300).forEach(o=>o[3]?b.set(S.db.doc(o[1]),o[2],{merge:true}):b.set(S.db.doc(o[1]),o[2]));
     ok=await wr(()=>b.commit());
   }
-  if(ok){C.pendingImport=null;closeModal();toast('اتضاف '+p.recs.length+' وصفة و'+p.ings.length+' خامة ✅. اكتب أسعار الخامات دلوقتي');}
+  if(ok){(p.ups||[]).forEach(u=>{if(u.patch)Object.assign(u.g,u.patch)});C.pendingImport=null;closeModal();
+    toast('اتضاف '+p.recs.length+' وصفة و'+p.ings.length+' خامة'+(nTrk.v?' · '+nTrk.v+' في المخزون':'')+(nOpen.v?' · '+nOpen.v+' رصيد افتتاحي':'')+' ✅')}
   else if(bt)bt.disabled=false;
 }
 
@@ -697,7 +806,8 @@ document.addEventListener('click',async e=>{
     case 'idelsel':await delSelIngs();break;
     case 'ibedit':bulkEditModal();break;
     case 'besave':await saveBulkEdit();break;
-    case 'import':{const f=$('#imp-file');if(f)f.click()}break;
+    case 'import':case 'uimport':{const f=$('#imp-file');if(f)f.click()}break;
+    case 'utpl':downloadUnifiedTpl();break;
     case 'importgo':await importGo();break;
     case 'rselmode':C.sel=C.sel?null:new Set();C.sure=null;S.tab==='recs'&&($('#abody').innerHTML=tabRecs());break;
     case 'rpick':{const id=el.dataset.id;C.sel.has(id)?C.sel.delete(id):C.sel.add(id);C.sure=null;fillSel();$('#rec-list').innerHTML=recList()}break;
@@ -755,7 +865,7 @@ document.addEventListener('change',e=>{
   if(c==='cat'){st.cat=x.value}
 });
 
-window.ThrillsCost={tab(name){return {ings:tabIngs,recs:tabRecs,calc:tabCalc}[name]()},clear,
+window.ThrillsCost={dataBar,tab(name){return {ings:tabIngs,recs:tabRecs,calc:tabCalc}[name]()},clear,
   _t:{calc,parseRecipeText,ingBase,C,bookDoc}};
 if(window.__T)setTimeout(()=>{},0);
 document.addEventListener('DOMContentLoaded',()=>{});
