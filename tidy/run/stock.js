@@ -10,10 +10,11 @@ const U={g:{k:'w',f:1,n:'جرام'},kg:{k:'w',f:1000,n:'كيلو'},ml:{k:'v',f:1
 const KU={w:['kg','g'],v:['l','ml'],p:['pc']};
 const BASE={w:'جم',v:'مل',p:'حبة'};
 const REASONS=['انتهت الصلاحية','وقعت / اتسكبت','جودة مش كويسة','غلط تحضير','أخرى'];
+const RDS=[['d0','النهارده',0],['d1','إمبارح',-1],['d2','قبل يومين',-2],['date','تاريخ تاني',null]];
 const EXPS=[['none','من غير صلاحية',null],['d3','+٣ أيام',3],['d7','+أسبوع',7],['d14','+أسبوعين',14],['d30','+شهر',30],['date','تاريخ تاني',-1]];
 const DEF={alertDays:3};
 const K={ings:[],batches:[],moves:null,cfg:{min:{},alert:{},pack:{}},unsubs:[],subUid:null,ok:{i:false,b:false},q:'',f:'all',kb:null,kUnsub:null,syncSig:''};
-const KS={staffId:null,name:'',mode:'recv',q:'',item:null,unit:null,exp:'none',log:[]};
+const KS={staffId:null,name:'',mode:'recv',q:'',item:null,unit:null,exp:'none',rd:'d0',log:[]};
 
 const AR='٠١٢٣٤٥٦٧٨٩';
 const n=v=>{const x=parseFloat(String(v==null?'':v).replace(/[٠-٩]/g,d=>AR.indexOf(d)).replace(/[٫,]/g,'.'));return isFinite(x)?x:0};
@@ -502,7 +503,7 @@ function kSub(){
 function kClose(full){if(full&&K.kUnsub){try{K.kUnsub()}catch(e){}K.kUnsub=null;K.kb=null}KS.staffId=null;KS.item=null;KS.log=[]}
 function kOpen(staffId,mode){
   const t=T(),st=t.S.staff.find(x=>x.id===staffId);if(!st)return;
-  Object.assign(KS,{staffId,name:st.name,mode:mode==='waste'?'waste':mode==='use'?'use':'recv',q:'',item:null,unit:null,exp:'none',log:[]});
+  Object.assign(KS,{staffId,name:st.name,mode:mode==='waste'?'waste':mode==='use'?'use':'recv',q:'',item:null,unit:null,exp:'none',rd:'d0',log:[]});
   kSub();
   t.openModal('<div id="kv"></div>','wide');kDraw();
 }
@@ -538,7 +539,9 @@ function kItemView(el){
   el.innerHTML='<h2>'+esc(g.name)+'</h2><small class="muted">'+(recv?'استلام':'هدر')+' · '+esc(KS.name)+(recv?'':' · الموجود '+fmtQty(onHand(g.id),g.kind))+'</small>'+
     '<label class="f">الكمية<input id="k-qty" class="inp num" type="number" inputmode="decimal" min="0" step="any" autocomplete="off" style="font-size:1.6rem;min-height:60px"></label>'+
     (us.length>1?'<div class="chips" id="k-units" style="margin:0;flex-wrap:wrap;overflow:visible">'+us.map(u=>'<button class="chip" data-sk="k-unit" data-u="'+u.k+'" aria-pressed="'+(KS.unit===u.k)+'" style="min-height:48px">'+esc(u.t)+'</button>').join('')+'</div>':'<div class="muted">الوحدة: '+esc(us[0].t)+'</div>')+
-    (recv?'<div class="f" style="gap:6px"><span>تاريخ الانتهاء</span><div class="chips" id="k-exps" style="margin:0;flex-wrap:wrap;overflow:visible">'+EXPS.map(e=>'<button class="chip" data-sk="k-exp" data-e="'+e[0]+'" aria-pressed="'+(KS.exp===e[0])+'" style="min-height:48px">'+e[1]+'</button>').join('')+'</div>'+
+    (recv?'<div class="f" style="gap:6px"><span>تاريخ الاستلام <small class="muted">(لو نسيت تسجّل قبل كده)</small></span><div class="chips" id="k-rds" style="margin:0;flex-wrap:wrap;overflow:visible">'+RDS.map(e=>'<button class="chip" data-sk="k-rd" data-d="'+e[0]+'" aria-pressed="'+(KS.rd===e[0])+'" style="min-height:48px">'+e[1]+'</button>').join('')+'</div>'+
+      '<div id="k-rdwrap"'+(KS.rd==='date'?'':' hidden')+'><input id="k-rdate" class="inp" type="date" min="'+addK(todayK(),-7)+'" max="'+todayK()+'" style="min-height:52px"></div></div>'+
+      '<div class="f" style="gap:6px"><span>تاريخ الانتهاء</span><div class="chips" id="k-exps" style="margin:0;flex-wrap:wrap;overflow:visible">'+EXPS.map(e=>'<button class="chip" data-sk="k-exp" data-e="'+e[0]+'" aria-pressed="'+(KS.exp===e[0])+'" style="min-height:48px">'+e[1]+'</button>').join('')+'</div>'+
       '<div id="k-datewrap"'+(KS.exp==='date'?'':' hidden')+'><input id="k-date" class="inp" type="date" min="'+todayK()+'" style="min-height:52px"></div>'+
       '<small class="muted" id="k-expnote">'+kExpNote()+'</small></div>':
       '<div class="f" style="gap:6px"><span>السبب</span><div class="chips" id="k-rss" style="margin:0;flex-wrap:wrap;overflow:visible">'+REASONS.map((r,i)=>'<button class="chip" data-sk="k-rs" data-r="'+i+'" aria-pressed="'+((KS.rs==null?0:KS.rs)===i)+'" style="min-height:48px">'+r+'</button>').join('')+'</div></div>')+
@@ -547,15 +550,21 @@ function kItemView(el){
 }
 /* تحديث الأزرار في مكانها من غير ما نعيد رسم الشاشة (بيمنع الوميض والتعليق وضياع الكمية) */
 function pressOnly(box,btn){document.querySelectorAll(box+' .chip').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)))}
+function kRecvDate(){
+  const e=RDS.find(x=>x[0]===KS.rd)||RDS[0];
+  if(KS.rd==='date'){const d=document.getElementById('k-rdate');return d&&d.value?d.value:'?'}
+  return addK(todayK(),e[2]);
+}
+function kRdBase(){const r=kRecvDate();return r==='?'?todayK():r}
 function kExpNote(){
   const e=EXPS.find(x=>x[0]===KS.exp);if(!e)return '';
-  if(e[2]>0)return 'هتنتهي يوم '+addK(todayK(),e[2]);
+  if(e[2]>0)return 'هتنتهي يوم '+addK(kRdBase(),e[2]);
   if(KS.exp==='none')return 'مالهاش تاريخ انتهاء';return '';
 }
 function kExpValue(){
   const e=EXPS.find(x=>x[0]===KS.exp);if(!e||KS.exp==='none')return null;
   if(KS.exp==='date'){const d=document.getElementById('k-date');return d&&d.value?d.value:'?'}
-  return addK(todayK(),e[2]);
+  return addK(kRdBase(),e[2]);
 }
 async function kSave(){
   const t=T();const {toast,$}=t;const g=itemOf(KS.item);if(!g)return;
@@ -564,18 +573,21 @@ async function kSave(){
   const base=r3(qty*uu.f);const w={byId:KS.staffId,byName:KS.name};
   const bt=$('[data-sk="k-save"]');bt.disabled=true;
   if(KS.mode==='recv'){
+    const rd=kRecvDate();if(rd==='?'){bt.disabled=false;return err('اختار تاريخ الاستلام')}
+    if(rd>todayK()||rd<addK(todayK(),-7)){bt.disabled=false;return err('تاريخ الاستلام لازم يكون خلال آخر ٧ أيام')}
     const exp=kExpValue();if(exp==='?'){bt.disabled=false;return err('اختار تاريخ الانتهاء')}
     if(exp&&exp<todayK()){bt.disabled=false;return err('تاريخ الانتهاء فات')}
-    const bid=await doRecv(g,base,exp,w);
+    if(exp&&exp<rd){bt.disabled=false;return err('تاريخ الانتهاء قبل تاريخ الاستلام')}
+    const bid=await doRecv(g,base,exp,w,rd);
     if(!bid){bt.disabled=false;return err('ماتسجّلش. جرّب تاني')}
-    KS.log.unshift({name:g.name,txt:'استلام '+fmtQty(base,g.kind)+(exp?' · ينتهي '+exp:''),bid,at:Date.now(),ingId:g.id,qty:base});
+    KS.log.unshift({name:g.name,txt:'استلام '+fmtQty(base,g.kind)+(rd!==todayK()?' · بتاريخ '+rd:'')+(exp?' · ينتهي '+exp:''),bid,at:Date.now(),ingId:g.id,qty:base});
   }else{
     if(base>onHand(g.id)){bt.disabled=false;return err('الكمية أكتر من الموجود ('+fmtQty(onHand(g.id),g.kind)+')')}
     const rs=REASONS[KS.rs==null?0:KS.rs];const r=await writeOff(g,base,rs,w);
     if(!r.ok){bt.disabled=false;return err('ماتسجّلش. جرّب تاني')}
     KS.log.unshift({name:g.name,txt:'هدر '+fmtQty(base,g.kind)+' · '+rs,at:Date.now()});
   }
-  toast('اتسجّل ✓');KS.item=null;KS.exp='none';KS.q='';KS.rs=null;kDraw();
+  toast('اتسجّل ✓');KS.item=null;KS.exp='none';KS.rd='d0';KS.q='';KS.rs=null;kDraw();
 }
 async function kUndo(i){
   const t=T();const {S,wr,toast,uid}=t;const l=KS.log[i];if(!l||!l.bid||l.undone)return;
@@ -751,8 +763,9 @@ document.addEventListener('click',async e=>{
     case 'k-use':await exUse(el.dataset.id,el.dataset.t);break;
     case 'k-exopen':K.preMode='use';whoOpenK();break;
     case 'k-mode':KS.mode=el.dataset.m;KS.item=null;KS.q='';kDraw();break;
-    case 'k-item':KS.item=el.dataset.id;KS.unit=null;KS.exp='none';KS.rs=null;kDraw();break;
+    case 'k-item':KS.item=el.dataset.id;KS.unit=null;KS.exp='none';KS.rd='d0';KS.rs=null;kDraw();break;
     case 'k-unit':KS.unit=el.dataset.u;pressOnly('#k-units',el);break;
+    case 'k-rd':{KS.rd=el.dataset.d;pressOnly('#k-rds',el);const w=$('#k-rdwrap');if(w)w.hidden=KS.rd!=='date';const nn=$('#k-expnote');if(nn)nn.textContent=kExpNote()}break;
     case 'k-exp':{KS.exp=el.dataset.e;pressOnly('#k-exps',el);const w=$('#k-datewrap');if(w)w.hidden=KS.exp!=='date';const nn=$('#k-expnote');if(nn)nn.textContent=kExpNote()}break;
     case 'k-rs':KS.rs=Number(el.dataset.r);pressOnly('#k-rss',el);break;
     case 'k-back':KS.item=null;kDraw();break;
@@ -772,6 +785,7 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
   const x0=e.target;
   if(x0.id==='sk-file'){if(x0.files&&x0.files[0])readStockXlsx(x0.files[0]);x0.value='';return}
+  if(x0.id==='k-rdate'){const nn=document.getElementById('k-expnote');if(nn)nn.textContent=kExpNote();return}
   if(x0.id==='sn-kind'){const u=document.getElementById('sn-unit');if(u)u.innerHTML=unitSel(x0.value);return}
   const x=e.target;if(x.id!=='sk-ing')return;const g=itemOf(x.value);const u=document.getElementById('sk-unit');
   if(g&&u)u.innerHTML=unitOpts(g.kind);haveHint();
