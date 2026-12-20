@@ -20,7 +20,7 @@ function html(){
       'تابلت ('+st.devs.length+') · ربط جديد</button></div>';
   var h='<section class="sec"><h3>ربط تابلت المحل'+(st.devs.length?' <button class="btn s" data-tp="close" style="float:inline-end">إغلاق</button>':'')+'</h3><small class="muted">افتح <b dir="ltr">use-tidy.com/tablet</b> على تابلت المحل واكتب الكود. الكود بيشتغل مرة واحدة ولمدة 10 دقايق.</small>';
   if(st.code&&st.used)h+='<div style="margin:12px 0;padding:12px;border:2.5px solid #1B1416;border-radius:14px;background:#CFEFC8;text-align:center;font-weight:700">اتربط التابلت ✓</div>';
-  else if(st.code&&l>0)h+='<div style="margin:12px 0;padding:14px;border:2.5px solid #1B1416;border-radius:14px;background:#FFE08A;text-align:center;box-shadow:3px 3px 0 #1B1416"><div dir="ltr" style="font:700 34px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.14em">'+st.code.slice(0,4)+' '+st.code.slice(4)+'</div><small id="tp-left">باقي '+mmss(l)+'</small></div>';
+  else if(st.code&&l>0)h+='<div style="margin:12px 0;padding:14px;border:2.5px solid #1B1416;border-radius:14px;background:#FFE08A;text-align:center;box-shadow:3px 3px 0 #1B1416"><div dir="ltr" style="font:700 34px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.14em">'+st.code.slice(0,4)+' '+st.code.slice(4)+'</div><small id="tp-left">باقي '+mmss(l)+'</small>'+(st.pending?'<br><small class="muted">بيتأكد من النت… استنى ثواني قبل ما تكتبه في التابلت</small>':'')+'</div>';
   else if(st.code)h+='<div style="margin:12px 0;padding:10px;border:2px dashed #1B1416;border-radius:14px;text-align:center"><small>الكود خلص. اعمل كود جديد.</small></div>';
   h+='<label class="f" style="margin-top:8px"><span>اسم التابلت (اختياري)</span><input id="tp-name" class="inp" maxlength="40" placeholder="مثال: تابلت الكاشير" value="'+esc(st.name)+'"></label>'+
     '<div class="actions"><button class="btn pri" data-tp="new"'+(st.busy?' disabled':'')+'>'+(st.code&&!st.used&&l>0?'كود جديد':'اعمل كود ربط')+'</button></div>'+
@@ -42,11 +42,13 @@ function newCode(){
   try{var ae=document.activeElement;if(ae&&ae.id==='tp-name')ae.blur()}catch(e){}/* على الموبايل الزرار مش بياخد الفوكس فكان الرسم بيتجاهل ظهور الكود */
   st.busy=true;st.err='';draw();
   var code=mkCode(),ref=C.db.doc('pairs/'+code),d={tid:C.tid,by:C.uid,createdAt:firebase.firestore.FieldValue.serverTimestamp()};if(st.name)d.name=st.name;
+  /* بنعرض الكود فورًا من غير ما نستنى رد السيرفر (النت البطيء كان بيخلي الكود ميظهرش). لو الحفظ فشل بنشيله ونقول السبب. */
+  unwatchPair();st.code=code;st.at=Date.now();st.used=false;st.expShown=false;st.busy=false;st.pending=true;draw();
   ref.set(d).then(function(){
-    st.code=code;st.at=Date.now();st.used=false;st.expShown=false;st.busy=false;sv();draw();
+    if(st.code!==code)return;st.pending=false;sv();draw();
     unwatchPair();
     var first=true;pairUn=(ref.onSnapshot(function(s){if(st.code!==code)return;if(first){first=false;if(s.exists)return}if(!s.exists){st.used=true;sv();draw();setTimeout(function(){if(st.code===code&&st.used){st.open=false;st.code=null;draw()}},4000)}},function(){}));
-  }).catch(function(e){st.busy=false;st.err=(e&&e.code==='permission-denied')?'مفيش صلاحية. اتأكد إن اشتراكك شغال.':'مقدرناش نعمل الكود. اتأكد من النت وجرب تاني.';draw()});
+  }).catch(function(e){if(st.code===code){st.code=null;st.pending=false}st.busy=false;st.err=(e&&e.code==='permission-denied')?'مفيش صلاحية. اتأكد إن اشتراكك شغال.':'مقدرناش نعمل الكود. اتأكد من النت وجرب تاني.';draw()});
 }
 function revoke(id){
   if(st.rev!==id){st.rev=id;draw();setTimeout(function(){if(st.rev===id){st.rev=null;draw()}},4000);return}
