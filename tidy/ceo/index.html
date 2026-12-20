@@ -83,7 +83,7 @@ var TABS=[['ov','نظرة عامة'],['cu','العملاء'],['fin','المال�
 var fb=window.firebase,cfg=window.TIDY_FIREBASE;
 fb.initializeApp(cfg);
 var auth=fb.auth(),db=fb.firestore();
-var S={user:null,isAdmin:null,authReady:false,tab:'ov',tenants:[],leads:[],reqs:[],pays:{},paysFor:{},usage:{},usageState:'idle',
+var S={web:{state:'idle'},user:null,isAdmin:null,authReady:false,tab:'ov',tenants:[],leads:[],reqs:[],pays:{},paysFor:{},usage:{},usageState:'idle',
   items:{},itemsErr:false,subs:[],modal:null,cf:'all',cq:'',health:null,gm:null,t0:Date.now()};
 KINDS.forEach(function(k){S.items[k]=[]});
 var $app=document.getElementById('app');
@@ -257,6 +257,37 @@ function bars(rows,cls,fmt){
 function chip(cls,t){return '<span class="chip '+cls+'">'+esc(t)+'</span>'}
 function rulesNote(){return '<div class="note" style="margin-bottom:12px">البيانات الداخلية (مهام، أهداف، دعم…) محتاجة قواعد Firestore الجديدة تتنشر مرة واحدة. لحد ما تتنشر، الإضافة والحفظ مش هيشتغلوا. الخطوات في تقرير التسليم.</div>'}
 
+/* ---------- زيارات الموقع (GoatCounter) ---------- */
+var GC='https://tidy.goatcounter.com/api/v0',DAYN=['الأحد','الإثنين','التلات','الأربع','الخميس','الجمعة','السبت'];
+function gcTok(){try{return localStorage.getItem('ceo.gc')||''}catch(e){return ''}}
+function gcFetch(path){return fetch(GC+path,{headers:{Authorization:'Bearer '+gcTok(),Accept:'application/json'}}).then(function(r){if(r.status===401||r.status===403)throw new Error('auth');if(!r.ok)throw new Error('http'+r.status);return r.json()})}
+function loadWeb(){
+  if(!gcTok()||S.web.state==='loading')return;S.web.state='loading';render();
+  var end=new Date(),st=new Date(end.getTime()-30*864e5),q='?start='+encodeURIComponent(st.toISOString())+'&end='+encodeURIComponent(end.toISOString());
+  var soft=function(p){return gcFetch(p).catch(function(e){if(e&&e.message==='auth')throw e;return null})};
+  Promise.all([gcFetch('/stats/total'+q),soft('/stats/hits'+q+'&limit=8'),soft('/stats/toprefs'+q+'&limit=6'),soft('/stats/locations'+q+'&limit=6')]).then(function(r){
+    S.web={state:'ok',total:r[0],hits:r[1],refs:r[2],locs:r[3],at:Date.now()};render();
+  }).catch(function(e){S.web={state:'err',msg:e&&e.message==='auth'?'التوكن مش مقبول. اتأكد إنه صلاحية قراءة وإنه اتنسخ كامل.':'مقدرناش نوصل لـ GoatCounter. اتأكد من النت وجرب تاني.'};render()});
+}
+function webHtml(){
+  var w=S.web,h='<div class="sec"><div class="h2r"><h2>زيارات الموقع</h2>'+(gcTok()?'<span><button class="btn s" data-a="gcload">تحديث</button> <button class="btn s" data-a="gcforget">فصل التوكن</button></span>':'')+'</div>';
+  if(!gcTok())return h+'<p class="muted" style="margin:0 0 10px">اعمل API token بصلاحية <b>قراءة بس</b> من GoatCounter ← Settings ← API، والصقه هنا. بيتحفظ على المتصفح ده بس، مش على السيرفر.</p>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap"><input id="gc-tok" type="password" autocomplete="off" placeholder="الصق التوكن" dir="ltr" style="flex:1 1 240px;min-width:0;padding:10px;border:2px solid var(--ink,#1B1416);border-radius:10px"><button class="btn s dark" data-a="gcsave">حفظ وعرض</button></div>'+
+    '<p style="margin:10px 0 0"><a href="https://tidy.goatcounter.com" target="_blank" rel="noopener">أو افتح لوحة GoatCounter مباشرة</a></p></div>';
+  if(w.state==='idle'||w.state==='loading')return h+'<div class="empty">بيحمّل الأرقام…</div></div>';
+  if(w.state==='err')return h+'<div class="note">'+esc(w.msg)+'</div></div>';
+  var tot=w.total||{},days={};(tot.stats||[]).forEach(function(s){days[s.day]=(s.daily!=null?s.daily:(s.hourly||[]).reduce(function(a,b){return a+b},0))});
+  var keys=[];for(var i=13;i>=0;i--){var d=new Date(Date.now()-i*864e5),k=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);keys.push([k,d])}
+  var sum=function(n){var s=0;for(var j=Math.max(0,keys.length-n);j<keys.length;j++)s+=days[keys[j][0]]||0;return s};
+  h+='<div class="grid" style="margin-bottom:12px">'+stat('','النهارده',num(sum(1)))+stat('','آخر 7 أيام',num(sum(7)))+stat('','آخر 30 يوم',num(tot.total||0),'زيارات')+'</div>';
+  h+='<div><b>الزيارات يوم بيوم (آخر 14 يوم)</b></div>'+bars(keys.map(function(p){return [DAYN[p[1].getDay()]+' '+p[0].slice(8)+'/'+p[0].slice(5,7),days[p[0]]||0]}),'l');
+  var list=function(title,arr,nm){if(!arr||!arr.length)return '';return '<div style="margin-top:12px"><b>'+title+'</b></div>'+bars(arr.map(function(x){return [nm(x),x.count||0]}),'y')};
+  h+=list('أكتر الصفحات',w.hits&&w.hits.hits,function(x){return x.path||'/'});
+  h+=list('مصادر الزيارات',w.refs&&w.refs.stats,function(x){return x.name||'مباشر'});
+  h+=list('البلاد',w.locs&&w.locs.stats,function(x){return x.name||'غير معروف'});
+  return h+'<div class="legend">الأرقام من عدّاد GoatCounter (من غير كوكيز) ممكن تطلع أقل شوية من الحقيقي بسبب مانعات الإعلانات. <a href="https://tidy.goatcounter.com" target="_blank" rel="noopener">افتح اللوحة الكاملة</a></div></div>';
+}
+
 /* ---------- العرض ---------- */
 function render(){
   if(!S.authReady)return;
@@ -378,7 +409,7 @@ function grView(C){
    bars([['دفعوا',C.everPaid]],'c')+'<div class="legend">القمع مش بالضرورة بنفس الأشخاص: طلب التجربة من الموقع مش دايمًا بيكمّل تسجيل بنفس الرقم.</div></div>'+
    '<div class="sec"><h2>مصادر العملاء</h2>'+bars([['تسجيل ذاتي',C.chan.self],['من طلب في الموقع',C.chan.lead],['إضافة يدوية',C.chan.manual],['عميل شغال بالفعل',C.chan.existing]],'l')+
    (C.srcN?'<div style="margin-top:10px"><b>قنوات التسويق (من الطلبات)</b></div>'+bars(Object.keys(C.srcs).map(function(k){return [k,C.srcs[k]]}),'y'):'<div style="margin-top:10px">'+naBox('قنوات الإعلان (فيسبوك، واتساب، إلخ): غير متاحة. الموقع مش بيسجّل مصدر الزيارة مع الطلب.')+'</div>')+'</div></div>';
-  h+='<div class="sec"><h2>زيارات الموقع</h2><p class="muted" style="margin:0 0 10px">عدد الزيارات وأيامها وأكتر الصفحات ومصادر الزيارات بتتشاف في لوحة GoatCounter (من غير كوكيز). الأرقام بتبدأ تظهر بعد نشر العدّاد على الموقع.</p><a class="btn s dark" href="https://tidy.goatcounter.com" target="_blank" rel="noopener">افتح إحصائيات الزيارات</a></div>';
+  h+=webHtml();
   h+='<div class="sec"><h2>نوع النشاط</h2>'+bars(Object.keys(C.biz).map(function(k){return [k,C.biz[k]]}),'')+'</div>';
   return h;
 }
@@ -598,8 +629,11 @@ document.addEventListener('click',function(e){
   var el=e.target.closest('[data-a]');if(!el)return;var a=el.dataset.a,v=el.dataset.v,k=el.dataset.k,id=el.dataset.id;
   if(a==='ovclose'){if(e.target!==el)return;S.modal=null;render();return}
   if(a==='close'){S.modal=null;render();return}
-  if(a==='tab'){S.tab=v;if((v==='us'||v==='cu'||v==='gr')&&S.usageState==='idle')loadUsage();render();window.scrollTo(0,0);return}
+  if(a==='tab'){S.tab=v;if((v==='us'||v==='cu'||v==='gr')&&S.usageState==='idle')loadUsage();render();if(v==='gr'&&gcTok()&&S.web.state==='idle')loadWeb();window.scrollTo(0,0);return}
   if(a==='logout'){auth.signOut();return}
+  if(a==='gcsave'){var tk=((document.getElementById('gc-tok')||{}).value||'').trim();if(tk.length<10){toast('الصق التوكن كامل');return}try{localStorage.setItem('ceo.gc',tk)}catch(x){toast('المتصفح مش مخلّيني أحفظ التوكن');return}S.web={state:'idle'};loadWeb();return}
+  if(a==='gcforget'){try{localStorage.removeItem('ceo.gc')}catch(x){}S.web={state:'idle'};render();return}
+  if(a==='gcload'){S.web={state:'idle'};loadWeb();return}
   if(a==='cf'){S.cf=v;render();return}
   if(a==='usage'){loadUsage();return}
   if(a==='health'){runHealth();return}
