@@ -304,7 +304,7 @@ function fillGrid(){
   const p=$('#presence');if(p)p.textContent=n?('حاضرين دلوقتي: '+n):'';
   g.innerHTML=list.length?list.map(s=>{
     const o=openRec(s.id),l=lastClosedToday(s.id);let cls='',txt='لسه ماسجلش حضور';
-    if(o){cls='in';txt='حاضر من '+fmtT(o.inAt)}else if(l){txt='انصرف '+fmtT(l.outAt)}
+    if(o){cls='in';txt='حاضر من '+fmtT(o.inAt)}else if(l){txt=(l.earlyLeave&&l.earlyLeave.perm?'استأذن ':'انصرف ')+fmtT(l.outAt)}
     return '<button class="tile '+cls+'" data-act="pick" data-id="'+esc(s.id)+'"><span class="av">'+esc(Array.from(s.name)[0]||'؟')+'</span><span class="tname">'+esc(s.name)+'</span><span class="tst num">'+txt+'</span></button>';
   }).join(''):'<div class="empty">'+(S.staff.length?'مفيش حد بالاسم ده.':'لسه مفيش موظفين. المدير يضيفهم من لوحته.')+'</div>';
 }
@@ -385,9 +385,38 @@ async function doAction(st){
     if(rem>(S.cfg.earlyTol==null?10:S.cfg.earlyTol))return earlySheet(st,o,rem);
     return finishOut(st,o,null);
   }
+  const pp=permPending(st);
+  if(pp)return backAsk(st,pp);
   const now=Date.now(),own=shiftOn(st,dkey(now)),alt=swapCandidate(st,own,now);
   if(alt)return swapAsk(st,own,alt);
   return punchIn(st,own,false);
+}
+/* استئذان لسه مرجعش منه: آخر سجل اتقفل باستئذان ومفيش بعده سجل */
+function permPending(st){
+  const now=Date.now();
+  const l=S.att.filter(a=>a.staffId===st.id&&a.outAt&&a.earlyLeave&&a.earlyLeave.perm&&now-a.outAt<PERM_WIN&&a.permOk!=='left').sort((a,b)=>b.outAt-a.outAt)[0];
+  if(!l)return null;
+  return S.att.some(a=>a.staffId===st.id&&a.inAt>=l.outAt)?null:l;
+}
+function backAsk(st,l){
+  const first=st.name.split(' ')[0],gap=(Date.now()-l.outAt)/60000;
+  openModal('<div class="result"><div class="ic">'+CHECK+'</div><h2>رجعت من الاستئذان يا '+esc(first)+'؟</h2><p>استأذنت الساعة <b class="num">'+fmtT(l.outAt)+'</b> ومرّ <b class="num">'+fmtDur(gap)+'</b></p>'+
+    '<div class="actions" style="justify-content:center"><button class="btn pri" id="bk-yes">أيوا، هكمّل الشيفت</button><button class="btn" id="bk-no">لأ، حضور جديد</button></div><button class="linkbtn" data-act="close">إلغاء</button></div>');
+  $('#bk-yes').onclick=()=>{closeModal();punchBack(st,l)};
+  $('#bk-no').onclick=()=>{closeModal();const now=Date.now(),own=shiftOn(st,dkey(now));punchIn(st,own,false)};
+}
+async function punchBack(st,l){
+  if(punching)return;
+  if(S.skew>110000){toast('ساعة الجهاز متقدمة '+Math.round(S.skew/60000)+' دقيقة. ظبطها الأول وبعدين بصّم.');return}
+  punching=true;setTimeout(()=>{punching=false},4000);
+  const inAt=Date.now();
+  const rec={staffId:st.id,name:st.name,branch:l.branch||devBranch(st),date:l.date,inAt,outAt:null,shiftId:l.shiftId||null,shiftStart:l.shiftStart||null,lateMin:0,manual:false,ts:firebase.firestore.FieldValue.serverTimestamp()};
+  const ref=S.db.doc('attendance/'+st.id+'_'+(Math.floor(inAt/300000)*300000));
+  if(!(await wr(()=>ref.set(rec))))return showResult({kind:'err'});
+  rec.id=ref.id;
+  const list=S.att.filter(a=>a.id!==rec.id).concat([rec]),oldEnd=baseEndOf(permChain(l,list)[0]),newEnd=shiftEndOf(rec,list);
+  showResult({kind:'back',st,rec,gap:(inAt-l.outAt)/60000,oldEnd,newEnd,undo:()=>ref.delete()});
+  push('↩️ '+st.name+' رجع من الاستئذان '+fmtT(inAt)+(newEnd?' - شيفته هيخلص '+fmtT(newEnd):''),'leave');
 }
 /* لو الموظف جاي قريب من شيفت تاني (مش شيفته) نسأله: بتبدّل الشيفت النهارده؟ */
 function swapCandidate(st,own,now){
@@ -448,22 +477,48 @@ async function forgotNotice(st){
   const tail=n>free?'وده بعد ما عدّيت المسموح ('+free+' مرات في الشهر)، فهيتحسب عليك خصم. افتكر تسجّل انصرافك كل يوم.':'باقيلك '+left+(left===1?' مرة':' مرات')+' بس الشهر ده ('+free+' مرات مسموحة)، وبعدها كل نسيان بيتخصم.';
   openModal('<h2>⚠️ نسيت تسجّل انصراف</h2><p style="font-size:1.1rem;line-height:1.8;margin:0"><b>'+esc(st.name)+'</b>، إنت نسيت تسجّل انصراف '+esc(when)+'، واتحسبت عليك مرة نسيان (رقم '+n+' الشهر ده).<br>'+tail+'</p><div class="actions"><button class="btn pri" data-act="close" style="min-height:52px">تمام، فهمت</button></div>');
 }
-function shiftEndOf(o){
-  if(!o||!o.shiftStart)return null;const off=offsetOf(o.inAt,o.shiftStart);if(off==null)return null;
-  return o.inAt-off*60000+hoursOf(o)*3600e3;
+/* استئذان: الحضور بعد الاستئذان بيكمّل نفس الشيفت. سلسلة: السجل اللي قفل باستئذان (earlyLeave.perm) ← السجل اللي بعده */
+const PERM_WIN=12*3600e3;
+function permPrev(o,list){
+  let best=null;(list||S.att).forEach(p=>{if(p.id===o.id||p.staffId!==o.staffId||!p.outAt||!(p.earlyLeave&&p.earlyLeave.perm))return;
+    if(p.outAt<=o.inAt&&o.inAt-p.outAt<PERM_WIN&&(!best||p.outAt>best.outAt))best=p});
+  return best;
+}
+function permChain(o,list){const ch=[o];let g=0;while(g++<6){const p=permPrev(ch[0],list);if(!p)break;ch.unshift(p)}return ch}
+function permGapMin(ch){let g=0;for(let i=0;i<ch.length-1;i++)g+=Math.max(0,ch[i+1].inAt-ch[i].outAt);return g/60000}
+function baseEndOf(r){
+  if(!r||!r.shiftStart)return null;const off=offsetOf(r.inAt,r.shiftStart);if(off==null)return null;
+  return r.inAt-off*60000+hoursOf(r)*3600e3;
+}
+function shiftEndOf(o,list){
+  if(!o)return null;const ch=permChain(o,list),b=baseEndOf(ch[0]);
+  return b==null?null:b+permGapMin(ch)*60000;
 }
 function remainMin(o){const e=shiftEndOf(o);return e?Math.ceil((e-Date.now())/60000):0}
 async function finishOut(st,o,early){
   const outAt=Date.now(),ref=S.db.doc('attendance/'+o.id),patch=early?{outAt,earlyLeave:early}:{outAt};
   if(!(await wr(()=>ref.update(patch))))return showResult({kind:'err'});
-  if(early)push('🚪 '+st.name+' انصرف بدري '+fmtDur(early.rem)+' قبل نهاية الشيفت'+(brName(o.branch)?' ('+brName(o.branch)+')':'')+' وبلّغ '+early.to+' - الساعة '+fmtT(outAt),'leave');
+  if(early&&early.perm)push('🙋 '+st.name+' استأذن '+fmtT(outAt)+' وهيرجع (باقي '+fmtDur(early.rem)+' على نهاية الشيفت)'+(brName(o.branch)?' ('+brName(o.branch)+')':'')+(permInformed(early)?' - استأذن من '+early.to:' - لسه ماستأذنش، محتاج قرارك'),'leave');
+  else if(early)push('🚪 '+st.name+' انصرف بدري '+fmtDur(early.rem)+' قبل نهاية الشيفت'+(brName(o.branch)?' ('+brName(o.branch)+')':'')+' وبلّغ '+early.to+' - الساعة '+fmtT(outAt),'leave');
   showResult({kind:'out',st,rec:o,outAt,early,undo:()=>ref.update({outAt:null,earlyLeave:null})});
 }
+function permSheet(st,o,rem){
+  const owners=(S.cfg.owners&&S.cfg.owners.length?S.cfg.owners:[]);
+  openModal('<div class="result"><h2>استأذنت من مين؟</h2><p class="muted" style="margin:0">لما ترجع بصّم حضور، وهتكمّل شيفتك ونهايته بتتأخر بقدر غيابك. لو لسه ماستأذنتش المدير هيشوف طلبك ويقرّر.</p>'+
+    '<div class="list" style="width:100%">'+owners.map((n,i)=>'<button class="btn" data-ow="'+i+'" style="width:100%;min-height:52px">'+esc(n)+'</button>').join('')+
+    '<button class="btn" id="pm-none" style="width:100%;min-height:52px">لسه ماستأذنتش (المدير يقرّر)</button></div>'+
+    '<button class="linkbtn" data-act="close">لأ، هكمّل شغل</button></div>');
+  const go=to=>{closeModal();finishOut(st,o,{to,rem,perm:true})};
+  document.querySelectorAll('[data-ow]').forEach(b=>b.onclick=()=>{b.disabled=true;go(owners[Number(b.dataset.ow)])});
+  $('#pm-none').onclick=()=>go('لسه ماستأذنش');
+}
+const permInformed=e=>!!(e&&e.perm&&e.to&&e.to!=='لسه ماستأذنش'&&e.to!=='—');
 function earlySheet(st,o,rem){
   const end=shiftEndOf(o),owners=(S.cfg.owners&&S.cfg.owners.length?S.cfg.owners:[]);
   openModal('<div class="result"><div class="ic out">'+WAVE+'</div><h2>لسه بدري يا '+esc(st.name.split(' ')[0])+'</h2>'+
     '<p>باقيلك <b class="num">'+fmtDur(rem)+'</b> على نهاية الشيفت (الساعة <b class="num">'+fmtT(end)+'</b>)</p>'+
-    '<div class="actions" style="justify-content:center"><button class="btn pri" data-act="close">أكمّل شغل</button><button class="btn" id="el-go">همشي بدري</button></div></div>');
+    '<div class="actions" style="justify-content:center"><button class="btn pri" data-act="close">أكمّل شغل</button>'+(S.cfg.permitOn?'<button class="btn" id="el-perm">هستأذن وأرجع</button>':'')+'<button class="btn" id="el-go">همشي بدري</button></div></div>');
+  if($('#el-perm'))$('#el-perm').onclick=()=>permSheet(st,o,rem);
   $('#el-go').onclick=()=>{
     if(!owners.length){closeModal();return finishOut(st,o,{to:'—',rem})}
     openModal('<div class="result"><h2>بلّغت مين؟</h2><p class="muted" style="margin:0">اختار اللي استأذنته. هيوصله إشعار بانصرافك.</p>'+
@@ -481,7 +536,10 @@ function showResult(r){
     body='<div class="ic err">'+CROSS+'</div><h2>مااتسجلش</h2><p class="muted">حصلت مشكلة في الحفظ. جرب تاني.</p><button class="btn pri" data-act="close">تمام</button>';
   }else{
     const first=r.st.name.split(' ')[0];
-    if(r.kind==='in'){
+    if(r.kind==='back'){
+      body='<div class="ic">'+CHECK+'</div><h2>حمدالله على السلامة يا '+esc(first)+'</h2><p>رجعت الساعة <b class="num">'+fmtT(r.rec.inAt)+'</b> بعد استئذان '+esc(fmtDur(r.gap))+'</p>'+
+        '<span class="pill ok">بتكمّل الشيفت</span><p style="margin-top:10px">شيفتك هيخلص الساعة <b class="num">'+fmtT(r.newEnd)+'</b>'+(r.oldEnd&&Math.abs(r.newEnd-r.oldEnd)>=60000?' بدل <b class="num">'+fmtT(r.oldEnd)+'</b>':'')+'</p>';
+    }else if(r.kind==='in'){
       const sh=shiftAt(r.rec.shiftId,r.rec.date)||shiftOn(r.st,r.rec.date),late=r.rec.lateMin;
       body='<div class="ic">'+CHECK+'</div><h2>'+(new Date().getHours()<12?'صباح الخير':'مساء الخير')+' يا '+esc(first)+'</h2>'+
         '<p>حضورك اتسجل الساعة <b class="num">'+fmtT(r.rec.inAt)+'</b></p>'+
@@ -489,7 +547,7 @@ function showResult(r){
         (sh?'<small>شيفت '+esc(sh.name)+' من '+fmtHM(sh.start)+(r.rec.shiftId&&r.rec.shiftId!==shiftIdOn(r.st,r.rec.date)?' (بدّلت الشيفت)':'')+'</small>':'');
     }else{
       body='<div class="ic out">'+WAVE+'</div><h2>مع السلامة يا '+esc(first)+'</h2><p>انصرافك اتسجل الساعة <b class="num">'+fmtT(r.outAt)+'</b></p>'+
-        '<span class="pill">اشتغلت '+fmtDur((r.outAt-r.rec.inAt)/60000)+'</span>'+(r.early?' <span class="pill warn">انصراف بدري · بلّغت '+esc(r.early.to)+'</span>':'');
+        '<span class="pill">اشتغلت '+fmtDur((r.outAt-r.rec.inAt)/60000)+'</span>'+(r.early&&r.early.perm?' <span class="pill warn">استئذان · هترجع تكمّل</span>':r.early?' <span class="pill warn">انصراف بدري · بلّغت '+esc(r.early.to)+'</span>':'');
     }
     if(r.kind==='out'&&window.ThrillsStock&&ThrillsStock.hasItems())body+='<div class="chk"><b>قبل ما تمشي، اتأكد:</b><button class="btn" id="ck-w">سجّلت كل الهدر؟</button><button class="btn" id="ck-r">سجّلت أي طلبية استلمتها؟</button><button class="btn" id="ck-l">في خامة خلصت أو قربت تخلص؟</button><small class="muted">ولو نسيت تسجّل طلب بيع، سجّله دلوقتي قبل ما تمشي.</small></div><div id="ck-box"></div>';
     body+='<div class="actions" style="justify-content:center"><button class="btn pri" data-act="close">تمام</button><button class="btn" id="undo">غلطت؟ تراجع</button></div><div class="bar-t"><i></i></div>';
@@ -702,6 +760,18 @@ async function fixForgotGo(id,mode){
   if(!(await wr(()=>S.db.doc('attendance/'+r.id).update(upd))))return;
   auditLog('fix-forgot',r,snap(r),{inAt:r.inAt,outAt,forgotOut:mode==='forgot'});S.dayCache={};closeModal();adminBody();toast(mode==='forgot'?'اتقفل واتحسب نسيان انصراف':'اتقفل عند '+fmtT(outAt));
 }
+const permNeed=()=>S.att.filter(r=>r.outAt&&r.earlyLeave&&r.earlyLeave.perm&&!r.permOk&&!permInformed(r.earlyLeave)).sort((a,b)=>b.outAt-a.outAt);
+function permPill(r){
+  const e=r.earlyLeave;if(!(e&&e.perm))return '';
+  const back=S.att.some(a=>a.staffId===r.staffId&&a.id!==r.id&&a.inAt>=(r.outAt||0)&&a.inAt-(r.outAt||0)<PERM_WIN);
+  const st=r.permOk==='no'?'<span class="pill bad">استئذان مرفوض</span>':(r.permOk==='ok'||permInformed(e))?'<span class="pill ok">استئذان'+(permInformed(e)&&r.permOk!=='ok'?' من '+esc(e.to):' (موافق)')+'</span>':'<span class="pill warn">استئذان محتاج قرارك</span>';
+  return st+(back?'':'<span class="pill">لسه ماجاش</span>');
+}
+async function permDecide(id,v){
+  const r=S.att.find(x=>x.id===id);if(!r)return;
+  if(!(await wr(()=>S.db.doc('attendance/'+id).update({permOk:v,permBy:'admin',permAt:Date.now()}))))return;
+  auditLog('perm-'+v,r,snap(r),{permOk:v});S.dayCache={};adminBody();toast(v==='ok'?'اتوافق على الاستئذان':'اتسجل رفض الاستئذان');
+}
 const forgotList=()=>S.att.filter(r=>!r.outAt&&Date.now()-r.inAt>=OPEN_MAX).sort((a,b)=>b.inAt-a.inAt);
 function dayRows(k,branch){
   const recs=recordsFor(k);
@@ -755,6 +825,7 @@ function tabToday(){
   return '<div class="ctrl stp-row">'+dayStepper(k)+'</div><div class="ctrl tools3">'+
     '<button class="btn sm" data-act="swap-open">تبديل شيفت</button><button class="btn sm" data-xa="fin-open">+ بند مالي</button><button class="btn sm pri" data-act="rec-new">+ تسجيل يدوي</button></div>'+
     (function(){const fl=forgotList();return fl.length?'<div class="best" style="background:var(--warn-bg,#F3E6C3);color:inherit"><b>'+fl.length+' تسجيل حضور من غير انصراف</b><small class="muted">'+fl.slice(0,5).map(r=>esc(r.name)+' ('+esc(r.date)+')').join('، ')+'</small><div class="actions">'+fl.slice(0,5).map(r=>'<button class="btn sm" data-act="rec-fix" data-id="'+esc(r.id)+'">اقفل '+esc(r.name.split(' ')[0])+' '+esc(r.date.slice(5))+'</button>').join('')+'</div></div>':''})()+
+    (function(){const pn=permNeed();return pn.length?'<div class="best" style="background:var(--warn-bg,#F3E6C3);color:inherit;display:block"><b>'+pn.length+' استئذان محتاج قرارك</b>'+pn.slice(0,6).map(r=>'<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 0"><span><b>'+esc(r.name)+'</b> <small class="muted">'+esc(fmtDate(r.date))+' · استأذن '+fmtT(r.outAt)+' ومحدش اتبلّغ</small></span><span style="display:flex;gap:6px"><button class="btn sm pri" data-act="perm-ok" data-id="'+esc(r.id)+'">موافق</button><button class="btn sm" data-act="perm-no" data-id="'+esc(r.id)+'">مرفوض</button></span></div>').join('')+'</div>':''})()+
     '<h2 style="font-size:1.3rem">'+esc(fmtDate(k))+'</h2>'+branchChips(S.adm.branch,'a-chip')+
     (function(){const exp=rows.filter(x=>x.status!=='off'&&x.status!=='future').length,pr=c.in+c.done,pc=exp?Math.round(pr/exp*100):0;
       return '<section class="kpis"><div class="kpi-main"><div class="ring" style="--p:'+pc+'"><b class="num">'+pc+'%</b></div><div><b>نسبة الحضور</b><small class="muted">'+pr+' من '+exp+' موظف متوقع النهارده</small></div></div>'+
@@ -765,7 +836,7 @@ function tabToday(){
         esc([brName(st.branch),sh?sh.name+' '+fmtHM(sh.start):'',swapOf(st,k)?(swapOf(st,k).solo?'شيفت متغيّر لليوم':'تبديل مع '+swapOf(st,k).with):'',swNote].filter(Boolean).join(' · '))+'</small></div></div><div class="st">'+pill(x)+'</div><div class="tm">'+
         (x.carry?'<div><span>'+fmtT(x.carry.inAt)+' ← <span class="pill ok">لسه جوه (من إمبارح)</span></span></div>':'')+(x.rs.length?x.rs.map(r=>'<div><span>'+fmtT(r.inAt)+' ← '+(r.outAt?fmtT(r.outAt):(Date.now()-r.inAt>=OPEN_MAX?'<span class="pill bad">نسي الانصراف</span> <button class="btn sm" data-act="rec-fix" data-id="'+esc(r.id)+'">اقفله</button>':'لسه'))+'</span>'+(r.forgotOut?'<span class="pill warn">نسي الانصراف</span>':'')+
           (r.outAt?'<small>'+fmtDur((r.outAt-r.inAt)/60000)+'</small>':'')+(r.lateMin>0?'<span class="pill warn">متأخر '+fmtDur(r.lateMin)+'</span>':'')+
-          (r.manual?'<small>(يدوي)</small>':'')+clockFlag(r)+'<button class="btn sm" data-act="rec-edit" data-id="'+esc(r.id)+'">تعديل</button></div>').join(''):
+          (r.manual?'<small>(يدوي)</small>':'')+permPill(r)+clockFlag(r)+'<button class="btn sm" data-act="rec-edit" data-id="'+esc(r.id)+'">تعديل</button></div>').join(''):
           (st.orphan?'':'<div><button class="btn sm" data-act="rec-new" data-staff="'+esc(st.id)+'">سجّل يدوي</button></div>'))+'</div></article>';
     }).join(''):'<div class="empty">مفيش موظفين متسجلين لسه. ضيفهم من تبويب "الموظفين".</div>')+'</div>';
 }
@@ -1144,7 +1215,7 @@ async function swapCancel(k,aid,bid){
 function newDraft(c){
   c=c||{};const al=c.alertOn||{};
   return{branches:(c.branches&&c.branches.length?c.branches:[{id:uid('b'),name:'الفرع الرئيسي'}]).map(b=>({id:b.id,name:b.name,lat:b.lat==null?null:b.lat,lng:b.lng==null?null:b.lng})),
-    geoLock:!!c.geoLock,geoRadius:c.geoRadius==null?150:c.geoRadius,
+    geoLock:!!c.geoLock,permitOn:!!c.permitOn,geoRadius:c.geoRadius==null?150:c.geoRadius,
     shifts:(c.shifts&&c.shifts.length?c.shifts:[{id:uid('sh'),name:'صباحي',start:'09:00'},{id:uid('sh'),name:'مسائي',start:'17:00'}]).map(x=>({id:x.id,name:x.name,start:x.start,sd:Object.keys(x.days||{}).map(k=>({day:String(k),start:(x.days[k]||{}).start||'',hours:(x.days[k]||{}).hours||''}))})),
     grace:c.grace==null?10:c.grace,earlyMin:c.earlyMin==null?30:c.earlyMin,absentAfter:c.absentAfter==null?60:c.absentAfter,forgotHours:c.forgotHours==null?12:c.forgotHours,shiftHours:c.shiftHours==null?9:c.shiftHours,earlyTol:c.earlyTol==null?10:c.earlyTol,owners:Array.isArray(c.owners)?c.owners.join('، '):(c.owners||''),
     alertOn:{late:al.late!==false,early:al.early!==false,absent:al.absent!==false,forgot:al.forgot!==false},
@@ -1184,6 +1255,7 @@ function cfgForm(setup,acct,tools){
     '<div class="row2">'+num('forgotHours','تنبيه "نسي الانصراف" بعد (ساعة) من الحضور','',16)+num('earlyTol','سماح الانصراف المبكر (دقيقة)','لو باقي على نهاية الشيفت أكتر من كده، التابلت يسأل الموظف.',60)+'</div></section>';
   const alerts=
     '<section class="sec"><h3>نبّهني لما...</h3><div class="list" style="gap:6px">'+ck('late','حد يتأخر')+ck('early','حد يحضر بدري')+ck('absent','حد يغيب')+ck('forgot','حد ينسى الانصراف')+'</div></section>'+
+    '<section class="sec"><h3>الاستئذان</h3><label class="f" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" data-permit="1"'+(d.permitOn?' checked':'')+' style="width:24px;height:24px"> الموظف يقدر يستأذن ويرجع يكمّل شيفته</label><small class="muted">لما يسجّل انصراف بدري يظهرله "هستأذن وأرجع". وقت الاستئذان بيتضاف لآخر الشيفت، وبتشوف الاستئذانات في صفحة اليوم وتقرّر فيها.</small></section>'+
     '<section class="sec"><h3>مين يتبلّغ</h3><label class="f">الملّاك (اللي بيتبلّغوا بالانصراف المبكر)<input class="inp" data-k="owners" value="'+esc(d.owners)+'" autocomplete="off"><small>افصل بين الأسماء بفاصلة.</small></label>'+
     '<label class="f">اسم قناة التنبيهات (Topic)<input class="inp" dir="ltr" data-k="ntfyTopic" value="'+esc(d.ntfyTopic)+'" autocomplete="off"><small>اتولّد عشوائي. بتشترك فيه من تطبيق ntfy على موبايلك. متشاركوش مع حد.</small></label></section>';
   const G=[['shop','المحل والفروع',d.branches.length+' فرع · '+(d.geoLock?'قفل الموقع شغال':'قفل الموقع مقفول'),shop],
@@ -1239,7 +1311,7 @@ async function saveCfg(setup){
   if(!/^[A-Za-z0-9_-]{8,64}$/.test(topic))return err('اسم الـ Topic حروف إنجليزي وأرقام بس (8 أو أكتر)');
   if(!setup){const gone=(S.cfg.branches||[]).filter(b=>!branches.some(x=>x.id===b.id));
     if(gone.some(b=>S.staff.some(s=>s.branch===b.id)))return err('في موظفين على فرع عايز تشيله. انقلهم لفرع تاني الأول.')}
-  const next={shopName:(S.cfg&&S.cfg.shopName)||(window.TIDY&&window.TIDY.tenant&&window.TIDY.tenant.name)||'',geoLock:!!d.geoLock,geoRadius:Math.min(2000,Math.max(30,Number(d.geoRadius)||150)),branches,shifts,grace,earlyMin,absentAfter,forgotHours,shiftHours,earlyTol,owners,alertOn:Object.assign({},d.alertOn),ntfyTopic:topic,createdAt:setup?Date.now():(S.cfg.createdAt||Date.now())};
+  const next={shopName:(S.cfg&&S.cfg.shopName)||(window.TIDY&&window.TIDY.tenant&&window.TIDY.tenant.name)||'',geoLock:!!d.geoLock,permitOn:!!d.permitOn,geoRadius:Math.min(2000,Math.max(30,Number(d.geoRadius)||150)),branches,shifts,grace,earlyMin,absentAfter,forgotHours,shiftHours,earlyTol,owners,alertOn:Object.assign({},d.alertOn),ntfyTopic:topic,createdAt:setup?Date.now():(S.cfg.createdAt||Date.now())};
   const btn=$('#c-save');
   if(setup){
     if(!S.fbUser){err('لازم تدخل بحساب Tidy الأول');return}
@@ -1297,6 +1369,8 @@ document.addEventListener('click',async e=>{
     case 'swap-go':await swapGo();break;
     case 'swap-cancel':await swapCancel(t.dataset.d,t.dataset.a,t.dataset.b);break;
     case 'ff-go':await fixForgotGo(t.dataset.id,t.dataset.m);break;
+    case 'perm-ok':await permDecide(t.dataset.id,'ok');break;
+    case 'perm-no':await permDecide(t.dataset.id,'no');break;
     case 'rec-fix':{const r=(S.att.concat(recordsFor(S.adm.date))).find(x=>x.id===t.dataset.id);if(r)await fixForgot(r)}break;
     case 'rec-edit':{const r=recordsFor(S.adm.date).find(x=>x.id===t.dataset.id);if(r)recModal(r)}break;
     case 'preset':{const p=preset(t.dataset.p);S.rep.from=p[0];S.rep.to=p[1];runReport()}break;
@@ -1365,6 +1439,7 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
   if(e.target.dataset&&e.target.dataset.geo&&S.draft){S.draft.geoLock=e.target.checked;return}
+  if(e.target.dataset&&e.target.dataset.permit&&S.draft){S.draft.permitOn=e.target.checked;return}
   if(e.target.dataset&&e.target.dataset.ck&&S.draft){S.draft.alertOn[e.target.dataset.ck]=e.target.checked;return}
   if(e.target.id==='adate'&&e.target.value){S.adm.date=e.target.value;adminBody()}
   if(e.target.id==='r-emp'){S.rep.emp=e.target.value;adminBody()}

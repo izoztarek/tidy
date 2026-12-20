@@ -47,12 +47,14 @@ function compute(st,pay,recs,items,cfg,month,env){
       if(dd&&cov){row.lateCover=true;dd=0}
       if(dd)L('late','تأخير '+row.late+' د ('+(dd===1?'يوم':'نص يوم')+')',-c100(dd*day),k);
       if(off!=null){
-        const end=r0.inAt-off*60000+(env.hoursOf?env.hoursOf(r0):env.shiftHours)*3600e3,last=rs.filter(r=>r.outAt).sort((a,b)=>b.outAt-a.outAt)[0];
+        let gap=0;for(let i=0;i<rs.length-1;i++){if(rs[i].earlyLeave&&rs[i].earlyLeave.perm&&rs[i].outAt)gap+=Math.max(0,(rs[i+1].inAt-rs[i].outAt)/60000)}   // استئذان: النهاية بتتأخر بقدر الغياب فمش إضافي
+        const end=r0.inAt-off*60000+gap*60000+(env.hoursOf?env.hoursOf(r0):env.shiftHours)*3600e3,last=rs.filter(r=>r.outAt).sort((a,b)=>b.outAt-a.outAt)[0];
         if(last){const m=Math.floor((last.outAt-end)/60000);if(m>=cfg.otMin)row.ot=m}
       }
       const oi=its.find(i=>i.type==='ot'&&i.date===k);
       if(oi){row.otOk=n(oi.mins);L('ot','إضافي '+row.otOk+' د',c100(row.otOk/60*hour*cfg.otRate),k)}
-      if(rs.some(r=>r.earlyLeave))row.early=rs.find(r=>r.earlyLeave).earlyLeave;
+      {const pe=rs.filter(r=>r.earlyLeave&&r.earlyLeave.perm);if(pe.length){row.perm=pe.length;row.permNo=pe.some(r=>r.permOk==='no');row.permBack=pe.every(r=>rs.some(x=>x!==r&&x.inAt>=(r.outAt||0)))}}
+      {const ee=rs.find(r=>r.earlyLeave&&!r.earlyLeave.perm);if(ee)row.early=ee.earlyLeave;else if(rs.some(r=>r.earlyLeave&&r.earlyLeave.perm)&&!row.permBack)row.early=rs.find(r=>r.earlyLeave).earlyLeave}
       if(rs.some(r=>!r.outAt&&(k<env.today||env.now-r.inAt>=env.openMax))){row.forgot=true;forgot.push(k)}
     }else if(k<created){row.status='before'}
     else if(env.isOff?env.isOff(st,k):st.dayOff===env.dow(k)){row.status='off'}
@@ -190,10 +192,10 @@ function openDetail(id){
     const det=d=>{
       const a=[];
       if(d.status==='present'){if(d.late>0)a.push('وصل متأخر '+d.late+' د'+(d.lateWaived?' (معفى)':d.lateCover?' (اتغطّى)':''));else a.push('في الميعاد');
-        if(d.early)a.push('انصرف بدري وبلّغ '+d.early.to);if(d.forgot)a.push('نسي الانصراف');if(d.ot)a.push('زيادة '+d.ot+' د'+(d.otOk?' (معتمد)':''))}
+        if(d.early)a.push(d.early.perm?'استأذن ومرجعش (انصرف بدري)':'انصرف بدري وبلّغ '+d.early.to);if(d.perm&&d.permBack)a.push('استأذن ورجع كمّل'+(d.permNo?' (الاستئذان اترفض)':''));if(d.forgot)a.push('نسي الانصراف');if(d.ot)a.push('زيادة '+d.ot+' د'+(d.otOk?' (معتمد)':''))}
       return a.join(' · ');
     };
-    const vis=r.days.filter(d=>d.status!=='future'&&d.status!=='before'&&(d.status!=='present'||d.late>0||d.ot||d.forgot||d.early));
+    const vis=r.days.filter(d=>d.status!=='future'&&d.status!=='before'&&(d.status!=='present'||d.late>0||d.ot||d.forgot||d.early||d.permNo));
     table='<h3>الأيام اللي محتاجة نظرة <small class="muted">('+vis.length+')</small></h3>'+(vis.length?'<div class="dlist">'+vis.map(d=>'<div class="dday"><div class="dh"><b>'+esc(d.k.slice(8))+'/'+esc(d.k.slice(5,7))+'</b><span class="dst dst-'+esc(d.status)+'">'+esc(ST[d.status]||'')+'</span></div>'+(det(d)?'<div class="dnote">'+esc(det(d))+'</div>':'')+'<div class="dact">'+act(d)+'</div></div>').join('')+'</div>':'<div class="muted">كل الأيام تمام.</div>');
   }
   const its=P.items.filter(i=>i.month===P.month&&(i.staffId===id||i.coverId===id||i.lateId===id)).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
