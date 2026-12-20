@@ -39,6 +39,7 @@ function ensureTick(){if(tick)return;tick=setInterval(function(){if(!el())return
 function unwatchPair(){if(pairUn){try{pairUn()}catch(e){}pairUn=null}}
 function newCode(){
   if(!C||st.busy)return;var nm=(document.getElementById('tp-name')||{}).value;st.name=(nm||st.name||'').trim().slice(0,40);
+  try{var ae=document.activeElement;if(ae&&ae.id==='tp-name')ae.blur()}catch(e){}/* على الموبايل الزرار مش بياخد الفوكس فكان الرسم بيتجاهل ظهور الكود */
   st.busy=true;st.err='';draw();
   var code=mkCode(),ref=C.db.doc('pairs/'+code),d={tid:C.tid,by:C.uid,createdAt:firebase.firestore.FieldValue.serverTimestamp()};if(st.name)d.name=st.name;
   ref.set(d).then(function(){
