@@ -263,11 +263,14 @@ function gcTok(){try{return localStorage.getItem('ceo.gc')||''}catch(e){return '
 function gcFetch(path){return fetch(GC+path,{headers:{Authorization:'Bearer '+gcTok(),Accept:'application/json'}}).then(function(r){if(r.status===401||r.status===403)throw new Error('auth');if(!r.ok)throw new Error('http'+r.status);return r.json()})}
 function loadWeb(){
   if(!gcTok()||S.web.state==='loading')return;S.web.state='loading';render();
-  var end=new Date(),st=new Date(end.getTime()-30*864e5),q='?start='+encodeURIComponent(st.toISOString())+'&end='+encodeURIComponent(end.toISOString());
+  var rh=function(ms){return new Date(ms).toISOString().slice(0,13)+':00:00Z'},end=rh(Date.now()),st=rh(Date.now()-30*864e5),q='?start='+encodeURIComponent(st)+'&end='+encodeURIComponent(end);
   var soft=function(p){return gcFetch(p).catch(function(e){if(e&&e.message==='auth')throw e;return null})};
-  Promise.all([gcFetch('/stats/total'+q),soft('/stats/hits'+q+'&limit=8'),soft('/stats/toprefs'+q+'&limit=6'),soft('/stats/locations'+q+'&limit=6')]).then(function(r){
-    S.web={state:'ok',total:r[0],hits:r[1],refs:r[2],locs:r[3],at:Date.now()};render();
-  }).catch(function(e){S.web={state:'err',msg:e&&e.message==='auth'?'التوكن مش مقبول. اتأكد إنه صلاحية قراءة وإنه اتنسخ كامل.':'مقدرناش نوصل لـ GoatCounter. اتأكد من النت وجرب تاني.'};render()});
+  var gap=function(){return new Promise(function(r){setTimeout(r,300)})};/* حد GoatCounter: 4 طلبات في الثانية */
+  var out={};
+  gcFetch('/stats/total'+q).then(function(r){out.total=r;return gap()}).then(function(){return soft('/stats/hits'+q+'&limit=8')}).then(function(r){out.hits=r;return gap()})
+   .then(function(){return soft('/stats/toprefs'+q+'&limit=6')}).then(function(r){out.refs=r;return gap()}).then(function(){return soft('/stats/locations'+q+'&limit=6')}).then(function(r){out.locs=r;
+    S.web={state:'ok',total:out.total,hits:out.hits,refs:out.refs,locs:out.locs,at:Date.now()};render();
+  }).catch(function(e){var m=e&&e.message||'';S.web={state:'err',msg:m==='auth'?'التوكن مش مقبول. اتأكد إنه صلاحية قراءة وإنه اتنسخ كامل.':(m.indexOf('http')===0?'GoatCounter رفض الطلب ('+m.slice(4)+'). ابعت الرقم ده للدعم.':'مقدرناش نوصل لـ GoatCounter. اتأكد من النت وجرب تاني.')};render()});
 }
 function webHtml(){
   var w=S.web,h='<div class="sec"><div class="h2r"><h2>زيارات الموقع</h2>'+(gcTok()?'<span><button class="btn s" data-a="gcload">تحديث</button> <button class="btn s" data-a="gcforget">فصل التوكن</button></span>':'')+'</div>';
