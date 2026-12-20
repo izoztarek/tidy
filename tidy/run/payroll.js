@@ -204,7 +204,8 @@ function openDetail(id){
       return a.join(' · ');
     };
     const vis=r.days.filter(d=>d.status!=='future'&&d.status!=='before'&&(d.status!=='present'||d.late>0||d.ot||d.forgot||d.early||d.permNo));
-    table='<h3>الأيام اللي محتاجة نظرة <small class="muted">('+vis.length+')</small></h3>'+(vis.length?'<div class="dlist">'+vis.map(d=>'<div class="dday"><div class="dh"><b>'+esc(d.k.slice(8))+'/'+esc(d.k.slice(5,7))+'</b><span class="dst dst-'+esc(d.status)+'">'+esc(ST[d.status]||'')+'</span></div>'+(det(d)?'<div class="dnote">'+esc(det(d))+'</div>':'')+'<div class="dact">'+act(d)+'</div></div>').join('')+'</div>':'<div class="muted">كل الأيام تمام.</div>');
+    const otp=vis.filter(d=>d.ot&&!d.otOk);
+    table='<h3>الأيام اللي محتاجة نظرة <small class="muted">('+vis.length+')</small></h3>'+(otp.length>1?'<div class="actions"><button class="btn sm pri" data-pa="otall">اعتمد كل الإضافي ('+otp.length+' أيام)</button></div>':'')+(vis.length?'<div class="dlist">'+vis.map(d=>'<div class="dday"><div class="dh"><b>'+esc(d.k.slice(8))+'/'+esc(d.k.slice(5,7))+'</b><span class="dst dst-'+esc(d.status)+'">'+esc(ST[d.status]||'')+'</span></div>'+(det(d)?'<div class="dnote">'+esc(det(d))+'</div>':'')+'<div class="dact">'+act(d)+'</div></div>').join('')+'</div>':'<div class="muted">كل الأيام تمام.</div>');
   }
   const its=P.items.filter(i=>i.month===P.month&&(i.staffId===id||i.coverId===id||i.lateId===id)).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
   const TL={credit:'أجل',advance:'سلفة',shortage:'عجز كاشير',bonus:'مكافأة',penalty:'جزاء',leave:'إجازة بإذن',absent_ok:'إعفاء غياب',late_ok:'إعفاء تأخير',ot:'إضافي',cover:'تغطية'};
@@ -342,6 +343,12 @@ document.addEventListener('click',async e=>{
       const doc={staffId:id,month:d.slice(0,7),type:ty,date:d};if(ty==='ot')doc.mins=Number(el.dataset.m)||0;
       await addItem(doc);break;
     }
+    case 'otall':{
+      const r=rowOf(P.openId);if(!r||!r.days)break;const ex=new Set(P.items.filter(i=>i.staffId===P.openId&&i.type==='ot').map(i=>i.date));
+      const ds=r.days.filter(d=>d.ot&&!d.otOk&&!ex.has(d.k));
+      for(const d of ds){await addItem({staffId:P.openId,month:d.k.slice(0,7),type:'ot',date:d.k,mins:d.ot})}
+      toast('اتعمد الإضافي لـ '+ds.length+' أيام');
+    }break;
     case 'delitem':{const di=el.dataset.id;await wr(()=>S.db.doc(di.indexOf('cr:')===0?'credits/'+di.slice(3):'payitems/'+di).delete());break}
     case 'lock':{
       if(P.sure!=='lock'){P.sure='lock';el.textContent='دوس تاني للتأكيد';break}

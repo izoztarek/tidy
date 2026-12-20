@@ -1169,3 +1169,11 @@ button.stat:focus-visible{outline:3px solid var(--accent,#F28C82);outline-offset
 .sheet{touch-action:pan-y}
 .sgrp>.sgb{padding:4px 16px 16px;display:flex;flex-direction:column;gap:12px}
 .sec>details.sgrp{margin-top:10px}
+
+/* v105: ثبات الشاشة مع الكيبورد في كل الصفحات (مش الإعدادات بس) */
+@media (max-width:899px){
+  body.kbd .toast{bottom:auto;top:12px}
+  .sheet,.inp,input,select,textarea{scroll-margin:80px 0}
+  html{scroll-behavior:auto}
+  body{overflow-anchor:none}
+}

@@ -81,7 +81,7 @@ function sub(){
 function refresh(){
   const t=T();if(!t)return;const {S,$,adminBody}=t;
   if(S.view==='order'||S.view==='factory')render();
-  else if(S.view==='admin'&&$('#abody')){if(S.tab==='orders')adminBody();else if(S.tab==='oset'&&!O.draft)adminBody()}
+  else if(S.view==='admin'&&$('#abody')){const ac=document.activeElement;if(ac&&ac.closest&&ac.closest('#abody')&&/INPUT|SELECT|TEXTAREA/.test(ac.tagName)&&!/^(checkbox|radio|button)$/.test(ac.type||''))return;if(S.tab==='orders')adminBody();else if(S.tab==='oset'&&!O.draft)adminBody()}
 }
 function push(msg,o){
   o=o||{};const tp=O.cfg&&O.cfg.factoryTopic;if(!tp)return;

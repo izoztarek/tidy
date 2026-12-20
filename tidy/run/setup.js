@@ -77,7 +77,7 @@ function addStaff(){
   const brs=W.branches.filter(b=>b.name.trim());const sb=$('#wz-sb');
   {const t=T();if(t.inTenant()&&W.staff.length>=t.staffLimit())return err('وصلت للحد بتاع باقتك: لحد '+t.staffLimit()+' موظفين. تقدر تضيف الباقي بعد ترقية الباقة.')}
   W.staff.push({name,pin,branch:sb?sb.value:brs[0].id,shift:$('#wz-ss').value||null,salary:num($('#wz-sal').value),dayOff:Number($('#wz-so').value)});
-  draw();setTimeout(()=>{const i=document.getElementById('wz-sn');if(i)i.focus()},50);
+  draw();if(!(window.matchMedia&&matchMedia('(pointer:coarse)').matches))setTimeout(()=>{const i=document.getElementById('wz-sn');if(i)i.focus()},50);
 }
 async function finish(){
   const t=T(),{S,wr,toast,uid,hashPin,closeModal}=t;if(!W||W.busy)return;W.busy=true;
