@@ -517,7 +517,7 @@ function earlySheet(st,o,rem){
   const end=shiftEndOf(o),owners=(S.cfg.owners&&S.cfg.owners.length?S.cfg.owners:[]);
   openModal('<div class="result"><div class="ic out">'+WAVE+'</div><h2>لسه بدري يا '+esc(st.name.split(' ')[0])+'</h2>'+
     '<p>باقيلك <b class="num">'+fmtDur(rem)+'</b> على نهاية الشيفت (الساعة <b class="num">'+fmtT(end)+'</b>)</p>'+
-    '<div class="actions" style="justify-content:center"><button class="btn pri" data-act="close">أكمّل شغل</button>'+(S.cfg.permitOn?'<button class="btn" id="el-perm">هستأذن وأرجع</button>':'')+'<button class="btn" id="el-go">همشي بدري</button></div></div>');
+    '<div class="actions" style="justify-content:center"><button class="btn pri" data-act="close">أكمّل شغل</button>'+(S.cfg.permitOn!==false?'<button class="btn" id="el-perm">هستأذن وأرجع</button>':'')+'<button class="btn" id="el-go">همشي بدري</button></div></div>');
   if($('#el-perm'))$('#el-perm').onclick=()=>permSheet(st,o,rem);
   $('#el-go').onclick=()=>{
     if(!owners.length){closeModal();return finishOut(st,o,{to:'—',rem})}
@@ -1215,7 +1215,7 @@ async function swapCancel(k,aid,bid){
 function newDraft(c){
   c=c||{};const al=c.alertOn||{};
   return{branches:(c.branches&&c.branches.length?c.branches:[{id:uid('b'),name:'الفرع الرئيسي'}]).map(b=>({id:b.id,name:b.name,lat:b.lat==null?null:b.lat,lng:b.lng==null?null:b.lng})),
-    geoLock:!!c.geoLock,permitOn:!!c.permitOn,geoRadius:c.geoRadius==null?150:c.geoRadius,
+    geoLock:!!c.geoLock,permitOn:c.permitOn!==false,geoRadius:c.geoRadius==null?150:c.geoRadius,
     shifts:(c.shifts&&c.shifts.length?c.shifts:[{id:uid('sh'),name:'صباحي',start:'09:00'},{id:uid('sh'),name:'مسائي',start:'17:00'}]).map(x=>({id:x.id,name:x.name,start:x.start,sd:Object.keys(x.days||{}).map(k=>({day:String(k),start:(x.days[k]||{}).start||'',hours:(x.days[k]||{}).hours||''}))})),
     grace:c.grace==null?10:c.grace,earlyMin:c.earlyMin==null?30:c.earlyMin,absentAfter:c.absentAfter==null?60:c.absentAfter,forgotHours:c.forgotHours==null?12:c.forgotHours,shiftHours:c.shiftHours==null?9:c.shiftHours,earlyTol:c.earlyTol==null?10:c.earlyTol,owners:Array.isArray(c.owners)?c.owners.join('، '):(c.owners||''),
     alertOn:{late:al.late!==false,early:al.early!==false,absent:al.absent!==false,forgot:al.forgot!==false},
