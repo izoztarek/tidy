@@ -928,8 +928,9 @@ async function runReport(){
 function calc(st,recs,from,to){
   const mine=recs.filter(r=>r.staffId===st.id),days=[];
   const o={days,present:0,mins:0,lateN:0,lateM:0,abs:0,forgot:0,exp:0,over:0};
-  const created=st.createdAt?dkey(st.createdAt):'0000-00-00';
+  const created=st.createdAt?dkey(st.createdAt):(st.orphan?mine.reduce((m,r)=>!m||r.date<m?r.date:m,''):'')||'0000-00-00';
   const endK=(st.active===false||st.orphan)?mine.reduce((m,r)=>r.date>m?r.date:m,'0000-00-00'):null;   // موظف اتشال: الأيام بعد آخر حضور ليه مش غياب
+  const inBrk=k=>(st.breaks||[]).some(x=>x&&k>=x.a&&(!x.b||k<x.b));   // موظف اتوقف ورجع: أيام الإيقاف مش غياب
   let k=from,guard=0;
   while(k<=to&&guard++<400){
     const rs=mine.filter(r=>r.date===k).sort((a,b)=>a.inAt-b.inAt);let status;
@@ -937,7 +938,7 @@ function calc(st,recs,from,to){
       rs.forEach(r=>{if(r.outAt){const m=(r.outAt-r.inAt)/60000;o.mins+=m;const ex=m-hoursOf(r)*60;if(ex>=10&&!r.forgotOut)o.over+=ex}if(r.forgotOut||(!r.outAt&&Date.now()-r.inAt>=OPEN_MAX))o.forgot++});
       if(rs[0].lateMin>0){o.lateN++;o.lateM+=rs[0].lateMin}}
     else if(k>S.today)status='future';
-    else if(endK&&k>endK)status='after';
+    else if((endK&&k>endK)||inBrk(k))status='after';
     else if(k<created)status='before';
     else if(isOffOn(st,k))status='off';
     else if(k===S.today&&!shiftPassed(st))status='wait';
@@ -1075,6 +1076,10 @@ function staffModal(id){
     const sid=s?s.id:uid('s');
     const data={name,branch:$('#s-br').value,shift:$('#s-sh').value||null,dayOff:Number($('#s-off').value),active:s?$('#s-act').checked:true,
       pinHash:pin?await hashPin(sid,pin):s.pinHash,createdAt:s?(s.createdAt||Date.now()):Date.now()};
+    if(s){const br=(s.breaks||[]).map(x=>Object.assign({},x));   // تاريخ الإيقاف والرجوع: عشان أيام الإيقاف ماتتحسبش غياب
+      if(s.active!==false&&!data.active)br.push({a:S.today,b:null});
+      else if(s.active===false&&data.active){const o=br.filter(x=>!x.b).pop();if(o)o.b=S.today}
+      if(br.length)data.breaks=br}
     if(s&&s.swaps)data.swaps=s.swaps;
     if(s&&s.slot)data.slot=s.slot;
     if(!s&&staffRoom()<1){closeModal();limitModal(1);return}
@@ -1085,7 +1090,7 @@ function staffModal(id){
   };
   const del=$('#s-del');
   if(del)del.onclick=async()=>{
-    if(del.dataset.sure!=='1'){del.dataset.sure='1';del.textContent='اضغط تاني للتأكيد';return}
+    if(del.dataset.sure!=='1'){del.dataset.sure='1';del.textContent='اضغط تاني للحذف (حضوره ومرتبه هيفضلوا ظاهرين)';return}
     if(await wr(()=>{if(!s.slot)return S.db.doc('staff/'+s.id).delete();const b=S.db.batch();b.delete(S.db.doc('staff/'+s.id));b.delete(S.db.doc('slots/'+s.slot));return b.commit()})){closeModal();toast('اتحذف. سجلاته القديمة فضلت موجودة')}
   };
 }

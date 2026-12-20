@@ -27,8 +27,9 @@ function compute(st,pay,recs,items,cfg,month,env){
   const coverIn=items.filter(i=>i.type==='cover'&&i.month===month&&i.coverId===st.id);   // اللي غطّى
   const coverOut=items.filter(i=>i.type==='cover'&&i.month===month&&i.lateId===st.id);   // المتأخر
   const startK=pay&&/^\d{4}-\d{2}-\d{2}$/.test(pay.start||'')?pay.start:null;   // تاريخ بداية الشغل (اختياري): قبله مفيش غياب والمرتب بيتناسب
-  const created=startK||(st.createdAt?env.dkey(st.createdAt):'0000-00-00');
-  const endK=(st.active===false||st.orphan)?mine.reduce((m,r)=>r.date>m?r.date:m,'0000-00-00'):null;   // موظف اتشال: المرتب لحد آخر يوم حضر فيه، وبعده مفيش غياب
+  const firstRec=mine.reduce((m,r)=>!m||r.date<m?r.date:m,''),created=startK||(st.createdAt?env.dkey(st.createdAt):(st.orphan&&firstRec)||'0000-00-00');   // موظف اتحذف: مفيش تاريخ إضافة، فبنبدأ من أول حضور
+  const endK=(st.active===false||st.orphan)?mine.reduce((m,r)=>r.date>m?r.date:m,'0000-00-00'):null;
+  const inBrk=k=>(st.breaks||[]).some(x=>x&&k>=x.a&&(!x.b||k<x.b));   // فترات إيقاف (موظف اتوقف ورجع)   // موظف اتشال: المرتب لحد آخر يوم حضر فيه، وبعده مفيش غياب
   const days=[],lines=[],warns=[],leaves=[],forgot=[],permAll=[];
   const L=(k,label,cents,date)=>{if(cents)lines.push({k,label,c:cents,date:date||null})};
   let k=from;
@@ -58,7 +59,7 @@ function compute(st,pay,recs,items,cfg,month,env){
       {const pe=rs.filter(r=>r.earlyLeave&&r.earlyLeave.perm);pe.forEach(r=>{const e=r.earlyLeave,inf=!!(e&&e.to&&e.to!=='لسه ماستأذنش'&&e.to!=='—'),lapsed=!r.permOk&&!inf&&cfg.permDecideDays>0&&(r.outAt||0)+cfg.permDecideDays*864e5<env.now;permAll.push({k,no:r.permOk==='no'||lapsed,lapsed,ok:r.permOk==='ok'})});if(pe.length){row.perm=pe.length;row.permNo=pe.some(r=>r.permOk==='no');row.permBack=pe.every(r=>rs.some(x=>x!==r&&x.inAt>=(r.outAt||0)))}}
       {const ee=rs.find(r=>r.earlyLeave&&!r.earlyLeave.perm);if(ee)row.early=ee.earlyLeave;else if(rs.some(r=>r.earlyLeave&&r.earlyLeave.perm)&&!row.permBack)row.early=rs.find(r=>r.earlyLeave).earlyLeave}
       if(rs.some(r=>!r.outAt&&(k<env.today||env.now-r.inAt>=env.openMax))){row.forgot=true;forgot.push(k)}
-    }else if(endK&&k>endK){row.status='after'}
+    }else if((endK&&k>endK)||inBrk(k)){row.status='after'}
     else if(k<created){row.status='before'}
     else if(env.isOff?env.isOff(st,k):st.dayOff===env.dow(k)){row.status='off'}
     else if(k===env.today){row.status='today'}
@@ -88,9 +89,9 @@ function compute(st,pay,recs,items,cfg,month,env){
   });
   coverIn.forEach(i=>L('cover','غطّى مكان زميل '+n(i.hours)+' ساعة',c100(n(i.hours)*hour*cfg.otRate),i.date));
   coverOut.forEach(i=>L('cover','اتغطّى مكانه '+n(i.hours)+' ساعة',-c100(n(i.hours)*(i.rate||hour)*cfg.otRate),i.date));
-  const dim=days.length,pre=startK?days.filter(d=>d.k<startK).length:0,post=endK?days.filter(d=>d.k>endK&&d.k<=to).length:0;
-  if(endK&&post>0&&post<dim)warns.push('اتشال من الشغل: المرتب اتحسب لحد آخر يوم حضر فيه ('+endK.slice(8)+'). عدّل بمكافأة أو جزاء لو الاتفاق غير كده');
-  if(pre>0&&pre<dim)warns.push('بدأ الشغل يوم '+startK.slice(8)+': المرتب اتحسب على '+(dim-pre-post)+' يوم من '+dim);
+  const dim=days.length,preK=startK||(st.orphan&&firstRec)||null,pre=preK?days.filter(d=>d.k<preK).length:0,post=days.filter(d=>d.status!=='present'&&!(preK&&d.k<preK)&&((endK&&d.k>endK)||inBrk(d.k))).length;   // أيام بعد ما مشي أو وهو موقوف (حتى لو لسه مجتش)
+  if(post>0&&post<dim)warns.push((endK?'اتشال من الشغل: المرتب اتحسب لحد آخر يوم حضر فيه ('+endK.slice(8)+')':'كان موقوف '+post+' يوم في الشهر: المرتب اتحسب من غيرهم')+'. عدّل بمكافأة أو جزاء لو الاتفاق غير كده');
+  if(pre>0&&pre<dim&&startK)warns.push('بدأ الشغل يوم '+startK.slice(8)+': المرتب اتحسب على '+(dim-pre-post)+' يوم من '+dim);
   else if(!startK&&st.createdAt&&env.dkey(st.createdAt)>from&&env.dkey(st.createdAt)<=to)warns.push('اتضاف للنظام يوم '+env.dkey(st.createdAt).slice(8)+'. لو بدأ الشغل يومها حدد "بداية الشغل" في إعدادات المرتبات عشان المرتب يتناسب');
   const worked=Math.max(0,dim-pre-post),base=c100((pre>0||post>0)&&worked<dim?salary*worked/dim:salary);let net=base;lines.forEach(l=>{net+=l.c});
   const sum=ks=>lines.filter(l=>ks.indexOf(l.k)>=0).reduce((a,l)=>a+l.c,0);
@@ -135,10 +136,19 @@ async function loadRecs(){
 function activeStaff(){
   const {S}=T();return S.staff.filter(s=>s.active!==false||(P.recs||[]).some(r=>r.staffId===s.id)).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
 }
+/* موظفين الكشف: الشغالين + اللي اتشالوا وليهم حضور + اللي اتحذفوا وليهم حضور أو بنود في الشهر (عشان مرتبهم وسلفهم مايختفوش) */
+function staffFor(recs,month){
+  const {S}=T(),ids=new Set(S.staff.map(s=>s.id)),seen=new Set();
+  const out=S.staff.filter(s=>s.active!==false||recs.some(r=>r.staffId===s.id));
+  const add=(id,name,branch)=>{if(!id||ids.has(id)||seen.has(id))return;seen.add(id);out.push({id,name:(name||'موظف')+' (اتحذف)',branch,orphan:true,active:false})};
+  recs.forEach(r=>add(r.staffId,r.name,r.branch));
+  (P.items||[]).forEach(i=>{if(i.month===month)add(i.staffId,i.staffName||i.name)});
+  return out.sort((a,b)=>a.name.localeCompare(b.name,'ar'));
+}
 function rows(){
   const snap=P.months[P.month];
   if(snap&&snap.locked&&snap.rows)return snap.rows.map(r=>Object.assign({snap:true},r));
-  const e=env();return activeStaff().map(s=>compute(s,P.pay[s.id],P.recs||[],P.items,P.cfg,P.month,e));
+  const e=env();return staffFor(P.recs||[],P.month).map(s=>compute(s,P.pay[s.id],P.recs||[],P.items,P.cfg,P.month,e));
 }
 function refresh(){
   const t=T();if(!t)return;const {S,$}=t;
@@ -400,7 +410,7 @@ async function salaryCost(month){
   const t=T(),S=t.S,[a,b]=range(month);let recs;
   if(P.recsFor===month&&P.recs)recs=P.recs;
   else recs=t.mapDocs(await S.db.collection('attendance').where('date','>=',a).where('date','<=',b).get());
-  const e=env(),act=S.staff.filter(s=>s.active!==false||recs.some(r=>r.staffId===s.id));
+  const e=env(),act=staffFor(recs,month);
   const rs=act.map(s=>compute(s,P.pay[s.id],recs,P.items,P.cfg,month,e));
   return {cents:rs.reduce((x,r)=>x+r.net-r.adv-r.short,0),locked:false,n:rs.length};
 }
