@@ -378,6 +378,7 @@ function grView(C){
    bars([['دفعوا',C.everPaid]],'c')+'<div class="legend">القمع مش بالضرورة بنفس الأشخاص: طلب التجربة من الموقع مش دايمًا بيكمّل تسجيل بنفس الرقم.</div></div>'+
    '<div class="sec"><h2>مصادر العملاء</h2>'+bars([['تسجيل ذاتي',C.chan.self],['من طلب في الموقع',C.chan.lead],['إضافة يدوية',C.chan.manual],['عميل شغال بالفعل',C.chan.existing]],'l')+
    (C.srcN?'<div style="margin-top:10px"><b>قنوات التسويق (من الطلبات)</b></div>'+bars(Object.keys(C.srcs).map(function(k){return [k,C.srcs[k]]}),'y'):'<div style="margin-top:10px">'+naBox('قنوات الإعلان (فيسبوك، واتساب، إلخ): غير متاحة. الموقع مش بيسجّل مصدر الزيارة مع الطلب.')+'</div>')+'</div></div>';
+  h+='<div class="sec"><h2>زيارات الموقع</h2><p class="muted" style="margin:0 0 10px">عدد الزيارات وأيامها وأكتر الصفحات ومصادر الزيارات بتتشاف في لوحة GoatCounter (من غير كوكيز). الأرقام بتبدأ تظهر بعد نشر العدّاد على الموقع.</p><a class="btn s dark" href="https://tidy.goatcounter.com" target="_blank" rel="noopener">افتح إحصائيات الزيارات</a></div>';
   h+='<div class="sec"><h2>نوع النشاط</h2>'+bars(Object.keys(C.biz).map(function(k){return [k,C.biz[k]]}),'')+'</div>';
   return h;
 }
