@@ -151,10 +151,11 @@ service cloud.firestore {
         allow update: if isAdmin() || dev() && (
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['outAt','earlyLeave'])
           && (!('earlyLeave' in request.resource.data) || request.resource.data.earlyLeave == null
-              || (request.resource.data.earlyLeave is map && request.resource.data.earlyLeave.keys().hasOnly(['to','rem','perm'])
+              || (request.resource.data.earlyLeave is map && request.resource.data.earlyLeave.keys().hasOnly(['to','rem','perm','mins'])
                   && request.resource.data.earlyLeave.to is string && request.resource.data.earlyLeave.to.size() < 40
                   && request.resource.data.earlyLeave.rem is number
-                  && (!('perm' in request.resource.data.earlyLeave) || request.resource.data.earlyLeave.perm is bool)))
+                  && (!('perm' in request.resource.data.earlyLeave) || request.resource.data.earlyLeave.perm is bool)
+                  && (!('mins' in request.resource.data.earlyLeave) || (request.resource.data.earlyLeave.mins is number && request.resource.data.earlyLeave.mins > 0 && request.resource.data.earlyLeave.mins <= 600))))
           && (
             // تسجيل انصراف
             (resource.data.outAt == null && ms(request.resource.data.outAt))
