@@ -284,15 +284,23 @@ function tabSet(){
       '<div class="psal"><input class="inp num" type="number" inputmode="decimal" min="0" step="any" placeholder="المرتب" data-psal="'+esc(s.id)+'" value="'+((P.pay[s.id]&&P.pay[s.id].salary)||'')+'" aria-label="مرتب '+esc(s.name)+'"><label class="pstart">بداية الشغل<input class="inp" type="date" data-pstart="'+esc(s.id)+'" value="'+esc((P.pay[s.id]&&P.pay[s.id].start)||'')+'" aria-label="بداية شغل '+esc(s.name)+'"></label></div></div>').join(''):'<div class="empty">ضيف موظفين الأول.</div>')+'</div></section>'+
     '<section class="sec"><h3>قواعد الحساب</h3>'+
     '<div class="row2">'+f('divisor','أيام الشهر لحساب قيمة اليوم','المرتب ÷ الرقم ده = قيمة اليوم. ساعة الوردية من الإعدادات.')+f('payDay','يوم صرف المرتب في الشهر','')+'</div>'+
-    '<div class="row2">'+f('grace','سماح التأخير للمرتبات (دقيقة)','لحد كده مش بيتحسب تأخير في المرتب. ده منفصل عن "فترة السماح" في إعدادات الحضور (اللي بتحدد ظهور "متأخر" على الشاشة).')+f('halfAfter','التأخير اللي بعده خصم (دقيقة)','بين السماح وهنا بيتسجّل تأخير من غير خصم. سيبه 0 لو الخصم يبدأ بعد السماح على طول.')+f('fullAfter','التأخير اللي بعده يوم كامل (دقيقة)','أكتر من كده يتخصم يوم كامل.')+'</div>'+
+'<details class="sgrp" open><summary>التأخير</summary><div class="sgb">'+
+    '<div class="row2">'+f('grace','سماح التأخير للمرتبات (دقيقة)','لحد كده مفيش خصم. منفصل عن "فترة السماح" في الحضور (دي بس بتحدد ظهور "متأخر").')+(c.lateMin!==false?'':f('halfAfter','التأخير اللي بعده خصم (دقيقة)','بين السماح وهنا بيتسجّل تأخير من غير خصم. سيبه 0 لو الخصم يبدأ بعد السماح على طول.')+f('fullAfter','التأخير اللي بعده يوم كامل (دقيقة)','أكتر من كده يتخصم يوم كامل.'))+'</div>'+
     '<label class="f" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" data-pcb="lateMin"'+(c.lateMin!==false?' checked':'')+' style="width:24px;height:24px"> خصم التأخير بالدقيقة: لو عدّى السماح يتخصم التأخير كله (٤٠ دقيقة = خصم ٤٠ دقيقة بأجر الدقيقة)</label>'+
     (c.lateMin!==false?'<small class="muted">شيل العلامة لو عايز الخصم بالشرائح (نص يوم / يوم) بدل الدقيقة.</small>':'<div class="row2">'+f('lateHalf','خصم التأخير العادي (يوم)','بعد السماح وقبل الحد الأعلى.')+f('lateFull','خصم التأخير الكبير (يوم)','')+'</div>')+
+    '</div></details>'+
+'<details class="sgrp"><summary>الغياب ونسيان الانصراف</summary><div class="sgb">'+
     '<div class="row2">'+f('absentDays','خصم الغياب من غير إذن (أيام)','اليوم الواحد = أجر اليوم اللي ما اشتغلوش. أي زيادة عليه بتتحسب جزاء، ومجموع الجزاءات في الشهر ما يزيدش قانونًا عن أجر 5 أيام (قانون العمل 14 لسنة 2025). الجزاء محتاج إخطار وتحقيق مكتوب.')+f('leavesMax','الإجازات بإذن المسموحة في الشهر','')+'</div>'+
     '<div class="row2">'+f('forgotFree','نسيان الانصراف: عدد التحذيرات في الشهر','بعدها كل مرة يتخصم.')+f('forgotDays','خصم كل مرة بعد التحذيرات (يوم)','')+'</div>'+
+    '</div></details>'+
+'<details class="sgrp"><summary>الاستئذان</summary><div class="sgb">'+
     '<div class="row2">'+f('permFree','الاستئذان: عدد المسموح في الشهر','بعده كل استئذان بيتحوّل لجزاء.')+f('permExtraDays','جزاء كل استئذان زيادة (يوم)','صفر = تنبيه بس من غير خصم.')+'</div>'+
     '<div class="row2">'+f('permRejDays','جزاء الاستئذان المرفوض (يوم)','صفر = علامة بس من غير خصم.')+f('permDecideDays','مهلة قرارك على الاستئذان (يوم)','لو عدّت من غير قرار بيتحسب مرفوض. صفر = من غير مهلة.')+'</div>'+
+    '</div></details>'+
+'<details class="sgrp"><summary>الإضافي والتغطية</summary><div class="sgb">'+
     '<div class="row2">'+f('otRate','معامل الإضافي','1 = الساعة بنفس سعرها العادي. 1.5 = ساعة ونص.')+f('otMin','أقل إضافي يتعرض للاعتماد (دقيقة)','')+'</div>'+
     '<label class="f" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" data-pcb="coverReplace"'+(c.coverReplace?' checked':'')+' style="width:20px;height:20px"> التغطية تخصم من المتأخر بدل خصم التأخير العادي (الافتراضي)</label>'+
+    '</div></details>'+
     '<div class="actions"><button class="btn pri" data-pa="cfgsave">حفظ القواعد</button></div></section>';
 }
 
@@ -355,8 +363,8 @@ document.addEventListener('click',async e=>{
     case 'cfgsave':{
       const c=Object.assign({},P.cfg);document.querySelectorAll('[data-pc]').forEach(i=>{c[i.dataset.pc]=n(i.value)});document.querySelectorAll('[data-pcb]').forEach(i=>{c[i.dataset.pcb]=i.checked});
       if(!(c.divisor>=1))return toast('أيام الشهر لازم تكون 1 أو أكتر');
-      if(c.grace>c.fullAfter)return toast('السماح لازم يكون أقل من حد اليوم الكامل');
-      if(c.halfAfter>0&&c.halfAfter>c.fullAfter)return toast('حد الخصم لازم يكون أقل من حد اليوم الكامل');
+      if(c.lateMin===false&&c.grace>c.fullAfter)return toast('السماح لازم يكون أقل من حد اليوم الكامل');
+      if(c.lateMin===false&&c.halfAfter>0&&c.halfAfter>c.fullAfter)return toast('حد الخصم لازم يكون أقل من حد اليوم الكامل');
       if(await wr(()=>S.db.doc('paycfg/main').set(c))){P.cfg=Object.assign({},DEF,c);toast('اتحفظت القواعد');publish().catch(()=>{})}
     }break;
   }

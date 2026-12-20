@@ -181,13 +181,13 @@ function bestBox(){
   const best=S.pub&&S.pub._best,sg=P&&P.suggest?P.suggest():[];
   const act=S.staff.filter(s=>s.active!==false).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
   try{window.ThrillsPay.autoPub()}catch(e){}
-  const idl='<section class="sec"><h3>الموظف المثالي وسجل الموظفين</h3>'+(best?'<div class="best"><span class="star">★</span><div><b>الحالي: '+esc(best.name)+'</b><span>'+esc(best.label||'')+(best.note?' — '+esc(best.note):'')+'</span></div></div>':'')+
+  const idl='<details class="sgrp" style="margin-top:12px"><summary>الموظف المثالي وسجل الموظفين</summary><div class="sgb">'+(best?'<div class="best"><span class="star">★</span><div><b>الحالي: '+esc(best.name)+'</b><span>'+esc(best.label||'')+(best.note?' — '+esc(best.note):'')+'</span></div></div>':'')+
     (sg.length?'<small>مرشحين تلقائي (من غير تأخير ولا غياب ولا جزاءات): '+sg.slice(0,5).map(x=>'<b>'+esc(x.name)+'</b>').join('، ')+'</small>':'<small class="muted">لسه مفيش مرشح تلقائي للشهر ده.</small>')+
     '<div class="row2"><label class="f">الموظف<select id="xb-st" class="inp"><option value="">اختار</option>'+act.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join('')+'</select></label>'+
     '<label class="f">الشهر<input id="xb-lbl" class="inp" value="'+esc(P?P.month():'')+'" autocomplete="off"></label></div>'+
     '<label class="f">ملاحظة (اختياري)<input id="xb-note" class="inp" autocomplete="off" placeholder="مثلاً: ولا يوم تأخير وعمل ممتاز"></label>'+
     '<div class="actions"><button class="btn pri" data-xa="best-set">اعتمد الموظف المثالي</button>'+(best?'<button class="btn bad" data-xa="best-clear">شيل</button>':'')+'</div>'+
-    '<small>سجل كل موظف (الحضور والتأخير والمكافآت والجزاءات) بيتحدّث لوحده على التابلت.</small></section>';
+    '<small>سجل كل موظف (الحضور والتأخير والمكافآت والجزاءات) بيتحدّث لوحده على التابلت.</small></div></details>';
   return idl;
 }
 /* سجل تدقيق الحضور: كل تعديل/حذف/تسجيل يدوي من المدير */
