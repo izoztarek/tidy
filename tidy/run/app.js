@@ -929,6 +929,7 @@ function calc(st,recs,from,to){
   const mine=recs.filter(r=>r.staffId===st.id),days=[];
   const o={days,present:0,mins:0,lateN:0,lateM:0,abs:0,forgot:0,exp:0,over:0};
   const created=st.createdAt?dkey(st.createdAt):'0000-00-00';
+  const endK=(st.active===false||st.orphan)?mine.reduce((m,r)=>r.date>m?r.date:m,'0000-00-00'):null;   // موظف اتشال: الأيام بعد آخر حضور ليه مش غياب
   let k=from,guard=0;
   while(k<=to&&guard++<400){
     const rs=mine.filter(r=>r.date===k).sort((a,b)=>a.inAt-b.inAt);let status;
@@ -936,6 +937,7 @@ function calc(st,recs,from,to){
       rs.forEach(r=>{if(r.outAt){const m=(r.outAt-r.inAt)/60000;o.mins+=m;const ex=m-hoursOf(r)*60;if(ex>=10&&!r.forgotOut)o.over+=ex}if(r.forgotOut||(!r.outAt&&Date.now()-r.inAt>=OPEN_MAX))o.forgot++});
       if(rs[0].lateMin>0){o.lateN++;o.lateM+=rs[0].lateMin}}
     else if(k>S.today)status='future';
+    else if(endK&&k>endK)status='after';
     else if(k<created)status='before';
     else if(isOffOn(st,k))status='off';
     else if(k===S.today&&!shiftPassed(st))status='wait';
