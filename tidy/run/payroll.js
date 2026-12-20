@@ -3,7 +3,7 @@
 (function(){
 'use strict';
 const T=()=>window.__T;
-const DEF={divisor:30,grace:30,halfAfter:0,fullAfter:120,lateHalf:0.5,lateFull:1,absentDays:1,leavesMax:3,forgotFree:5,forgotDays:0.5,otRate:1,otMin:15,payDay:5,coverReplace:true};
+const DEF={divisor:30,grace:30,halfAfter:0,fullAfter:120,lateHalf:0.5,lateFull:1,absentDays:1,leavesMax:3,forgotFree:5,forgotDays:0.5,lateMin:true,permFree:3,permExtraDays:0,permRejDays:0,otRate:1,otMin:15,payDay:5,coverReplace:true};
 const P={pay:{},items:[],months:{},cfg:Object.assign({},DEF),month:'',recs:null,recsFor:'',loading:false,uid:null,unsubs:[],ok:{p:false,i:false,m:false,c:false},openId:null,sure:null};
 const AR='٠١٢٣٤٥٦٧٨٩';
 const n=v=>{const x=parseFloat(String(v==null?'':v).replace(/[٠-٩]/g,d=>AR.indexOf(d)).replace(/[٫,]/g,'.'));return isFinite(x)?x:0};
@@ -28,7 +28,7 @@ function compute(st,pay,recs,items,cfg,month,env){
   const coverOut=items.filter(i=>i.type==='cover'&&i.month===month&&i.lateId===st.id);   // المتأخر
   const startK=pay&&/^\d{4}-\d{2}-\d{2}$/.test(pay.start||'')?pay.start:null;   // تاريخ بداية الشغل (اختياري): قبله مفيش غياب والمرتب بيتناسب
   const created=startK||(st.createdAt?env.dkey(st.createdAt):'0000-00-00');
-  const days=[],lines=[],warns=[],leaves=[],forgot=[];
+  const days=[],lines=[],warns=[],leaves=[],forgot=[],permAll=[];
   const L=(k,label,cents,date)=>{if(cents)lines.push({k,label,c:cents,date:date||null})};
   let k=from;
   while(k<=to){
@@ -40,12 +40,13 @@ function compute(st,pay,recs,items,cfg,month,env){
       row.late=off!=null&&off>0?Math.round(off):0;
       const waive=its.some(i=>i.type==='late_ok'&&i.date===k),cov=coverOut.find(i=>i.date===k&&i.replace);
       const ha=cfg.halfAfter>cfg.grace?cfg.halfAfter:cfg.grace;   // بعد السماح وقبل حد الخصم = تأخير بيتسجّل من غير خصم
-      let dd=row.late>cfg.fullAfter?cfg.lateFull:row.late>ha?cfg.lateHalf:0;
+      const hrs=(env.hoursOf?env.hoursOf(r0):env.shiftHours)||9,perMin=cfg.lateMin!==false;
+      let dd=perMin?(row.late>cfg.grace?Math.min(1,row.late/60/hrs):0):(row.late>cfg.fullAfter?cfg.lateFull:row.late>ha?cfg.lateHalf:0);
       if(!dd&&row.late>cfg.grace)row.lateWarn=true;
       row.lateDays=dd;
       if(dd&&waive){row.lateWaived=true;dd=0}
       if(dd&&cov){row.lateCover=true;dd=0}
-      if(dd)L('late','تأخير '+row.late+' د ('+(dd===1?'يوم':'نص يوم')+')',-c100(dd*day),k);
+      if(dd)L('late','تأخير '+row.late+' د ('+(perMin?(dd>=1?'يوم (حد أقصى)':'خصم '+row.late+' دقيقة'):(dd===1?'يوم':'نص يوم'))+')',-c100(dd*day),k);
       if(off!=null){
         let gap=0;for(let i=0;i<rs.length-1;i++){if(rs[i].earlyLeave&&rs[i].earlyLeave.perm&&rs[i].outAt)gap+=Math.max(0,(rs[i+1].inAt-rs[i].outAt)/60000)}   // استئذان: النهاية بتتأخر بقدر الغياب فمش إضافي
         const end=r0.inAt-off*60000+gap*60000+(env.hoursOf?env.hoursOf(r0):env.shiftHours)*3600e3,last=rs.filter(r=>r.outAt).sort((a,b)=>b.outAt-a.outAt)[0];
@@ -53,7 +54,7 @@ function compute(st,pay,recs,items,cfg,month,env){
       }
       const oi=its.find(i=>i.type==='ot'&&i.date===k);
       if(oi){row.otOk=n(oi.mins);L('ot','إضافي '+row.otOk+' د',c100(row.otOk/60*hour*cfg.otRate),k)}
-      {const pe=rs.filter(r=>r.earlyLeave&&r.earlyLeave.perm);if(pe.length){row.perm=pe.length;row.permNo=pe.some(r=>r.permOk==='no');row.permBack=pe.every(r=>rs.some(x=>x!==r&&x.inAt>=(r.outAt||0)))}}
+      {const pe=rs.filter(r=>r.earlyLeave&&r.earlyLeave.perm);pe.forEach(r=>permAll.push({k,no:r.permOk==='no',ok:r.permOk==='ok'}));if(pe.length){row.perm=pe.length;row.permNo=pe.some(r=>r.permOk==='no');row.permBack=pe.every(r=>rs.some(x=>x!==r&&x.inAt>=(r.outAt||0)))}}
       {const ee=rs.find(r=>r.earlyLeave&&!r.earlyLeave.perm);if(ee)row.early=ee.earlyLeave;else if(rs.some(r=>r.earlyLeave&&r.earlyLeave.perm)&&!row.permBack)row.early=rs.find(r=>r.earlyLeave).earlyLeave}
       if(rs.some(r=>!r.outAt&&(k<env.today||env.now-r.inAt>=env.openMax))){row.forgot=true;forgot.push(k)}
     }else if(k<created){row.status='before'}
@@ -65,6 +66,13 @@ function compute(st,pay,recs,items,cfg,month,env){
     days.push(row);k=env.addDays(k,1);
   }
   forgot.forEach((d,i)=>{if(i>=cfg.forgotFree)L('forgot','نسيان انصراف رقم '+(i+1)+' (بعد '+cfg.forgotFree+' تحذيرات)',-c100(cfg.forgotDays*day),d)});
+  permAll.forEach((q,i)=>{   // الاستئذان: عدد مسموح في الشهر، وأكتر منه أو المرفوض بيتحوّل لجزاء بالمقدار اللي المدير محدده (صفر = علامة بس)
+    const extra=i>=cfg.permFree&&!q.ok;
+    if(q.no){if(cfg.permRejDays>0)L('perm','استئذان مرفوض',-c100(cfg.permRejDays*day),q.k)}
+    else if(extra&&cfg.permExtraDays>0)L('perm','استئذان رقم '+(i+1)+' (بعد '+cfg.permFree+' مسموحة)',-c100(cfg.permExtraDays*day),q.k);
+  });
+  if(permAll.length>cfg.permFree)warns.push('استئذانات '+permAll.length+' أكتر من المسموح ('+cfg.permFree+' في الشهر)');
+  if(permAll.some(q=>q.no))warns.push('فيه استئذان مرفوض');
   if(forgot.length&&forgot.length<=cfg.forgotFree)warns.push('نسي الانصراف '+forgot.length+' من '+cfg.forgotFree+' (تحذير)');
   if(leaves.length>cfg.leavesMax)warns.push('إجازات بإذن '+leaves.length+' أكتر من المسموح ('+cfg.leavesMax+')');
   if(leaves.some(d=>leaves.indexOf(env.addDays(d,1))>=0))warns.push('فيه إجازات ورا بعض');
@@ -85,10 +93,10 @@ function compute(st,pay,recs,items,cfg,month,env){
   const sum=ks=>lines.filter(l=>ks.indexOf(l.k)>=0).reduce((a,l)=>a+l.c,0);
   if(salary>0&&net<0)warns.push('الصافي سالب');
   {const dc=c100(day);if(dc>0){   // سقف خصم الجزاءات: مجموع الخصومات الجزائية في الشهر ما يزيدش عن أجر 5 أيام (قانون العمل 14 لسنة 2025، المادة 140). يوم الغياب نفسه مش جزاء، اللي زيادة عنه هو الجزاء.
-    const pen=lines.reduce((a,l)=>a+(l.k==='late'||l.k==='forgot'||l.k==='penalty'?-l.c:l.k==='absent'?Math.max(0,-l.c-dc):0),0);
+    const pen=lines.reduce((a,l)=>a+(l.k==='late'||l.k==='forgot'||l.k==='penalty'||l.k==='perm'?-l.c:l.k==='absent'?Math.max(0,-l.c-dc):0),0);
     if(pen>5*dc)warns.push('الخصومات الجزائية '+(Math.round(pen/dc*10)/10)+' يوم، وده أكتر من الحد القانوني (5 أيام أجر في الشهر). راجعها قبل الصرف')}}
   return {id:st.id,name:st.name,branch:st.branch,salary,base,day:c100(day),hour:c100(hour),days,lines,warns,net,
-    late:sum(['late']),absent:sum(['absent']),forgot:sum(['forgot']),adv:sum(['advance','credit']),short:sum(['shortage']),pen:sum(['penalty']),
+    late:sum(['late']),absent:sum(['absent']),forgot:sum(['forgot']),adv:sum(['advance','credit']),short:sum(['shortage']),pen:sum(['penalty','perm']),
     ot:sum(['ot']),bonus:sum(['bonus']),cover:sum(['cover']),
     cnt:{warn:days.filter(d=>d.lateWarn).length,late:days.filter(d=>d.lateDays&&!d.lateWaived).length,absent:days.filter(d=>d.status==='absent').length,leave:leaves.length,forgot:forgot.length}};
 }
@@ -277,9 +285,12 @@ function tabSet(){
     '<section class="sec"><h3>قواعد الحساب</h3>'+
     '<div class="row2">'+f('divisor','أيام الشهر لحساب قيمة اليوم','المرتب ÷ الرقم ده = قيمة اليوم. ساعة الوردية من الإعدادات.')+f('payDay','يوم صرف المرتب في الشهر','')+'</div>'+
     '<div class="row2">'+f('grace','سماح التأخير للمرتبات (دقيقة)','لحد كده مش بيتحسب تأخير في المرتب. ده منفصل عن "فترة السماح" في إعدادات الحضور (اللي بتحدد ظهور "متأخر" على الشاشة).')+f('halfAfter','التأخير اللي بعده خصم (دقيقة)','بين السماح وهنا بيتسجّل تأخير من غير خصم. سيبه 0 لو الخصم يبدأ بعد السماح على طول.')+f('fullAfter','التأخير اللي بعده يوم كامل (دقيقة)','أكتر من كده يتخصم يوم كامل.')+'</div>'+
-    '<div class="row2">'+f('lateHalf','خصم التأخير العادي (يوم)','بعد السماح وقبل الحد الأعلى.')+f('lateFull','خصم التأخير الكبير (يوم)','')+'</div>'+
+    '<label class="f" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" data-pcb="lateMin"'+(c.lateMin!==false?' checked':'')+' style="width:24px;height:24px"> خصم التأخير بالدقيقة: لو عدّى السماح يتخصم التأخير كله (٤٠ دقيقة = خصم ٤٠ دقيقة بأجر الدقيقة)</label>'+
+    (c.lateMin!==false?'<small class="muted">شيل العلامة لو عايز الخصم بالشرائح (نص يوم / يوم) بدل الدقيقة.</small>':'<div class="row2">'+f('lateHalf','خصم التأخير العادي (يوم)','بعد السماح وقبل الحد الأعلى.')+f('lateFull','خصم التأخير الكبير (يوم)','')+'</div>')+
     '<div class="row2">'+f('absentDays','خصم الغياب من غير إذن (أيام)','اليوم الواحد = أجر اليوم اللي ما اشتغلوش. أي زيادة عليه بتتحسب جزاء، ومجموع الجزاءات في الشهر ما يزيدش قانونًا عن أجر 5 أيام (قانون العمل 14 لسنة 2025). الجزاء محتاج إخطار وتحقيق مكتوب.')+f('leavesMax','الإجازات بإذن المسموحة في الشهر','')+'</div>'+
     '<div class="row2">'+f('forgotFree','نسيان الانصراف: عدد التحذيرات في الشهر','بعدها كل مرة يتخصم.')+f('forgotDays','خصم كل مرة بعد التحذيرات (يوم)','')+'</div>'+
+    '<div class="row2">'+f('permFree','الاستئذان: عدد المسموح في الشهر','بعده كل استئذان بيتحوّل لجزاء.')+f('permExtraDays','جزاء كل استئذان زيادة (يوم)','صفر = تنبيه بس من غير خصم.')+'</div>'+
+    '<div class="row2">'+f('permRejDays','جزاء الاستئذان المرفوض (يوم)','صفر = علامة بس من غير خصم.')+'</div>'+
     '<div class="row2">'+f('otRate','معامل الإضافي','1 = الساعة بنفس سعرها العادي. 1.5 = ساعة ونص.')+f('otMin','أقل إضافي يتعرض للاعتماد (دقيقة)','')+'</div>'+
     '<label class="f" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" data-pcb="coverReplace"'+(c.coverReplace?' checked':'')+' style="width:20px;height:20px"> التغطية تخصم من المتأخر بدل خصم التأخير العادي (الافتراضي)</label>'+
     '<div class="actions"><button class="btn pri" data-pa="cfgsave">حفظ القواعد</button></div></section>';
