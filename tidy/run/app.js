@@ -107,7 +107,7 @@ async function wr(fn){
   const attempt=()=>{
     const p=Promise.resolve().then(fn);p.catch(()=>{});
     const slow=new Promise(r=>setTimeout(()=>r('slow'),4000));
-    return Promise.race([p.then(()=>'ok'),slow]).then(v=>{if(v==='slow')toast('مفيش نت دلوقتي. هيتسجل أول ما النت يرجع.');return true});
+    return Promise.race([p.then(()=>'ok'),slow]).then(v=>{if(v==='slow')toast(navigator.onLine===false?'مفيش نت دلوقتي. هيتسجل أول ما النت يرجع.':'السيرفر بطيء أو مشغول دلوقتي. الحفظ مستني وهيكمل لوحده.');return true});
   };
   try{return await attempt()}catch(e){
     if(e&&e.code==='unavailable'){await sleep(700);try{return await attempt()}catch(e2){e=e2}}
