@@ -209,7 +209,7 @@ function ingList(){
 }
 function fillIngs(){const {$}=T();const el=$('#ing-list');if(el)el.innerHTML=ingList()}
 function dataBar(){
-  return '<div class="databar"><span class="muted">ملف Excel واحد بيملّي الخامات والمخزون والوصفات مع بعض:</span><button class="btn sm pri" data-ca="uimport">استيراد من Excel</button><button class="btn sm" data-ca="utpl">نزّل القالب</button><input type="file" id="imp-file" accept=".xlsx,.xls,.json,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></div>';
+  return '<div class="databar"><button class="btn sm pri" data-ca="uimport" title="ملف Excel واحد بيملّي الخامات والمخزون والوصفات مع بعض">استيراد من Excel</button><button class="btn sm" data-ca="utpl">نزّل القالب</button><input type="file" id="imp-file" accept=".xlsx,.xls,.json,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></div>';
 }
 function downloadUnifiedTpl(){
   const {toast}=T();

@@ -1177,3 +1177,27 @@ button.stat:focus-visible{outline:3px solid var(--accent,#F28C82);outline-offset
   html{scroll-behavior:auto}
   body{overflow-anchor:none}
 }
+
+/* v106: شريط الأقسام صف واحد، وتخفيف الزحمة، وإزالة مسببات الرعشة على iOS */
+.chips.subtabs{flex-wrap:nowrap;overflow:visible;gap:6px}
+.chips.subtabs .chip{flex:1 1 auto;min-width:0;white-space:nowrap;padding-inline:10px;font-size:.92rem;display:inline-flex;align-items:center;justify-content:center;gap:4px}
+.chips.subtabs.more{flex-wrap:wrap}
+.chips.subtabs.more .chip{flex:0 1 auto}
+@media (max-width:899px){
+  .subtabs{-webkit-mask-image:none!important;mask-image:none!important}
+  .tbl th,.rep-tbl thead th{position:static!important}
+  .chips:not(.subtabs){flex-wrap:wrap;overflow:visible}
+  .chips.subtabs .chip{padding-inline:8px;font-size:.86rem;min-height:40px}
+  .tiles .stat{flex-direction:row;align-items:center;justify-content:space-between;gap:8px;padding:8px 14px;border-radius:14px;box-shadow:none}
+  .tiles .stat b{font-size:1.35rem}
+  .tiles .stat span{font-size:.85rem;text-align:start}
+  .databar{padding:8px 10px;gap:8px;margin:6px 0 0}
+  .databar .btn{flex:1 1 0;min-width:0}
+}
+.scroll{-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+@media (max-width:899px){
+  .chips:has([data-act=preset]){display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .chips:has([data-act=preset]) .chip{width:100%;justify-content:center}
+  .ctrl:has(#rfrom){display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;padding:10px 12px}
+  .ctrl:has(#rfrom) .btn{grid-column:1/-1}
+}
