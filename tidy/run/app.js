@@ -507,16 +507,16 @@ async function finishOut(st,o,early){
   else if(early)push('🚪 '+st.name+' انصرف بدري '+fmtDur(early.rem)+' قبل نهاية الشيفت'+(brName(o.branch)?' ('+brName(o.branch)+')':'')+' وبلّغ '+early.to+' - الساعة '+fmtT(outAt),'leave');
   showResult({kind:'out',st,rec:o,outAt,early,undo:()=>ref.update({outAt:null,earlyLeave:null})});
 }
-const PERM_DUR=[[30,'نص ساعة'],[60,'ساعة'],[120,'ساعتين'],[180,'3 ساعات'],[240,'4 ساعات']];
+const PERM_DUR=[[30,'نص ساعة'],[60,'ساعة'],[120,'ساعتين'],[180,'3 ساعات'],[240,'4 ساعات'],[0,'مش عارف']];
 function permSheet(st,o,rem){
   const owners=(S.cfg.owners&&S.cfg.owners.length?S.cfg.owners:[]);let mins=60;
-  openModal('<div class="result"><h2>هتغيب قد إيه؟</h2><div class="chips" id="pm-d" style="justify-content:center">'+PERM_DUR.map(d=>'<button class="chip" data-pd="'+d[0]+'" aria-pressed="'+(d[0]===mins)+'">'+d[1]+'</button>').join('')+'</div>'+
-    '<h2 style="margin-top:6px">استأذنت من مين؟</h2><p class="muted" style="margin:0">لما ترجع بصّم حضور، وهتكمّل شيفتك ونهايته بتتأخر بقدر غيابك. لو لسه ماستأذنتش المدير هيشوف طلبك ويقرّر.</p>'+
-    '<div class="list" style="width:100%">'+owners.map((n,i)=>'<button class="btn" data-ow="'+i+'" style="width:100%;min-height:52px">'+esc(n)+'</button>').join('')+
-    '<button class="btn" id="pm-none" style="width:100%;min-height:52px">لسه ماستأذنتش (المدير يقرّر)</button></div>'+
-    '<button class="linkbtn" data-act="close">لأ، هكمّل شغل</button></div>');
+  openModal('<div class="pm-h"><h2>هتغيب قد إيه؟</h2><div class="chips" id="pm-d">'+PERM_DUR.map(d=>'<button class="chip" data-pd="'+d[0]+'" aria-pressed="'+(d[0]===mins)+'">'+d[1]+'</button>').join('')+'</div>'+
+    '<h2>استأذنت من مين؟</h2></div>'+
+    '<div class="pm-l">'+owners.map((n,i)=>'<button class="btn" data-ow="'+i+'">'+esc(n)+'</button>').join('')+
+    '<button class="btn" id="pm-none">لسه ماستأذنتش (المدير يقرّر)</button></div>'+
+    '<div class="pm-f"><small class="muted">لما ترجع بصّم حضور وهتكمّل شيفتك، ونهايته بتتأخر بقدر غيابك.</small><button class="linkbtn" data-act="close">لأ، هكمّل شغل</button></div>','psh');
   document.querySelectorAll('[data-pd]').forEach(b=>b.onclick=()=>{mins=Number(b.dataset.pd);document.querySelectorAll('[data-pd]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))});
-  const go=to=>{closeModal();finishOut(st,o,{to,rem,perm:true,mins})};
+  const go=to=>{closeModal();const e={to,rem,perm:true};if(mins>0)e.mins=mins;finishOut(st,o,e)};
   document.querySelectorAll('[data-ow]').forEach(b=>b.onclick=()=>{b.disabled=true;go(owners[Number(b.dataset.ow)])});
   $('#pm-none').onclick=()=>go('لسه ماستأذنش');
 }
@@ -835,7 +835,6 @@ function tabToday(){
   return '<div class="ctrl stp-row">'+dayStepper(k)+'</div><div class="ctrl tools3">'+
     '<button class="btn sm" data-act="swap-open">تبديل شيفت</button><button class="btn sm" data-xa="fin-open">+ بند مالي</button><button class="btn sm pri" data-act="rec-new">+ تسجيل يدوي</button></div>'+
     (function(){const fl=forgotList();return fl.length?'<div class="best" style="background:var(--warn-bg,#F3E6C3);color:inherit"><b>'+fl.length+' تسجيل حضور من غير انصراف</b><small class="muted">'+fl.slice(0,5).map(r=>esc(r.name)+' ('+esc(r.date)+')').join('، ')+'</small><div class="actions">'+fl.slice(0,5).map(r=>'<button class="btn sm" data-act="rec-fix" data-id="'+esc(r.id)+'">اقفل '+esc(r.name.split(' ')[0])+' '+esc(r.date.slice(5))+'</button>').join('')+'</div></div>':''})()+
-    (function(){const pn=permNeed();return pn.length?'<div class="best" style="background:var(--warn-bg,#F3E6C3);color:inherit;display:block"><b>'+pn.length+' استئذان محتاج قرارك</b>'+pn.slice(0,6).map(r=>'<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 0"><span><b>'+esc(r.name)+'</b> <small class="muted">'+esc(fmtDate(r.date))+' · استأذن '+fmtT(r.outAt)+(r.earlyLeave.mins?' لمدة '+esc(fmtDur(r.earlyLeave.mins)):'')+' ومحدش اتبلّغ'+permLeft(r)+'</small></span><span style="display:flex;gap:6px"><button class="btn sm pri" data-act="perm-ok" data-id="'+esc(r.id)+'">موافق</button><button class="btn sm" data-act="perm-no" data-id="'+esc(r.id)+'">مرفوض</button></span></div>').join('')+'</div>':''})()+
     '<h2 style="font-size:1.3rem">'+esc(fmtDate(k))+'</h2>'+branchChips(S.adm.branch,'a-chip')+
     (function(){const exp=rows.filter(x=>x.status!=='off'&&x.status!=='future').length,pr=c.in+c.done,pc=exp?Math.round(pr/exp*100):0;
       return '<section class="kpis"><div class="kpi-main"><div class="ring" style="--p:'+pc+'"><b class="num">'+pc+'%</b></div><div><b>نسبة الحضور</b><small class="muted">'+pr+' من '+exp+' موظف متوقع النهارده</small></div></div>'+
@@ -1516,7 +1515,7 @@ function startData(){
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 document.addEventListener('click',e=>{const i=e.target;if(i&&i.matches&&i.matches('.stp-date input')&&i.showPicker){try{i.showPicker()}catch(x){}}});
-window.__T={tilesHtml,staffLimit,staffRoom,freeSlots,limitModal,inTenant,monthStepper,pickMonth,dayStatus,dayRows,forgotList,swapOf,swTxt,shiftIdOn,hoursOf,shiftAt,doAction,isOffOn,openPin,S,$,esc,toast,wr,offsetOf,atTime,addDays,fromKey,OPEN_MAX,DAYS,fmtDateY,shiftOf,fmtHM,hm,push,openModal,closeModal,mapDocs,fmtT,fmtDate,fmtDur,dkey,uid,brName,hashPin,newTopic,setApp,head,render,norm,adminBody};
+window.__T={tilesHtml,staffLimit,staffRoom,freeSlots,limitModal,inTenant,monthStepper,pickMonth,dayStatus,dayRows,forgotList,permNeed,permLeft,swapOf,swTxt,shiftIdOn,hoursOf,shiftAt,doAction,isOffOn,openPin,S,$,esc,toast,wr,offsetOf,atTime,addDays,fromKey,OPEN_MAX,DAYS,fmtDateY,shiftOf,fmtHM,hm,push,openModal,closeModal,mapDocs,fmtT,fmtDate,fmtDur,dkey,uid,brName,hashPin,newTopic,setApp,head,render,norm,adminBody};
 boot();
 
 

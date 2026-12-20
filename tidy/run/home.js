@@ -13,6 +13,11 @@ function items(){
   if(fl.length)out.push({lvl:'bad',title:fl.length+' موظف حضوره متسجّل من غير انصراف',
     note:fl.slice(0,4).map(r=>esc(r.name)+' ('+esc(fmtDate(r.date))+')').join('، '),
     acts:fl.slice(0,3).map(r=>'<button class="btn sm" data-act="rec-fix" data-id="'+esc(r.id)+'">اقفل '+esc(r.name.split(' ')[0])+'</button>').join('')});
+  /* 1b) استئذانات مستنية قرارك */
+  const pn=t.permNeed?t.permNeed():[];
+  pn.slice(0,8).forEach(r=>out.unshift({lvl:'warn',title:esc(r.name)+' استأذن '+fmtT(r.outAt)+(r.earlyLeave&&r.earlyLeave.mins?' لمدة '+esc(t.fmtDur(r.earlyLeave.mins)):' (مدة مش معروفة)'),
+    note:esc(fmtDate(r.date))+' · محدش اتبلّغ'+t.permLeft(r),
+    acts:'<button class="btn sm pri" data-act="perm-ok" data-id="'+esc(r.id)+'">موافق</button><button class="btn sm" data-act="perm-no" data-id="'+esc(r.id)+'">مرفوض</button>'}));
   /* 2) غياب النهارده */
   const dr=t.dayRows(S.today,'all');
   const ab=dr.rows.filter(x=>x.status==='absent');

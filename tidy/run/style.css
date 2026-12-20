@@ -1157,3 +1157,13 @@ button.stat:focus-visible{outline:3px solid var(--accent,#F28C82);outline-offset
 .databar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--surface2);border-radius:20px;padding:10px 12px;margin:10px 0 0}.databar .muted{flex:1;min-width:200px;font-size:.92rem}
 
 .item .st{max-width:100%;min-width:0}.item .st .pill{white-space:normal;max-width:100%}
+/* شاشة الاستئذان: الرأس والذيل ثابتين والقايمة بتتحرك لوحدها */
+.sheet.psh{gap:10px;padding:18px 16px calc(14px + env(safe-area-inset-bottom,0px));overflow:hidden;max-height:92dvh;touch-action:pan-y}
+.psh .pm-h{display:flex;flex-direction:column;gap:10px;text-align:center}
+.psh .pm-h h2{font-size:1.25rem}
+.psh .chips{justify-content:center;gap:8px}
+.psh .pm-l{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;align-content:start}
+.psh .pm-l .btn{min-height:48px;width:100%}
+.psh .pm-l #pm-none{grid-column:1/-1}
+.psh .pm-f{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
+.sheet{touch-action:pan-y}
