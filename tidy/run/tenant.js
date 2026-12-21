@@ -83,11 +83,41 @@ TD.sync=function(realDb){
 TD.start=function(realDb){
   if(TD.unsub)return;TD.isOwner=true;
   try{if(window.TidyPair)window.TidyPair.init({db:realDb,tid:tid,uid:(firebase.auth().currentUser||{}).uid})}catch(e){}
+  try{if(window.TidySlug)window.TidySlug.init({db:realDb,tid:tid})}catch(e){}
   TD.unsub=realDb.doc('tenants/'+tid).onSnapshot(function(d){
     TD.tenant=d.exists?d.data():null;bar();
     TD.sync(realDb);
     if(TD.onChange)TD.onChange();
   },function(){});
 };
-TD.stop=function(){try{if(window.TidyPair)window.TidyPair.stop()}catch(e){}if(TD.unsub){TD.unsub();TD.unsub=null}TD.isOwner=false;TD.tenant=null;bar()};
+/* قسم "حسابي والاشتراك" جوه لوحة المدير (للمالك بس) */
+TD.acctTab=function(){
+  var t=TD.tenant;if(!t)return '<section class="sec"><small class="muted">بيحمّل…</small></section>';
+  var sg=stage(t),u=(window.firebase&&firebase.auth().currentUser)||{},esc=function(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+  var fd=function(m){if(!m)return '—';var d=new Date(m);return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)};
+  var LB={trial:'تجربة مجانية',active:'مفعّل',grace:'فترة سماح',locked:'مقفول — محتاج تجديد',suspended:'موقوف',cancelled:'ملغي'};
+  var row=function(k,v){return '<dt style="color:var(--muted,#6b6459)">'+k+'</dt><dd style="margin:0;font-weight:600;overflow-wrap:anywhere">'+v+'</dd>'};
+  var dl='<dl style="display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:10px 0 0">';
+  var endMs=sg.k==='trial'?tEnd(t):(t.status==='trial'?tEnd(t):ms(t.nextBilling));
+  var endLbl=sg.k==='trial'?'نهاية التجربة':sg.k==='active'?'موعد التجديد':'انتهى في';
+  var left=sg.left!=null&&(sg.k==='trial'||sg.k==='active'||sg.k==='grace')?sg.left+' يوم':'—';
+  var ver=u.emailVerified;
+  return '<section class="sec"><h3>حسابي</h3>'+dl+
+    row('الاسم',esc(t.ownerName||'—'))+
+    row('الإيميل','<span dir="ltr">'+esc(u.email||t.ownerEmail||'—')+'</span> <small class="muted">'+(ver?'(متأكد ✓)':'(مش متأكد)')+'</small>')+
+    (t.phone?row('الموبايل','<span dir="ltr">'+esc(t.phone)+'</span>'):'')+
+    row('المحل',esc(t.name))+
+    (t.bizType?row('نوع النشاط',esc(t.bizType)):'')+
+    (ms(t.createdAt)?row('تاريخ الانضمام',fd(ms(t.createdAt))):'')+'</dl></section>'+
+    '<section class="sec"><h3>الاشتراك</h3>'+dl+
+    row('الباقة',esc(t.plan)+' · '+(PRICE[t.plan]||'—')+' ج/شهر')+
+    row('الحالة','<b>'+esc(LB[sg.k]||sg.k)+'</b>')+
+    row('المتبقي',left)+
+    (endMs?row(endLbl,fd(endMs)):'')+
+    (t.paidTotal?row('إجمالي المدفوع',Number(t.paidTotal).toLocaleString('en')+' ج'):'')+'</dl>'+
+    '<div class="actions" style="margin-top:12px"><a class="btn" href="../app/?tab=bill">جدّد أو ادفع</a></div></section>'+
+    '<section class="sec"><div id="tidy-slug"></div></section>'+
+    '<section class="sec"><h3>حساب المدير</h3><div class="actions"><button class="btn sm" data-act="reset-pw">ابعتلي لينك تغيير الباسورد</button></div></section>';
+};
+TD.stop=function(){try{if(window.TidySlug)window.TidySlug.stop()}catch(e){}try{if(window.TidyPair)window.TidyPair.stop()}catch(e){}if(TD.unsub){TD.unsub();TD.unsub=null}TD.isOwner=false;TD.tenant=null;bar()};
 })();
