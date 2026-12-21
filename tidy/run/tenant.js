@@ -84,6 +84,7 @@ TD.start=function(realDb){
   if(TD.unsub)return;TD.isOwner=true;
   try{if(window.TidyPair)window.TidyPair.init({db:realDb,tid:tid,uid:(firebase.auth().currentUser||{}).uid})}catch(e){}
   try{if(window.TidySlug)window.TidySlug.init({db:realDb,tid:tid})}catch(e){}
+  TD.rdb=realDb;try{TD.unsubPay=realDb.collection('payReqs').where('tid','==',tid).onSnapshot(function(q){TD.pay.reqs=q.docs.map(function(d){return Object.assign({id:d.id},d.data())}).sort(function(a,b){return ms(b.createdAt)-ms(a.createdAt)});if(TD.onChange)TD.onChange()},function(){})}catch(e){}
   TD.unsub=realDb.doc('tenants/'+tid).onSnapshot(function(d){
     TD.tenant=d.exists?d.data():null;bar();
     TD.sync(realDb);
@@ -115,9 +116,46 @@ TD.acctTab=function(){
     row('المتبقي',left)+
     (endMs?row(endLbl,fd(endMs)):'')+
     (t.paidTotal?row('إجمالي المدفوع',Number(t.paidTotal).toLocaleString('en')+' ج'):'')+'</dl>'+
-    '<div class="actions" style="margin-top:12px"><a class="btn" href="../app/?tab=bill">جدّد أو ادفع</a></div></section>'+
+    '</section>'+TD.payBox(t,sg,esc,fd)+
     '<section class="sec"><div id="tidy-slug"></div></section>'+
     '<section class="sec"><h3>حساب المدير</h3><div class="actions"><button class="btn sm" data-act="reset-pw">ابعتلي لينك تغيير الباسورد</button></div></section>';
 };
-TD.stop=function(){try{if(window.TidySlug)window.TidySlug.stop()}catch(e){}try{if(window.TidyPair)window.TidyPair.stop()}catch(e){}if(TD.unsub){TD.unsub();TD.unsub=null}TD.isOwner=false;TD.tenant=null;bar()};
+/* الدفع جوه قسم حسابي: مقفول وراء زرار طول ما الاشتراك شغال، ومفتوح لو في فترة سماح أو مقفول */
+var PAY_ADDR='zyadtarek12@instapay',PAY_LINK='https://ipn.eg/S/zyadtarek12/instapay/5jLAWq',METHODS=['InstaPay','نقدي','تحويل بنكي','أخرى'],PLP={Starter:299,Pro:599,Business:1199};
+TD.pay={open:false,plan:null,mo:1,busy:false,err:'',reqs:[]};
+TD.payBox=function(t,sg,esc,fd){
+  var P=TD.pay,RS={pending:'بانتظار التأكيد',confirmed:'اتأكد ✓',rejected:'مرفوض'};
+  var h='';
+  if(sg.k!=='suspended'&&sg.k!=='cancelled'){
+    var auto=sg.k==='grace'||sg.k==='locked',open=P.open||auto;
+    if(!open){h+='<section class="sec"><div class="actions"><button class="btn" data-tp="open">جدّد أو ادفع</button></div></section>'}
+    else{
+      var plan=P.plan||t.plan,mo=P.mo||1,pend=P.reqs.some(function(r){return r.status==='pending'});
+      h+='<section class="sec"><h3>الدفع</h3><ol style="padding-inline-start:20px;line-height:1.9;margin:8px 0">'+
+        '<li><b>حوّل المبلغ على انستاباي:</b> <span dir="ltr" style="font-weight:700;margin:0 6px">'+esc(PAY_ADDR)+'</span> <a class="btn sm" target="_blank" rel="noopener" href="'+esc(PAY_LINK)+'">افتح انستاباي</a></li>'+
+        '<li><b>سجّل بيانات التحويل هنا</b> (رقم العملية أو اسم المحوّل).</li><li><b>إحنا بنراجع ونفعّل</b>، عادةً في نفس اليوم.</li></ol>'+
+        '<form id="tpf" novalidate><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">'+
+        '<label>الباقة<select id="tp_plan" class="inp">'+Object.keys(PLP).map(function(p){return '<option value="'+p+'"'+(p===plan?' selected':'')+'>'+p+' — '+PLP[p]+' ج</option>'}).join('')+'</select></label>'+
+        '<label>عدد الشهور<select id="tp_mo" class="inp">'+[1,2,3,6,12].map(function(m){return '<option'+(m===mo?' selected':'')+'>'+m+'</option>'}).join('')+'</select></label></div>'+
+        '<p style="margin:12px 0 6px">المبلغ المطلوب: <b id="tp_amt">'+(PLP[plan]*mo).toLocaleString('en')+' ج</b></p>'+
+        '<label style="display:block;margin:8px 0">طريقة الدفع<select id="tp_m" class="inp">'+METHODS.map(function(m){return '<option>'+esc(m)+'</option>'}).join('')+'</select></label>'+
+        '<label style="display:block;margin:8px 0">رقم العملية / اسم المحوّل *<input id="tp_ref" class="inp" maxlength="120"></label>'+
+        '<div id="tp_err" role="alert" style="color:var(--bad,#b3261e);min-height:18px">'+esc(P.err)+'</div>'+
+        '<div class="actions"><button class="btn dark" type="submit"'+(P.busy?' disabled':'')+'>'+(pend?'ابعت طلب دفع تاني':'أكدت التحويل')+'</button>'+(auto?'':'<button class="btn g" type="button" data-tp="close">إخفاء</button>')+'</div></form></section>';
+    }
+  }
+  if(P.reqs.length)h+='<section class="sec"><h3>طلبات الدفع</h3>'+P.reqs.map(function(r){return '<div style="display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid rgba(0,0,0,.1)"><span><b>'+Number(r.amount).toLocaleString('en')+' ج · '+esc(r.months)+' شهر</b> <small class="muted">'+esc(r.plan)+' · '+esc(r.method)+' · '+fd(ms(r.createdAt))+'</small></span><b>'+esc(RS[r.status]||r.status)+'</b></div>'}).join('')+'</section>';
+  return h;
+};
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-tp]');if(!b)return;TD.pay.open=b.dataset.tp==='open';TD.pay.err='';if(TD.onChange)TD.onChange()});
+document.addEventListener('change',function(e){var i=e.target;if(!i||(i.id!=='tp_plan'&&i.id!=='tp_mo'))return;var pl=document.getElementById('tp_plan').value,mo=parseInt(document.getElementById('tp_mo').value,10)||1;TD.pay.plan=pl;TD.pay.mo=mo;var a=document.getElementById('tp_amt');if(a)a.textContent=(PLP[pl]*mo).toLocaleString('en')+' ج'});
+document.addEventListener('submit',function(e){
+  if(!e.target||e.target.id!=='tpf')return;e.preventDefault();
+  var P=TD.pay,t=TD.tenant;if(!t||P.busy||!TD.rdb)return;
+  var plan=document.getElementById('tp_plan').value,mo=parseInt(document.getElementById('tp_mo').value,10)||1,ref=document.getElementById('tp_ref').value.trim(),m=document.getElementById('tp_m').value,er=document.getElementById('tp_err');
+  if(ref.length<3){er.textContent='اكتب رقم العملية أو اسم المحوّل.';return}
+  P.busy=true;er.textContent='';var u=firebase.auth().currentUser||{};
+  TD.rdb.collection('payReqs').add({tid:tid,plan:plan,amount:PLP[plan]*mo,months:mo,method:m,ref:ref,status:'pending',createdAt:firebase.firestore.FieldValue.serverTimestamp(),by:u.email}).then(function(){P.busy=false;P.mo=1;P.plan=null;P.open=false;P.err='';if(TD.onChange)TD.onChange()}).catch(function(x){P.busy=false;P.err='مقدرناش نبعت الطلب ('+(x.code||x.message)+'). كلم الدعم.';var e2=document.getElementById('tp_err');if(e2)e2.textContent=P.err});
+});
+TD.stop=function(){try{if(window.TidySlug)window.TidySlug.stop()}catch(e){}try{if(window.TidyPair)window.TidyPair.stop()}catch(e){}if(TD.unsub){TD.unsub();TD.unsub=null}if(TD.unsubPay){TD.unsubPay();TD.unsubPay=null}TD.isOwner=false;TD.tenant=null;bar()};
 })();
