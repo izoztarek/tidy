@@ -156,7 +156,7 @@ function adminShell(sec){
   const nav=SECT_().map(x=>'<button class="nv" role="tab" data-act="tab" data-t="'+x[2][0]+'" aria-selected="'+(x===sec)+'">'+svgI(x[2].every(isLocked)?'lock':x[0])+'<span>'+(NVSHORT[x[1]]?'<i class="lg">'+x[1]+'</i><i class="sh">'+NVSHORT[x[1]]+'</i>':x[1])+'</span></button>').join('');
   return '<div class="shell"><aside class="side"><div class="side-brand">'+lockup()+'<small>لوحة المدير</small></div>'+
     '<nav class="side-nav" role="tablist" aria-label="الأقسام">'+nav+'</nav>'+
-    '<div class="side-foot">'+(window.TIDY?'<a class="nv tidy-acct" href="../app/?tab=bill">'+svgI('card')+'<span>حسابي والاشتراك</span></a>':'')+
+    '<div class="side-foot">'+(window.TIDY?'<a class="nv tidy-acct" href="../app/?tab=acct">'+svgI('card')+'<span>حسابي والاشتراك</span></a>':'')+
     '<button class="nv lang-nv" data-act="lang">'+svgI('globe')+'<span>'+(window.__lang==='en'?'عربي':'English')+'</span></button>'+
     '<button class="nv out" data-act="logout">'+svgI('out')+'<span>خروج</span></button></div></aside>'+
     '<div class="content"><header class="ph"><div>'+((TABN[S.tab]||sec[1])!==sec[1]?'<small class="muted">'+sec[1]+'</small>':'')+'<h1>'+esc(TABN[S.tab]||sec[1])+'</h1></div>'+
