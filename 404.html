@@ -7,6 +7,14 @@ if(!m&&!sg){T.textContent='الصفحة مش موجودة';return}
 var col=m?'kiosks':'slugs',key=m?m[1]:sg[1],hash=sg&&/^#[a-z]{1,20}$/.test(location.hash||'')?location.hash:'';
 fetch('https://firestore.googleapis.com/v1/projects/tidy-platform/databases/(default)/documents/'+col+'/'+key+'?key=AIzaSyCJ--nVfnahtk96RaGPk-QAm2Q2iEyB0Vk').then(function(r){return r.json()}).then(function(d){
 var t=d&&d.fields&&d.fields.tid&&d.fields.tid.stringValue;
-if(t&&/^[A-Za-z0-9]{10,40}$/.test(t))location.replace('/tidy/run/?t='+encodeURIComponent(t)+hash);else{T.textContent=sg?'الصفحة مش موجودة':'الرابط ده مش شغال';M.textContent=sg?'اتأكد من كتابة الاسم صح.':'اطلب من صاحب المحل الرابط الجديد.'}
+if(t&&/^[A-Za-z0-9]{10,40}$/.test(t)){var u='/tidy/run/?t='+encodeURIComponent(t)+hash;
+/* الرابط القصير: التطبيق بيتفتح جوه إطار بحجم الشاشة، فالرابط القصير هو اللي يفضل ظاهر في المتصفح. الروابط التانية (كيوسك) بتحوّل عادي. */
+if(!sg){location.replace(u);return}
+var mv=document.querySelector('meta[name=viewport]');if(mv)mv.content='width=device-width,initial-scale=1,viewport-fit=cover';
+var f=document.createElement('iframe');f.src=u;f.title='Tidy';f.setAttribute('allow','geolocation; clipboard-write; fullscreen');
+f.style.cssText='position:fixed;left:0;top:0;width:100%;height:100%;border:0;background:#FCF6EC';
+document.body.style.cssText='margin:0;padding:0;display:block;min-height:0;overflow:hidden';document.body.textContent='';document.body.appendChild(f);
+f.onload=function(){try{if(f.contentDocument&&f.contentDocument.title)document.title=f.contentDocument.title}catch(e){}}
+}else{T.textContent=sg?'الصفحة مش موجودة':'الرابط ده مش شغال';M.textContent=sg?'اتأكد من كتابة الاسم صح.':'اطلب من صاحب المحل الرابط الجديد.'}
 }).catch(function(){T.textContent='مقدرناش نفتح الرابط';M.textContent='اتأكد من الإنترنت وحاول تاني.'})})();
 </script></body></html>
