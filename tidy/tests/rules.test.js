@@ -66,6 +66,7 @@ beforeEach(async () => {
     await db.doc('tenants/A/attendance/old1').set({ staffId: 'sA', name: 'x', date: '2026-12-01', inAt: Date.now() - 3600000, outAt: null, manual: false, ts: firebase.firestore.Timestamp.fromMillis(Date.now() - 3600000) });
     await db.doc('tenants/A/kioskdummy/x').set({ a: 1 });
     await db.doc('kiosks/abcd1234').set({ tid: 'A', createdAt: now });
+    await db.doc('slugs/seed-a').set({ tid: 'A', createdAt: now });
     await db.doc('invites/inv@x.com').set({ tid: 'A', email: 'inv@x.com', role: 'manager', by: 'ownerA', createdAt: now });
     await db.doc('phones/01012345678').set({ tid: 'A', createdAt: now });
     await db.doc('payReqs/r1').set({ tid: 'A', status: 'pending' });
@@ -146,6 +147,13 @@ describe('3) صاحب المحل ومديره على محله', () => {
   test('المالك بيمسح مدير من محله', () => ok(user('ownerA').doc('tenants/A/members/mgrA').delete()));
   test('المالك مايمسحش نفسه', () => no(user('ownerA').doc('tenants/A/members/ownerA').delete()));
   test('المالك بيعمل kiosk لمحله', () => ok(user('ownerA').doc('kiosks/newcode1').set({ tid: 'A', createdAt: TS() })));
+  test('المالك بيعمل رابط قصير لمحله', () => ok(user('ownerA').doc('slugs/shop-a').set({ tid: 'A', createdAt: TS() })));
+  test('اسم الرابط المحجوز مرفوض', () => no(user('ownerA').doc('slugs/admin').set({ tid: 'A', createdAt: TS() })));
+  test('اسم الرابط غلط الشكل مرفوض', () => no(user('ownerA').doc('slugs/Bad_Name').set({ tid: 'A', createdAt: TS() })));
+  test('مدير مايعملش رابط قصير', () => no(user('mgrA').doc('slugs/mgr-shop').set({ tid: 'A', createdAt: TS() })));
+  test('ownerB مايعملش رابط قصير لمحل A', () => no(user('ownerB').doc('slugs/steal-a').set({ tid: 'A', createdAt: TS() })));
+  test('أي حد بيقرا الرابط القصير بالاسم (get) — مقصود', () => ok(anon().doc('slugs/seed-a').get()));
+  test('مايعملش list على slugs من غير دخول', () => no(anon().collection('slugs').get()));
   test('كود kiosk غلط الشكل مرفوض', () => no(user('ownerA').doc('kiosks/BAD').set({ tid: 'A', createdAt: TS() })));
   test('المالك بيعمل دعوة مدير', () => ok(user('ownerA').doc('invites/v@x.com').set({ tid: 'A', email: 'v@x.com', role: 'manager', by: 'ownerA', createdAt: TS() })));
   test('المالك مايعملش دعوة بدور owner', () => no(user('ownerA').doc('invites/v@x.com').set({ tid: 'A', email: 'v@x.com', role: 'owner', by: 'ownerA', createdAt: TS() })));

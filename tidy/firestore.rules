@@ -448,6 +448,18 @@ service cloud.firestore {
       allow delete: if isPlatform() || (signedIn() && isOwner(resource.data.tid));
     }
 
+    // اسم رابط المحل القصير (use-tidy.com/اسم): أي حد يقرا اسم واحد (get) علشان صفحة 404 تحوّل، والمالك بس ينشئ ويغيّر ويمسح.
+    // الاسم هو معرّف المستند، فمفيش اسمين زي بعض. أسماء الصفحات اللي في الموقع محجوزة.
+    match /slugs/{s} {
+      allow get: if true;
+      allow list: if signedIn() && isMember(resource.data.tid);
+      allow create: if s.matches('^[a-z][a-z0-9-]{1,28}[a-z0-9]$') && !(s in ['tidy','tablet','admin','ceo','app','run','auth','api','www','k','features','pricing','contact','order','privacy','terms','index','login','signup','support','help','demo','test','static','assets','use-tidy'])
+        && signedIn() && isOwner(request.resource.data.tid)
+        && request.resource.data.keys().hasOnly(['tid','createdAt']) && request.resource.data.createdAt == request.time;
+      allow update: if false;
+      allow delete: if isPlatform() || (signedIn() && isOwner(resource.data.tid));
+    }
+
     match /invites/{email} {
       allow read: if isPlatform() || (verified() && request.auth.token.email == email) || isOwner(resource.data.tid);
       allow create: if isOwner(request.resource.data.tid)
