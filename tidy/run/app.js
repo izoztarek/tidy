@@ -677,13 +677,19 @@ function push(msg,kind){
 async function claimAlert(id,kind,st,msg){
   if(!S.db||!S.cfg||S.sent.has(id))return false;
   S.sent.add(id);
+  /* بنفتكر اللي اتبعت في الجهاز نفسه، علشان إعادة تحميل الصفحة ماتكتبش نفس التنبيه تاني (توفير كتابات) */
+  let tq='';try{tq=new URLSearchParams(location.search).get('t')||''}catch(e){}const lk='tidyrun.sent.'+tq;let lsd={};
+  try{lsd=JSON.parse(localStorage.getItem(lk)||'{}')}catch(e){}
+  const nowT=Date.now();
+  if(lsd[id]&&nowT-lsd[id]<3*86400e3)return false;
+  const mark=()=>{try{Object.keys(lsd).forEach(k=>{if(nowT-lsd[k]>3*86400e3)delete lsd[k]});lsd[id]=nowT;localStorage.setItem(lk,JSON.stringify(lsd))}catch(e){}};
   const ref=S.db.doc('alerts/'+id);
   const data={kind,staffId:st?st.id:'',name:st?st.name:'',branch:st&&st.branch?st.branch:'',msg,date:dkey(Date.now()),ts:firebase.firestore.FieldValue.serverTimestamp()};
   try{
-    if(S.isAdmin){const s=await ref.get();if(s.exists)return false}
+    if(S.isAdmin){const s=await ref.get();if(s.exists){mark();return false}}
     await Promise.race([ref.set(data),new Promise((_,rj)=>setTimeout(()=>rj({code:'slow'}),6000))]);
   }catch(e){return false}
-  push(msg,kind);return true;
+  mark();push(msg,kind);return true;
 }
 function afterIn(st,rec){
   if(!S.cfg||!S.cfg.ntfyTopic)return;
