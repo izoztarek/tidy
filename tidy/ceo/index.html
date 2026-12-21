@@ -632,7 +632,7 @@ document.addEventListener('click',function(e){
   var el=e.target.closest('[data-a]');if(!el)return;var a=el.dataset.a,v=el.dataset.v,k=el.dataset.k,id=el.dataset.id;
   if(a==='ovclose'){if(e.target!==el)return;S.modal=null;render();return}
   if(a==='close'){S.modal=null;render();return}
-  if(a==='tab'){S.tab=v;if((v==='us'||v==='cu'||v==='gr')&&S.usageState==='idle')loadUsage();render();if(v==='gr'&&gcTok()&&S.web.state==='idle')loadWeb();window.scrollTo(0,0);return}
+  if(a==='tab'){S.tab=v;render();/* تحميل الاستخدام بالزرار بس (بيقرا آلاف المستندات) */if(v==='gr'&&gcTok()&&S.web.state==='idle')loadWeb();window.scrollTo(0,0);return}
   if(a==='logout'){auth.signOut();return}
   if(a==='gcsave'){var tk=((document.getElementById('gc-tok')||{}).value||'').trim();if(tk.length<10){toast('الصق التوكن كامل');return}try{localStorage.setItem('ceo.gc',tk)}catch(x){toast('المتصفح مش مخلّيني أحفظ التوكن');return}S.web={state:'idle'};loadWeb();return}
   if(a==='gcforget'){try{localStorage.removeItem('ceo.gc')}catch(x){}S.web={state:'idle'};render();return}
