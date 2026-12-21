@@ -64,6 +64,7 @@ document.addEventListener('click',function(ev){
 document.addEventListener('input',function(ev){if(ev.target&&ev.target.id==='ts-in'){st.input=ev.target.value.toLowerCase();if(ev.target.value!==st.input)ev.target.value=st.input}});
 new MutationObserver(function(){var e=el();if(e&&C&&!e.dataset.tsOk){e.dataset.tsOk='1';draw()}}).observe(document.documentElement,{childList:true,subtree:true});
 window.TidySlug={
+  check:check,
   init:function(o){C={db:o.db,tid:o.tid};st={slug:null,ready:false,input:'',err:'',busy:false,edit:false,copied:false};load()},
   stop:function(){C=null}
 };
