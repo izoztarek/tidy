@@ -98,15 +98,18 @@ async function saveX(){
   if(!date)return err('اختار التاريخ');if(!(amount>0))return err('اكتب المبلغ');
   const old=A.xform.id?A.ex.find(e=>e.id===A.xform.id):null;
   const doc=expDoc(old,{date,amount,cat:$('#xf-cat').value,note:$('#xf-note').value.trim(),supplier:$('#xf-sup').value.trim(),from:$('#xf-from').value,payer:$('#xf-payer').value.trim(),branch:$('#xf-br')?$('#xf-br').value:''});
-  if(await wr(()=>S.db.doc('expenses/'+(A.xform.id||t.uid('ex'))).set(doc))){A.lastCat=doc.cat;A.lastFrom=doc.from;A.xform=null;closeModal();toast('اتحفظ')}
+  /* رقم ثابت للمصروف الجديد: لو الضغط اتكرر أو اتعاد الحفظ بيكتب نفس المستند مش واحد تاني */
+  const eid=A.xform.id||(A.xform.nid=A.xform.nid||t.uid('ex'));
+  if(await wr(()=>S.db.doc('expenses/'+eid).set(doc))){A.lastCat=doc.cat;A.lastFrom=doc.from;A.xform=null;closeModal();toast('اتحفظ')}
 }
 async function saveQuick(){
   const t=T(),{S,$,wr,toast}=t;const err=m=>{const e=$('#xq-err');if(e)e.textContent=m};
   const note=$('#xq-note').value.trim(),amount=r2(n($('#xq-amt').value)),cat=$('#xq-cat').value;
   if(!(amount>0))return err('اكتب المبلغ');if(!note&&cat==='أخرى')return err('اكتب إيه المصروف');
   const brEl=$('#xq-br');const doc=expDoc(null,{date:defDate(),amount,cat,note,from:A.lastFrom,branch:brEl?brEl.value:''});if(brEl)A.lastBr=brEl.value;
-  if(await wr(()=>S.db.doc('expenses/'+t.uid('ex')).set(doc))){
-    A.lastCat=cat;toast('اتسجّل '+money(amount));
+  const qid=A.qid||(A.qid=t.uid('ex'));
+  if(await wr(()=>S.db.doc('expenses/'+qid).set(doc))){
+    A.qid=null;A.lastCat=cat;toast('اتسجّل '+money(amount));
     if(S.view==='admin'&&$('#abody')&&S.tab==='exps'){$('#abody').innerHTML=tab('exps');const q=$('#xq-note');if(q)q.focus()}
   }
 }
