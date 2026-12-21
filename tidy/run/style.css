@@ -647,7 +647,8 @@ input[type=checkbox]{accent-color:var(--acc-t);border-radius:8px}
 @media (min-width:900px){
   .side{box-shadow:4px 0 0 var(--edge);border-inline-end:1.5px solid var(--line)}
   .nv[aria-selected="true"]{background:color-mix(in srgb,var(--c,var(--nect)) 20%,var(--surface))!important;box-shadow:0 2px 0 color-mix(in srgb,var(--c,var(--nect)) 40%,var(--edge))}
-  .nv{transition:transform .15s cubic-bezier(.3,1.4,.5,1)}.nv:hover{transform:translateX(-3px)}
+  /* الحركة على المحتوى جوه الزرار مش على الزرار نفسه: لو الزرار اتحرك تحت الماوس بيفقد الـhover ويرجع تاني فيرعش */
+  .nv>*{transition:transform .15s cubic-bezier(.3,1.4,.5,1)}.nv:hover>*{transform:translateX(-3px)}
 }
 
 /* --- عنوان الصفحة --- */
@@ -722,7 +723,7 @@ input[type=checkbox]{accent-color:var(--acc-t);border-radius:8px}
 /* --- حركة لطيفة عند الدخول --- */
 @keyframes tidyIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 /* الحركة اتشالت: كانت بتتكرر مع كل تحديث بيانات وبتعمل رعشة في الصفحة */
-@media (prefers-reduced-motion:reduce){.panel>*{animation:none!important}.tile:hover,.btn:hover,.nv:hover{transform:none}}
+@media (prefers-reduced-motion:reduce){.panel>*{animation:none!important}.tile:hover,.btn:hover,.nv:hover>*{transform:none}}
 :root[data-theme="dark"] body::before{opacity:.35}
 
 /* ===== لوجو Tidy + اسم المحل (Thrills) في كل مكان ===== */
