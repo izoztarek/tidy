@@ -1460,19 +1460,11 @@ document.addEventListener('click',async e=>{
    القايمة المنسدلة (select) مش بتفتح كيبورد فمش بتتحسب. ولو الحقل اتشال من الصفحة من غير focusout
    (إعادة رسم)، الكلاس بيتشال لوحده فالشريط ما يفضلش مخفي. */
 (function(){const isF=e=>e&&e.tagName&&/^(INPUT|TEXTAREA)$/.test(e.tagName)&&!/^(checkbox|radio|button|submit|file|range|color)$/.test(e.type||'');let tm=0;
-  /* لما الكيبورد يفتح نثبّت أقل ارتفاع للصفحة: لو قايمة بتتفلتر وإنت بتكتب (اسم صنف، بحث) والصفحة قصرت، iOS كان بيزحلق السكرول ويرعّش. بيتشال لما الكيبورد يقفل. */
-  const lock=()=>{const b=document.body;if(!b.dataset.kh){b.dataset.kh='1';b.style.minHeight=Math.max(document.documentElement.scrollHeight,innerHeight)+'px'}};
-  const unlock=()=>{const b=document.body;if(b.dataset.kh){delete b.dataset.kh;b.style.minHeight=''}};
-  const on=()=>{lock();document.body.classList.add('kbd')};
-  const off=()=>{if(!isF(document.activeElement)){document.body.classList.remove('kbd');unlock()}};
-  document.addEventListener('focusin',e=>{if(isF(e.target)){clearTimeout(tm);on()}else off()});
+  const off=()=>{if(!isF(document.activeElement))document.body.classList.remove('kbd')};
+  document.addEventListener('focusin',e=>{if(isF(e.target)){clearTimeout(tm);document.body.classList.add('kbd')}else off()});
   document.addEventListener('focusout',()=>{clearTimeout(tm);tm=setTimeout(off,120)});
   /* نخفي بار التنقل بمجرد لمس حقل كتابة (قبل ما iOS يبدأ يحرّك الصفحة) عشان ما يرعّش */
-  /* كان لمس أي حقل (حتى لو بتسحب الصفحة وإصبعك نازل على حقل) بيشغّل وضع الكيبورد ويخفي شريط التنقل، وبعد ما ترفع إصبعك بيرجّعه: وإنت بتسكرول فورم كله حقول كان الشريط يختفي ويظهر والصفحة ترعش. دلوقتي الوضع بيتفعّل بس لو ضغطة حقيقية (من غير سحب). */
-  let pd=null;
-  document.addEventListener('pointerdown',e=>{pd={x:e.clientX,y:e.clientY,t:e.target};if(!isF(e.target))setTimeout(off,400)},true);
-  document.addEventListener('pointerup',e=>{const p=pd;pd=null;if(p&&isF(e.target)&&Math.abs(e.clientX-p.x)<10&&Math.abs(e.clientY-p.y)<10){clearTimeout(tm);on()}},true);
-  document.addEventListener('pointercancel',()=>{pd=null},true);
+  document.addEventListener('pointerdown',e=>{if(isF(e.target)){clearTimeout(tm);document.body.classList.add('kbd')}else setTimeout(off,400)},true);
   window.addEventListener('pageshow',off);document.addEventListener('visibilitychange',off);
   setInterval(()=>{if(document.body.classList.contains('kbd'))off()},800);})();
 /* اقتراحات الكتابة (بدل datalist بتاع المتصفح اللي بيرعّش كيبورد iOS): القايمة بتظهر تحت الحقل في مكانها من غير ما تتحرك الشاشة */

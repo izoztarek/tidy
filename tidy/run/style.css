@@ -1223,18 +1223,9 @@ details.tip>p{width:100%;text-align:start}
    2) أي حركة (hover/active/ظهور) تتعمل على الأيقونة نفسها جوه زرار ثابت، مش على الزرار.
    3) كل أيقونة مايلة بتحدد زاويتها في --r وحركتها نسبية ليها (من غير نطّة في أول/آخر الحركة).
    4) الحركة مرة واحدة وبمدة قصيرة، وتتلغي مع prefers-reduced-motion. */
-:is(.dk,.nv,.btn,.svcbtn,.key,.tab,.chip) svg,.ico,.ic{pointer-events:none;transform-origin:50% 50%;backface-visibility:hidden}
+:is(.dk,.nv,.btn,.svcbtn,.key,.tab,.chip) svg,.ico,.ic{pointer-events:none;transform-origin:50% 50%}
 :is(.dk,.nv,.btn,.svcbtn) svg{animation-iteration-count:1}
 @media (prefers-reduced-motion:reduce){.dk:hover svg{animation:none}}
 
 
-/* ===== الكيبورد مفتوح (أي حقل كتابة في أي قسم): تثبيت كامل ضد الرعشة =====
-   - مفيش حركة ولا انتقالات ولا أنيميشن (ما عدا السبينر) لحد ما الكيبورد يقفل.
-   - الأشرطة الثابتة (سلة الطلبات، حفظ الإعدادات) تبقى في مكانها العادي بدل ما تتحرك مع الكيبورد.
-   - الصفحة ما تقصرش (min-height بيتحط من app.js) فالسكرول ما يتحركش لما قايمة تتفلتر. */
-body.kbd *,body.kbd *::before,body.kbd *::after{transition:none!important}
-body.kbd .btn:hover,body.kbd .tile:hover,body.kbd .btn:active{transform:none!important}
-body.kbd .dk svg,body.kbd .nv svg{animation:none!important}
-body.kbd .cartbar{position:static;box-shadow:none}
-body.kbd input[type=search]{-webkit-appearance:none;appearance:none}
-@media (max-width:899px){body.kbd{overflow-anchor:none}}
+
