@@ -1,5 +1,5 @@
 /* Tidy — Cloud Functions (فيز 2): كود تأكيد الإيميل + إشعارات Push (FCM)
-   كل الدوال في europe-west1 (me-central2 مش مدعومة للدوال في المشروع). *
+   كل الدوال في europe-west1 (me-central2 مش مدعومة للدوال في المشروع). */
 const { setGlobalOptions } = require('firebase-functions/v2');
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { onDocumentCreated } = require('firebase-functions/v2/firestore');
