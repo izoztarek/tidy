@@ -1468,7 +1468,11 @@ document.addEventListener('click',async e=>{
   document.addEventListener('focusin',e=>{if(isF(e.target)){clearTimeout(tm);on()}else off()});
   document.addEventListener('focusout',()=>{clearTimeout(tm);tm=setTimeout(off,120)});
   /* نخفي بار التنقل بمجرد لمس حقل كتابة (قبل ما iOS يبدأ يحرّك الصفحة) عشان ما يرعّش */
-  document.addEventListener('pointerdown',e=>{if(isF(e.target)){clearTimeout(tm);on()}else setTimeout(off,400)},true);
+  /* كان لمس أي حقل (حتى لو بتسحب الصفحة وإصبعك نازل على حقل) بيشغّل وضع الكيبورد ويخفي شريط التنقل، وبعد ما ترفع إصبعك بيرجّعه: وإنت بتسكرول فورم كله حقول كان الشريط يختفي ويظهر والصفحة ترعش. دلوقتي الوضع بيتفعّل بس لو ضغطة حقيقية (من غير سحب). */
+  let pd=null;
+  document.addEventListener('pointerdown',e=>{pd={x:e.clientX,y:e.clientY,t:e.target};if(!isF(e.target))setTimeout(off,400)},true);
+  document.addEventListener('pointerup',e=>{const p=pd;pd=null;if(p&&isF(e.target)&&Math.abs(e.clientX-p.x)<10&&Math.abs(e.clientY-p.y)<10){clearTimeout(tm);on()}},true);
+  document.addEventListener('pointercancel',()=>{pd=null},true);
   window.addEventListener('pageshow',off);document.addEventListener('visibilitychange',off);
   setInterval(()=>{if(document.body.classList.contains('kbd'))off()},800);})();
 /* اقتراحات الكتابة (بدل datalist بتاع المتصفح اللي بيرعّش كيبورد iOS): القايمة بتظهر تحت الحقل في مكانها من غير ما تتحرك الشاشة */
