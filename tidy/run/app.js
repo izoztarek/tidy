@@ -163,7 +163,7 @@ function adminShell(sec){
     (S.tab==='home'?'<div class="ph-greet"><small class="muted">'+esc(fmtDate(S.today))+'</small><b>'+(new Date().getHours()<12?'صباح الخير':'مساء الخير')+'</b></div>':'')+
     '<span class="ph-r">'+langBtn()+'</span><button class="btn sm ph-out" data-act="logout">'+svgI('out',16)+'<span>خروج</span></button></header>'+
     (sec[2].length>1?subTabs(sec):'')+
-    (sec[0]==='inv'&&window.ThrillsCost&&ThrillsCost.dataBar&&!isLocked(S.tab)?ThrillsCost.dataBar():'')+
+    (sec[0]==='inv'&&['stock','ings','recs'].indexOf(S.tab)>=0&&window.ThrillsCost&&ThrillsCost.dataBar&&!isLocked(S.tab)?ThrillsCost.dataBar():'')+
     '<main class="panel" id="abody"></main></div></div>';
 }
 
