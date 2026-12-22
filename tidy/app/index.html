@@ -145,7 +145,8 @@ auth.onAuthStateChanged(function(u){
 
 /* ---------- العرض ---------- */
 function render(){
-  if(document.activeElement&&/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)&&document.getElementById('af'))return;
+  /* مانعرضش من جديد وإنت بتكتب في فورم الدخول، إلا لو اتسجل دخول فعلاً (على iPhone الزرار مابياخدش التركيز فالمؤشر بيفضل في خانة الباسورد) */
+  if(!S.user&&document.activeElement&&/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)&&document.getElementById('af'))return;
   if(S.ready&&window.__splashHide)window.__splashHide();
   if(!S.ready){$app.innerHTML='<div class="center"><div class="box">'+LOGO+'<p class="lead">بنحمّل…</p></div></div>';return}
   if(!S.user){$app.innerHTML=authView();return}
