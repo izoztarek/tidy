@@ -658,6 +658,19 @@ function subAlerts(){
   unsubAlerts=S.db.collection('alerts').orderBy('ts','desc').limit(60).onSnapshot(q=>{S.alerts=mapDocs(q);inval('alerts')},()=>{});
 }
 let deferredPrompt=null;
+/* شريط الاشتراك / ترقية الباقة: نفتح "حسابي والاشتراك" جوه الإعدادات بدل صفحة منفصلة. لو المدير مش جوه لوحة الإدارة، الرابط القديم يشتغل عادي */
+window.addEventListener('tidy:open-acct',e=>{
+  try{
+    if(S.view!=='admin'||!S.cfg||!(window.TIDY&&window.TIDY.isOwner))return;
+    e.detail.handled=true;S.tab='settings';S.draft=newDraft(S.cfg);render();
+    setTimeout(()=>{const b=document.getElementById('tidy-acctbox');if(b)b.scrollIntoView({block:'start',behavior:'smooth'})},60);
+  }catch(x){}
+});
+document.addEventListener('click',e=>{
+  const a=e.target.closest&&e.target.closest('[data-upg]');if(!a)return;
+  const h={handled:false};try{window.dispatchEvent(new CustomEvent('tidy:open-acct',{detail:h}))}catch(x){}
+  if(h.handled){e.preventDefault();const m=document.getElementById('modal');if(m){m.hidden=true;m.innerHTML=''}}
+});
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e});
 function installApp(){
   if(deferredPrompt){deferredPrompt.prompt();deferredPrompt=null;return}
@@ -1064,7 +1077,7 @@ function limitModal(want){
   const t=window.TIDY&&window.TIDY.tenant||{},lim=staffLimit(),room=staffRoom();
   openModal('<h2>'+(S.staff.length>lim?'عدد موظفينك فوق حد باقتك':'وصلت للحد بتاع باقتك')+'</h2><p style="margin:0">باقة <b>'+esc(t.plan||'Starter')+'</b> فيها لحد <b>'+lim+'</b> موظفين، وعندك دلوقتي '+S.staff.length+'.'+
     (want>1&&room>0?' تقدر تضيف '+room+' بس.':'')+'</p><p class="muted" style="margin:0">تقدر ترقّي الباقة وتزوّد العدد، أو تحذف موظف مبقاش شغال معاك.</p>'+
-    '<div class="actions"><a class="btn pri" href="../app/?tab=bill">ترقية الباقة</a><button class="btn" data-act="close">إغلاق</button></div>');
+    '<div class="actions"><a class="btn pri" href="../app/?tab=bill" data-upg="1">ترقية الباقة</a><button class="btn" data-act="close">إغلاق</button></div>');
 }
 function staffModal(id){
   const s=id?S.staff.find(x=>x.id===id):null;

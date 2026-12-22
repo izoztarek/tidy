@@ -756,8 +756,8 @@ html[dir="ltr"] .adv>summary::before{content:'▸'}
 .lgn-sub{margin:0;color:var(--muted);font-size:.95rem}
 .lgn-f{display:flex;flex-direction:column;gap:14px;margin-top:6px}
 .pwwrap{position:relative;display:block}
-.pwwrap .inp{width:100%;padding-inline-end:52px}
-.pwwrap .eye{position:absolute;inset-block:0;inset-inline-end:4px;width:46px;display:grid;place-items:center;background:none;border:0;color:var(--muted);cursor:pointer;border-radius:14px}
+.pwwrap .inp{width:100%;padding-left:14px;padding-right:52px}
+.pwwrap .eye{position:absolute;inset-block:0;right:4px;left:auto;width:46px;display:grid;place-items:center;background:none;border:0;color:var(--muted);cursor:pointer;border-radius:14px}
 .pwwrap .eye[aria-pressed="true"]{color:var(--acc-t)}
 .keep{display:flex;align-items:flex-start;gap:12px;cursor:pointer}
 .keep input{flex:none;width:24px;height:24px;margin-top:1px}
