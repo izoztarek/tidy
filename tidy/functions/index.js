@@ -1,5 +1,5 @@
 /* Tidy — Cloud Functions (فيز 2): كود تأكيد الإيميل + إشعارات Push (FCM)
-   كل الدوال في me-central2 (نفس مكان قاعدة البيانات). */
+   كل الدوال في europe-west1 (me-central2 مش مدعومة للدوال في المشروع). *
 const { setGlobalOptions } = require('firebase-functions/v2');
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { onDocumentCreated } = require('firebase-functions/v2/firestore');
@@ -9,7 +9,7 @@ const crypto = require('crypto');
 
 admin.initializeApp();
 const db = admin.firestore();
-setGlobalOptions({ region: 'me-central2', maxInstances: 10 });
+setGlobalOptions({ region: 'europe-west1', maxInstances: 10 });
 
 const RESEND_KEY = defineSecret('RESEND_API_KEY');
 const FROM = 'Tidy <noreply@use-tidy.com>';

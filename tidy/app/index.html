@@ -87,7 +87,7 @@ var fb=firebase,cfg=window.TIDY_FIREBASE;
 fb.initializeApp(cfg);
 var auth=fb.auth(),db=fb.firestore();
 /* كود تأكيد الإيميل (6 أرقام) عن طريق دالة السيرفر */
-var fns=fb.functions('me-central2');
+var fns=fb.functions('europe-west1');
 function fnErr(e){var m=e&&e.message||'';return /[\u0600-\u06FF]/.test(m)?m:'حصلت مشكلة. جرّب تاني بعد شوية.'}
 function sendCode(){S.codeAt=Date.now();return fns.httpsCallable('sendVerifyCode')().then(function(r){return r.data})}
 var S={ready:false,user:null,tenant:null,reqs:[],pays:[],state:{},tab:'home',mode:'login',busy:false,signing:false,msg:'',toast:'',plan:'Pro',noTenant:false,role:'owner',needVerify:false,members:[],invites:[]};
