@@ -209,7 +209,92 @@ function ingList(){
 }
 function fillIngs(){const {$}=T();const el=$('#ing-list');if(el)el.innerHTML=ingList()}
 function dataBar(){
-  return '<div class="databar"><button class="btn sm pri" data-ca="uimport" title="ملف Excel واحد بيملّي الخامات والمخزون والوصفات مع بعض">استيراد من Excel</button><button class="btn sm" data-ca="utpl">نزّل القالب</button><input type="file" id="imp-file" accept=".xlsx,.xls,.json,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></div>';
+  return '<div class="databar"><button class="btn sm pri" data-ca="uimport" title="اختار ملف Excel ملّيته وهنوريك اللي هيتضاف قبل ما نحفظ">ارفع ملف Excel</button><button class="btn sm" data-ca="xmodal" title="ملفات Excel فاضية جاهزة للتعبئة">ملفات Excel جاهزة</button><input type="file" id="imp-file" accept=".xlsx,.xls,.json,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></div>';
+}
+function excelModal(){
+  const {openModal}=T();
+  openModal('<h2>ملفات Excel: أضيف حاجات كتير مرة واحدة</h2>'+
+   '<p class="muted" style="margin:0">بدل ما تكتب الخامات والوصفات واحدة واحدة، املا ملف Excel وارفعه.</p>'+
+   '<ol style="margin:8px 0;padding-inline-start:20px;line-height:1.9"><li><b>نزّل ملف فاضي.</b> الملف الفاضي اسمه "قالب": ملف Excel فيه العناوين جاهزة ومفيهوش بيانات.</li><li><b>املاه</b> على الكمبيوتر أو الموبايل. اكتب كل خامة أو وصفة في سطر.</li><li><b>ارفعه هنا</b> من زرار "ارفع ملف Excel". هنوريك اللي هيتضاف قبل أي حفظ، ومفيش حاجة بتتغيّر غير لما توافق.</li></ol>'+
+   '<div class="list">'+
+   '<div class="item"><div class="who"><div><b>ملف الخامات</b><small class="muted">لو عندك خامات كتير: اكتب اسم الخامة، نوعها (وزن / سائل / قطعة)، وحدة الشراء وسعرها، والمورّد، والرصيد اللي عندك دلوقتي.</small></div></div><div class="st"><button class="btn sm pri" data-ca="tpl-ing">نزّل ملف الخامات</button></div></div>'+
+   '<div class="item"><div class="who"><div><b>ملف الوصفات (بيحسب التكلفة)</b><small class="muted">اكتب كل وصفة ومكوّناتها وكمياتها. Excel بيحسب لوحده تكلفة كل مكوّن والوصفة وهامش الربح، من أسعار خاماتك اللي في الملف. الملف بيجيلك وفيه خاماتك وأسعارها الحالية.</small></div></div><div class="st"><button class="btn sm pri" data-ca="tpl-rec">نزّل ملف الوصفات</button></div></div></div>'+
+   '<small class="muted">الملفين بيترفعوا بنفس الزرار. لو عدّلت سعر في الملف وعايزه يتغيّر في السيستم، علّم على "حدّث الأسعار" في شاشة المراجعة.</small>'+
+   '<div class="actions"><button class="btn pri" data-ca="xup">ارفع ملف دلوقتي</button><button class="btn" data-act="close">قفل</button></div>');
+}
+const XKN={w:'وزن',v:'سائل',p:'قطعة'};
+const COLS_I=['الخامة *','النوع *','وحدة الشراء *','كمية الشراء *','سعر الشراء (ج) *','نسبة الهالك %','المورّد','بتتجرد في المخزون؟ (آه / لأ)','الحد الأدنى (بوحدة الشراء)','الرصيد الحالي (بوحدة الشراء)'];
+const NR=300;
+/* سعر الوحدة الأساسية (جرام / مل / حبة) بعد الهالك: بيتحسب في Excel */
+const fK=r=>'=IF(OR($A'+r+'="",$E'+r+'=""),"",$E'+r+'/(IF($D'+r+'="",1,$D'+r+')*IF(OR($C'+r+'="كيلو",$C'+r+'="كجم",$C'+r+'="لتر"),1000,1)*(1-MIN(IF($F'+r+'="",0,$F'+r+'),95)/100)))';
+function sheetIng(withCur){
+  const rows=[COLS_I.concat(['سعر الوحدة الأساسية (محسوب، متلمسوش)'])];
+  if(withCur)C.ings.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar')).forEach(g=>rows.push([g.name,XKN[g.kind]||'وزن',(UNITS[g.buyUnit]||{}).n||'',n(g.buyQty)||1,n(g.buyPrice)||'',n(g.waste)||0,g.supplier||'','','','']));
+  const ws=XLSX.utils.aoa_to_sheet(rows);
+  const last=Math.max(rows.length,NR)+1;
+  for(let r=2;r<=last;r++){ws['K'+r]={t:'s',v:'',f:fK(r).slice(1)}}
+  ws['!ref']='A1:K'+last;
+  ws['!cols']=[{wch:26},{wch:10},{wch:14},{wch:14},{wch:16},{wch:14},{wch:18},{wch:22},{wch:22},{wch:24},{wch:26}];
+  return ws;
+}
+function sheetRec(){
+  const H=['الوصفة *','التصنيف','سعر البيع (ج)','الخامة *','الكمية *','الوحدة','ملاحظة','الخطوات','تكلفة السطر (ج) محسوبة','اسم الوصفة (للحساب)','تكلفة الوصفة كاملة (ج)','هامش الربح %'];
+  const ws=XLSX.utils.aoa_to_sheet([H]);
+  const fu=r=>'IF(OR($F'+r+'="كيلو",$F'+r+'="كجم",$F'+r+'="لتر"),1000,IF(OR($F'+r+'="معلقة كبيرة",$F'+r+'="ملعقة كبيرة"),15,IF(OR($F'+r+'="معلقة صغيرة",$F'+r+'="ملعقة صغيرة"),5,IF($F'+r+'="كوب",240,1))))';
+  for(let r=2;r<=NR+1;r++){
+    ws['I'+r]={t:'s',v:'',f:'IF(OR($D'+r+'="",$E'+r+'=""),"",IFERROR($E'+r+'*'+fu(r)+'*INDEX(\'الخامات\'!$K:$K,MATCH($D'+r+',\'الخامات\'!$A:$A,0)),"خامة مش في الورقة أو من غير سعر"))'};
+    ws['J'+r]={t:'s',v:'',f:r===2?'IF($A2<>"",$A2,"")':'IF($A'+r+'<>"",$A'+r+',IF($D'+r+'="","",J'+(r-1)+'))'};
+    ws['K'+r]={t:'s',v:'',f:'IF($A'+r+'="","",IF(COUNTIFS($J:$J,$A'+r+',$I:$I,"خامة مش*")>0,"ناقص سعر",SUMIF($J:$J,$A'+r+',$I:$I)))'};
+    ws['L'+r]={t:'s',v:'',f:'IF($A'+r+'="","",IF(NOT(ISNUMBER($K'+r+')),"",IF(N($C'+r+')>0,ROUND(($C'+r+'-$K'+r+')/$C'+r+'*100,1),"")))'};
+  }
+  ws['!ref']='A1:L'+(NR+1);
+  ws['!cols']=[{wch:24},{wch:14},{wch:12},{wch:24},{wch:10},{wch:14},{wch:18},{wch:30},{wch:20},{wch:20},{wch:20},{wch:14}];
+  return ws;
+}
+function sheetList(){return XLSX.utils.aoa_to_sheet([['النوع','وحدة الشراء','وحدة الوصفة'],['وزن','كيلو','جرام'],['وزن','جرام','جرام'],['سائل','لتر','مل'],['سائل','مل','مل'],['سائل','','معلقة كبيرة / معلقة صغيرة / كوب'],['قطعة','حبة','حبة']])}
+function sheetEx(){
+  return XLSX.utils.aoa_to_sheet([['مثال: انسخ الشكل ده في ورقة "الوصفات" (ما بيترفعش من هنا)'],[],
+    ['الوصفة','التصنيف','سعر البيع (ج)','الخامة','الكمية','الوحدة','ملاحظة','الخطوات'],
+    ['آيس كريم فانيليا','آيس كريم',35,'لبن كامل',150,'مل','','اخلط وقلّب وجمّد'],
+    ['','','','سكر',20,'جرام','',''],
+    ['','','','كوب ورق',1,'حبة','',''],
+    ['اسم الوصفة التانية فاضي = نفس الوصفة اللي فوقه']]);
+}
+function sheetHelp(kind){
+  const L=kind==='ing'?[
+    ['ملف الخامات: طريقة التعبئة'],
+    ['ورقة "الخامات": اكتب كل خامة في سطر. الأعمدة اللي عليها * إجبارية: الاسم، النوع، وحدة الشراء، كمية الشراء، السعر.'],
+    ['النوع: وزن أو سائل أو قطعة. وحدة الشراء: كيلو أو جرام (للوزن)، لتر أو مل (للسائل)، حبة (للقطعة). تلاقيهم في ورقة "القوائم".'],
+    ['كمية الشراء والسعر: لو بتشتري كيلو بـ 80 جنيه اكتب: كمية 1، سعر 80. لو كرتونة فيها 12 حبة بـ 60 اكتب: كمية 12، سعر 60، وحدة حبة.'],
+    ['نسبة الهالك: اللي بيروح في التحضير (قشر أو فاقد). سيبها فاضية لو مفيش.'],
+    ['بتتجرد في المخزون؟ اكتب آه لو عايز تتابع رصيدها وصلاحيتها. الحد الأدنى والرصيد الحالي بنفس وحدة الشراء (5 يعني 5 كيلو).'],
+    ['العمود الأخير (محسوب) بيحسب سعر الجرام أو المل أو الحبة لوحده. متكتبش فيه.'],
+    ['الخامة اللي عندك قبل كده بتتعرض في المراجعة، وسعرها ما بيتغيّرش غير لو علّمت "حدّث الأسعار".'],
+    ['أقصى عدد 400 خامة في المرة. بعد ما تخلّص: ارفع الملف من زرار "ارفع ملف Excel" في Tidy.']]:[
+    ['ملف الوصفات: طريقة التعبئة'],
+    ['ورقة "الوصفات": سطر لكل مكوّن. اكتب اسم الوصفة في أول سطر ليها بس، والسطور اللي تحتها سيب اسم الوصفة فاضي.'],
+    ['اكتب اسم الخامة زي ما هي في ورقة "الخامات" بالظبط، والكمية، والوحدة (جرام، مل، حبة، كيلو، لتر، معلقة، كوب).'],
+    ['الأعمدة الرمادية الأخيرة (تكلفة السطر، تكلفة الوصفة، هامش الربح) بتتحسب لوحدها في Excel. متكتبش فيها.'],
+    ['عشان التكلفة تتحسب: كل خامة لازم يكون ليها سعر في ورقة "الخامات". خاماتك الحالية وأسعارها اتحطّت لك جاهزة.'],
+    ['لو الخامة مش في ورقة "الخامات" أو من غير سعر هتلاقي بدل التكلفة "خامة مش في الورقة أو من غير سعر". ضيفها أو اكتب سعرها هناك.'],
+    ['ورقة "مثال" فيها وصفة كاملة تنسخ منها الشكل. ورقة "مثال" ما بتترفعش.'],
+    ['بعد ما تخلّص: ارفع الملف من زرار "ارفع ملف Excel" في Tidy، وهنوريك الوصفات والخامات الجديدة قبل ما نحفظ.']];
+  const ws=XLSX.utils.aoa_to_sheet(L);ws['!cols']=[{wch:120}];return ws;
+}
+function dlWb(kind){
+  const {toast}=T();
+  loadXlsx().then(()=>{
+    const wb=XLSX.utils.book_new();
+    if(kind==='rec'){
+      XLSX.utils.book_append_sheet(wb,sheetRec(),'الوصفات');XLSX.utils.book_append_sheet(wb,sheetIng(true),'الخامات');XLSX.utils.book_append_sheet(wb,sheetEx(),'مثال');
+    }else{
+      XLSX.utils.book_append_sheet(wb,sheetIng(false),'الخامات');XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['الوصفة *','التصنيف','سعر البيع (ج)','الخامة *','الكمية *','الوحدة','ملاحظة','الخطوات']]),'الوصفات');
+    }
+    XLSX.utils.book_append_sheet(wb,sheetList(),'القوائم');XLSX.utils.book_append_sheet(wb,sheetHelp(kind),'اقرأني');
+    wb.Workbook={Views:[{RTL:true}]};
+    window.__lastWb=wb;
+    XLSX.writeFile(wb,kind==='rec'?'tidy-recipes.xlsx':'tidy-ingredients.xlsx');
+  }).catch(()=>toast('مقدرتش أحمّل أداة Excel. جرّب تاني'));
 }
 function downloadUnifiedTpl(){
   const {toast}=T();
@@ -808,6 +893,10 @@ document.addEventListener('click',async e=>{
     case 'besave':await saveBulkEdit();break;
     case 'import':case 'uimport':{const f=$('#imp-file');if(f)f.click()}break;
     case 'utpl':downloadUnifiedTpl();break;
+    case 'xmodal':excelModal();break;
+    case 'tpl-ing':dlWb('ing');break;
+    case 'tpl-rec':dlWb('rec');break;
+    case 'xup':{T().closeModal();const f=$('#imp-file');if(f)f.click()}break;
     case 'importgo':await importGo();break;
     case 'rselmode':C.sel=C.sel?null:new Set();C.sure=null;S.tab==='recs'&&($('#abody').innerHTML=tabRecs());break;
     case 'rpick':{const id=el.dataset.id;C.sel.has(id)?C.sel.delete(id):C.sel.add(id);C.sure=null;fillSel();$('#rec-list').innerHTML=recList()}break;
@@ -865,7 +954,7 @@ document.addEventListener('change',e=>{
   if(c==='cat'){st.cat=x.value}
 });
 
-window.ThrillsCost={dataBar,tab(name){return {ings:tabIngs,recs:tabRecs,calc:tabCalc}[name]()},clear,
+window.ThrillsCost={dataBar,_dl:dlWb,tab(name){return {ings:tabIngs,recs:tabRecs,calc:tabCalc}[name]()},clear,
   _t:{calc,parseRecipeText,ingBase,C,bookDoc}};
 if(window.__T)setTimeout(()=>{},0);
 document.addEventListener('DOMContentLoaded',()=>{});

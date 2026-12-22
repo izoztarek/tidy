@@ -133,7 +133,7 @@ function list(){
   const {esc}=T();const q=T().norm(K.q);
   const rows=items().filter(g=>(!q||T().norm(g.name).includes(q))).map(g=>({g,s:state(g.id)}))
     .filter(x=>K.f==='all'?true:K.f==='low'?x.s.low:K.f==='exp'?(x.s.soon||x.s.expired):x.s.have>0);
-  if(!rows.length)return '<div class="empty">'+(items().length?'مفيش خامة بالشكل ده':'لسه مفيش خامات في المخزون. ضيف خامة جديدة، أو ارفع قالب Excel، أو اختار من خامات الوصفات.')+'</div>';
+  if(!rows.length)return '<div class="empty">'+(items().length?'مفيش خامة بالشكل ده':'لسه مفيش خامات في المخزون. ضيف خامة جديدة، أو املا ملف Excel بالخامات من زرار "ملفات Excel جاهزة" فوق، أو اختار من خامات الوصفات.')+'</div>';
   if(K.sel)window.__stkRows=rows.map(x=>x.g.id);
   return rows.map(({g,s})=>'<article class="item'+(K.sel&&K.sel.has(g.id)?' on':'')+'" data-sk="'+(K.sel?'spick':'open')+'" data-id="'+esc(g.id)+'" role="button" tabindex="0"'+(K.sel?' aria-pressed="'+K.sel.has(g.id)+'"':'')+'><div class="who">'+(K.sel?'<span class="av" aria-hidden="true">'+(K.sel.has(g.id)?'✓':'○')+'</span>':'')+'<span class="av">'+esc(Array.from(g.name)[0]||'؟')+'</span><div><b>'+esc(g.name)+'</b>'+
     '<small>'+(s.min>0?'الحد الأدنى '+fmtQty(s.min,g.kind):'من غير حد أدنى')+'</small></div></div>'+
