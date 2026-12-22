@@ -9,7 +9,7 @@ const KU={w:['g','kg'],v:['ml','l','tbsp','tsp','cup'],p:['pc']};
 const BU={w:['kg','g'],v:['l','ml'],p:['pc']};
 const KN={w:'بالوزن (جرام/كيلو)',v:'بالحجم (مل/لتر)',p:'بالحبة'};
 const BL={w:'جم',v:'مل',p:'حبة'};
-const CATS=['مشروبات ساخنة','مشروبات باردة','قهوة','حلويات','وجبات رئيسية','سناكس','إضافات','أخرى'];
+const CATS=['تحضيرات','مشروبات ساخنة','مشروبات باردة','قهوة','حلويات','وجبات رئيسية','سناكس','إضافات','أخرى'];
 const DEF_CFG={overhead:0,margin:65,low:50,round:1};
 const blank=()=>({id:null,name:'',nick:'',desc:'',cat:'أخرى',pub:false,yield:1,lines:[],steps:'',price:'',margin:'',cost0:0,order:0,status:'done'});
 const C={ings:[],recs:[],cfg:Object.assign({},DEF_CFG),subUid:null,unsubs:[],ok:{i:false,r:false},
@@ -128,7 +128,7 @@ function edHTML(k,full){
     (full?'<div class="row2"><label class="f">الاسم الدلع (اختياري)<input class="inp" data-c="nick" value="'+esc(st.nick||'')+'"></label><label class="f">عدد الحصص اللي بتطلعها<input class="inp num" data-c="yield" type="number" inputmode="decimal" min="0" step="any" value="'+esc(st.yield)+'"></label></div>':'')+
     '<div class="row2"><label class="f">سعر البيع للحصة (ج)<input class="inp num" data-c="price" type="number" inputmode="decimal" min="0" step="any" value="'+esc(st.price)+'"></label>'+
     '<label class="f">هامش ربح مستهدف ٪<input class="inp num" data-c="margin" type="number" inputmode="decimal" min="0" max="99" step="any" placeholder="'+esc(C.cfg.margin)+'" value="'+esc(st.margin)+'"></label></div>'+
-    '<div class="ihead"><h3>المكوّنات</h3><div class="iact"><button class="btn sm" data-ca="ladd" data-k="'+k+'">+ مكوّن</button><button class="btn sm" data-ca="rpaste" data-k="'+k+'">ألصق وصفة</button></div></div><div id="lines-'+k+'" class="cls">'+linesHTML(k)+'</div>'+dlHTML(k)+
+    '<div class="ihead"><h3>المكوّنات</h3><div class="iact"><button class="btn sm" data-ca="ladd" data-k="'+k+'">+ مكوّن</button><button class="btn sm" data-ca="ladd-rec" data-k="'+k+'" title="وصفة أساسية زي فوم أو صوص أو عجين تتحط جوه وصفة تانية">+ وصفة أساسية</button><button class="btn sm" data-ca="rpaste" data-k="'+k+'">ألصق وصفة</button></div></div><div id="lines-'+k+'" class="cls">'+linesHTML(k)+'</div>'+dlHTML(k)+
     (full?'<label class="f">الخطوات / ملاحظات للموظف (كل سطر خطوة)<textarea class="inp" data-c="steps" style="min-height:90px">'+esc(st.steps||'')+'</textarea></label>'+
       '<label class="f">وصف قصير للمنيو (اختياري)<textarea class="inp" data-c="desc" style="min-height:56px">'+esc(st.desc||'')+'</textarea></label>'+
       '<label class="f" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" data-c="pub" style="width:20px;height:20px"'+(st.pub?' checked':'')+'> تظهر للموظفين في كتاب الوصفات</label>':'')+
@@ -238,27 +238,33 @@ function sheetIng(withCur){
   return ws;
 }
 function sheetRec(){
-  const H=['الوصفة *','التصنيف','سعر البيع (ج)','الخامة *','الكمية *','الوحدة','ملاحظة','الخطوات','تكلفة السطر (ج) محسوبة','اسم الوصفة (للحساب)','تكلفة الوصفة كاملة (ج)','هامش الربح %'];
+  const H=['الوصفة *','التصنيف','سعر البيع (ج)','الخامة أو "وصفة: اسمها" *','الكمية *','الوحدة','ملاحظة','الخطوات','عدد الحصص اللي بتطلعها (اختياري)','تكلفة الخامة (محسوبة)','اسم الوصفة (للحساب)','تكلفة الوصفة الأساسية (محسوبة)','تكلفة الوصفة كاملة (ج)','هامش الربح %'];
   const ws=XLSX.utils.aoa_to_sheet([H]);
   const fu=r=>'IF(OR($F'+r+'="كيلو",$F'+r+'="كجم",$F'+r+'="لتر"),1000,IF(OR($F'+r+'="معلقة كبيرة",$F'+r+'="ملعقة كبيرة"),15,IF(OR($F'+r+'="معلقة صغيرة",$F'+r+'="ملعقة صغيرة"),5,IF($F'+r+'="كوب",240,1))))';
+  const isRec=r=>'LEFT(TRIM($D'+r+'),5)="وصفة:"';
+  const subName=r=>'TRIM(SUBSTITUTE($D'+r+',"وصفة:",""))';
   for(let r=2;r<=NR+1;r++){
-    ws['I'+r]={t:'s',v:'',f:'IF(OR($D'+r+'="",$E'+r+'=""),"",IFERROR($E'+r+'*'+fu(r)+'*INDEX(\'الخامات\'!$K:$K,MATCH($D'+r+',\'الخامات\'!$A:$A,0)),"خامة مش في الورقة أو من غير سعر"))'};
-    ws['J'+r]={t:'s',v:'',f:r===2?'IF($A2<>"",$A2,"")':'IF($A'+r+'<>"",$A'+r+',IF($D'+r+'="","",J'+(r-1)+'))'};
-    ws['K'+r]={t:'s',v:'',f:'IF($A'+r+'="","",IF(COUNTIFS($J:$J,$A'+r+',$I:$I,"خامة مش*")>0,"ناقص سعر",SUMIF($J:$J,$A'+r+',$I:$I)))'};
-    ws['L'+r]={t:'s',v:'',f:'IF($A'+r+'="","",IF(NOT(ISNUMBER($K'+r+')),"",IF(N($C'+r+')>0,ROUND(($C'+r+'-$K'+r+')/$C'+r+'*100,1),"")))'};
+    /* J: خامة عادية بس */
+    ws['J'+r]={t:'s',v:'',f:'IF(OR($D'+r+'="",$E'+r+'="",'+isRec(r)+'),"",IFERROR($E'+r+'*'+fu(r)+'*INDEX(\'الخامات\'!$K:$K,MATCH($D'+r+',\'الخامات\'!$A:$A,0)),"خامة مش في الورقة أو من غير سعر"))'};
+    ws['K'+r]={t:'s',v:'',f:r===2?'IF($A2<>"",$A2,"")':'IF($A'+r+'<>"",$A'+r+',IF($D'+r+'="","",K'+(r-1)+'))'};
+    /* L: وصفة أساسية = الكمية × (تكلفة خامات الوصفة دي ÷ عدد حصصها) */
+    ws['L'+r]={t:'s',v:'',f:'IF(NOT('+isRec(r)+'),"",IF($E'+r+'="","",IFERROR($E'+r+'*SUMIF($K:$K,'+subName(r)+',$J:$J)/IF(N(INDEX($I:$I,MATCH('+subName(r)+',$A:$A,0)))>0,INDEX($I:$I,MATCH('+subName(r)+',$A:$A,0)),1),"وصفة أساسية مش موجودة")))'};
+    ws['M'+r]={t:'s',v:'',f:'IF($A'+r+'="","",IF(COUNTIFS($K:$K,$A'+r+',$J:$J,"خامة مش*")+COUNTIFS($K:$K,$A'+r+',$L:$L,"وصفة أساسية مش*")>0,"ناقص سعر",SUMIF($K:$K,$A'+r+',$J:$J)+SUMIF($K:$K,$A'+r+',$L:$L)))'};
+    ws['N'+r]={t:'s',v:'',f:'IF($A'+r+'="","",IF(NOT(ISNUMBER($M'+r+')),"",IF(N($C'+r+')>0,ROUND(($C'+r+'-$M'+r+')/$C'+r+'*100,1),"")))'};
   }
-  ws['!ref']='A1:L'+(NR+1);
-  ws['!cols']=[{wch:24},{wch:14},{wch:12},{wch:24},{wch:10},{wch:14},{wch:18},{wch:30},{wch:20},{wch:20},{wch:20},{wch:14}];
+  ws['!ref']='A1:N'+(NR+1);
+  ws['!cols']=[{wch:24},{wch:14},{wch:12},{wch:28},{wch:10},{wch:14},{wch:18},{wch:30},{wch:18},{wch:18},{wch:20},{wch:22},{wch:20},{wch:14}];
   return ws;
 }
 function sheetList(){return XLSX.utils.aoa_to_sheet([['النوع','وحدة الشراء','وحدة الوصفة'],['وزن','كيلو','جرام'],['وزن','جرام','جرام'],['سائل','لتر','مل'],['سائل','مل','مل'],['سائل','','معلقة كبيرة / معلقة صغيرة / كوب'],['قطعة','حبة','حبة']])}
 function sheetEx(){
   return XLSX.utils.aoa_to_sheet([['مثال: انسخ الشكل ده في ورقة "الوصفات" (ما بيترفعش من هنا)'],[],
     ['الوصفة','التصنيف','سعر البيع (ج)','الخامة','الكمية','الوحدة','ملاحظة','الخطوات'],
-    ['آيس كريم فانيليا','آيس كريم',35,'لبن كامل',150,'مل','','اخلط وقلّب وجمّد'],
-    ['','','','سكر',20,'جرام','',''],
-    ['','','','كوب ورق',1,'حبة','',''],
-    ['اسم الوصفة التانية فاضي = نفس الوصفة اللي فوقه']]);
+    ['فوم','تحضيرات','','لبن كامل',1000,'مل','','','20'],
+    ['','','','كريمة',200,'مل','','',''],
+    ['قهوة بالفوم','مشروبات ساخنة',60,'بن',18,'جرام','','',''],
+    ['','','','وصفة: فوم',1,'حصة','','',''],
+    ['اسم الوصفة فاضي = نفس الوصفة اللي فوقه. الفوم هنا بيطلع 20 حصة، والقهوة بتاخد حصة واحدة منه.']]);
 }
 function sheetHelp(kind){
   const L=kind==='ing'?[
@@ -277,7 +283,8 @@ function sheetHelp(kind){
     ['الأعمدة الرمادية الأخيرة (تكلفة السطر، تكلفة الوصفة، هامش الربح) بتتحسب لوحدها في Excel. متكتبش فيها.'],
     ['عشان التكلفة تتحسب: كل خامة لازم يكون ليها سعر في ورقة "الخامات". خاماتك الحالية وأسعارها اتحطّت لك جاهزة.'],
     ['لو الخامة مش في ورقة "الخامات" أو من غير سعر هتلاقي بدل التكلفة "خامة مش في الورقة أو من غير سعر". ضيفها أو اكتب سعرها هناك.'],
-    ['ورقة "مثال" فيها وصفة كاملة تنسخ منها الشكل. ورقة "مثال" ما بتترفعش.'],
+    ['وصفة أساسية (زي فوم أو صوص أو عجين): اكتبها كوصفة عادية، واكتب في عمود "عدد الحصص" كام حصة بتطلع (أول سطر ليها). وبعدين في أي وصفة تانية اكتب في عمود الخامة: وصفة: فوم، والكمية عدد الحصص اللي بتاخدها.'],
+    ['ورقة "مثال" فيها وصفة أساسية ووصفة بتستخدمها. ورقة "مثال" ما بتترفعش.'],
     ['بعد ما تخلّص: ارفع الملف من زرار "ارفع ملف Excel" في Tidy، وهنوريك الوصفات والخامات الجديدة قبل ما نحفظ.']];
   const ws=XLSX.utils.aoa_to_sheet(L);ws['!cols']=[{wch:120}];return ws;
 }
@@ -347,7 +354,7 @@ function openIng(id,pre){
     '<label class="f">المورّد (لأوامر الشراء)<input id="i-sup" class="inp" maxlength="60" value="'+esc(d.supplier||'')+'" autocomplete="off"></label>'+
     '<label class="f">ملاحظة (ماركة..)<input id="i-note" class="inp" value="'+esc(d.note||'')+'"></label>'+hist+
     (g?'<div class="muted" style="font-size:.9rem">داخلة في '+used.length+' وصفة'+(used.length?': '+esc(used.slice(0,6).map(r=>r.name).join('، '))+(used.length>6?'...':''):'')+'</div>':'')+
-    '<label class="f" style="flex-direction:row;align-items:center;gap:10px"><input id="i-stk" type="checkbox" style="width:22px;height:22px"'+((g?g.stock!==false:false)?' checked':'')+'> بتتجرد وبتتتابع في المخزون<small class="muted" style="display:block">سيبها فاضية لو دي مجرد مكوّن في وصفة (مش بتتشتري وتتخزّن).</small></label>'+
+    '<label class="f" style="flex-direction:row;align-items:center;gap:10px"><input id="i-stk" type="checkbox" style="width:22px;height:22px"'+((g?g.stock!==false:false)?' checked':'')+'> للوصفات والمخزون<small class="muted" style="display:block">علّم عليها لو عايز تتابع رصيدها وصلاحيتها. سيبها من غير علامة وتبقى "للوصفات بس" (زي الماء والتلج). لو دي حاجة بتتحضّر عندك زي الفوم، اعملها "وصفة أساسية" مش خامة.</small></label>'+
     '<div class="err" id="i-err"></div><div class="actions"><button class="btn pri" data-ca="isave">حفظ</button><button class="btn" data-act="close">إلغاء</button>'+(g?'<button class="btn bad sm" data-ca="idel" style="margin-inline-start:auto">حذف</button>':'')+'</div>');
   ingPrev();
 }
@@ -754,18 +761,21 @@ function parseSheets(rowsI,rowsR){
     const id=uid('i'),qty=n(r[3])||1,price=n(r[4]),waste=Math.min(Math.max(n(r[5]),0),95),f=UNITS[bu].f;
     const g={id,name,kind,buyUnit:bu,buyQty:qty,price,waste,sup,stk:wantStk,min:mn>0?r3c(mn*f):0,open:op>0?r3c(op*f):0};ings.push(g);byName[k]={id,kind,old:false};
   });
-  const groups=[],gm={};let lastRn='';
+  const groups=[],gm={};let lastRn='';const yc=(rowsR[0]||[]).findIndex(h=>String(h||'').indexOf('عدد الحصص')>=0),pend=[];
   rowsR.slice(1).forEach((r,ix)=>{
     let rn=String(r[0]||'').trim();const inm=String(r[3]||'').trim();if(!rn&&!inm)return;
     const row='الوصفات سطر '+(ix+2)+': ';
     if(rn)lastRn=rn;else rn=lastRn;/* اسم الوصفة فاضي = نفس الوصفة اللي فوقها */
     if(!rn){warns.push(row+'اسم الوصفة ناقص');return}
     const k=nm(rn);let g=gm[k];
-    if(!g){g=gm[k]={name:rn,cat:'',price:0,steps:'',lines:[],skip:C.recs.some(x=>nm(x.name)===k)};groups.push(g)}
+    if(!g){g=gm[k]={id:uid('r'),name:rn,cat:'',price:0,steps:'',yld:0,lines:[],skip:C.recs.some(x=>nm(x.name)===k)};groups.push(g)}
+    if(!g.yld&&yc>=0&&n(r[yc])>0)g.yld=n(r[yc]);
     if(!g.cat&&String(r[1]||'').trim())g.cat=String(r[1]).trim();
     if(!g.price&&n(r[2])>0)g.price=n(r[2]);
     if(!g.steps&&String(r[7]||'').trim())g.steps=String(r[7]).trim();
     if(!inm)return;
+    const sub=/^وصفة\s*:\s*(.+)$/.exec(inm);
+    if(sub){const q0=n(r[4]);if(!(q0>0)){warns.push(row+'كمية "'+inm+'" ناقصة');return}pend.push({g,row,name:sub[1].trim(),qty:q0,note:String(r[6]||'').trim()});return}
     let b=byName[nm(inm)];
     if(!b){const uu=xunit(r[5]);const kd=uu?UNITS[uu].k:'w';const id=uid('i');const gi={id,name:inm,kind:kd,buyUnit:BU[kd][0],buyQty:1,price:0,waste:0};ings.push(gi);b=byName[nm(inm)]={id,kind:kd,old:false};warns.push(row+'الخامة "'+inm+'" مش في ورقة الخامات، اتضافت من غير سعر')}
     let u=xunit(r[5]);
@@ -775,7 +785,15 @@ function parseSheets(rowsI,rowsR){
     const q=n(r[4]);if(!(q>0)){warns.push(row+'كمية "'+inm+'" ناقصة');return}
     g.lines.push({ref:b.id,nameText:inm,qty:q,unit:u,note:String(r[6]||'').trim()});
   });
-  const recs=groups.filter(g=>!g.skip&&g.lines.length).map(g=>({id:uid('r'),name:g.name,nick:'',desc:'',cat:g.cat||'أخرى',status:'done',pub:true,yield_:1,price:g.price||'',steps:g.steps,lines:g.lines}));
+  /* وصفة أساسية جوه وصفة: بنربطها بعد ما كل الوصفات تتقرا (في الملف أو عندك قبل كده) */
+  pend.forEach(p=>{
+    const k=nm(p.name),inFile=gm[k]&&gm[k]!==p.g?gm[k]:null,old=C.recs.find(x=>nm(x.name)===k);
+    if(gm[k]===p.g){warns.push(p.row+'الوصفة مش ممكن تكون مكوّن في نفسها');return}
+    const ref=inFile&&!inFile.skip?inFile.id:old?old.id:null;
+    if(!ref){warns.push(p.row+'الوصفة الأساسية "'+p.name+'" مش موجودة (اكتبها في الملف أو سجّلها قبل كده)');return}
+    p.g.lines.push({type:'rec',ref,nameText:'وصفة: '+p.name,qty:p.qty,unit:'portion',note:p.note});
+  });
+  const recs=groups.filter(g=>!g.skip&&g.lines.length).map(g=>({id:g.id,name:g.name,nick:'',desc:'',cat:g.cat||'أخرى',status:'done',pub:true,yield_:g.yld>0?g.yld:1,price:g.price||'',steps:g.steps,lines:g.lines}));
   groups.filter(g=>!g.skip&&!g.lines.length).forEach(g=>warns.push('وصفة "'+g.name+'" مالهاش مكونات سليمة، اتخطّت'));
   return {ings,ups,recs,totR:groups.length,totI:rowsI.slice(1).filter(r=>String(r[0]||'').trim()).length,warns};
 }
@@ -857,7 +875,7 @@ async function importGo(){
   const newIngMap={};p.ings.forEach(i=>newIngMap[i.id]=i);
   p.recs.forEach(r=>{
     const doc={name:r.name,nick:r.nick||'',desc:r.desc||'',cat:r.cat||'أخرى',status:r.status||'done',pub:!!r.pub,yield:r.yield_||1,
-      lines:(r.lines||[]).map(l=>({type:'ing',ref:l.ref,nameText:l.nameText||'',qty:n(l.qty),unit:l.unit,note:l.note||''})),steps:r.steps||'',price:r.price||'',cost0:r.cost0||0,margin:'',order:r.order||0,updatedAt:now};
+      lines:(r.lines||[]).map(l=>({type:l.type==='rec'?'rec':'ing',ref:l.ref,nameText:l.nameText||'',qty:n(l.qty),unit:l.unit,note:l.note||''})),steps:r.steps||'',price:r.price||'',cost0:r.cost0||0,margin:'',order:r.order||0,updatedAt:now};
     ops.push(['s','recipes/'+r.id,doc]);
     if(doc.pub)ops.push(['s','recipebook/'+r.id,{name:doc.name,nick:doc.nick,desc:doc.desc,cat:doc.cat,price:n(doc.price)||null,steps:doc.steps,order:doc.order,updatedAt:now,
       lines:doc.lines.map(l=>{const u=UNITS[l.unit]||UNITS.g;const q=n(l.qty);return {n:l.nameText,q:q>0?q:null,u:l.unit,note:l.note||''}})}]);
@@ -910,6 +928,7 @@ document.addEventListener('click',async e=>{
     case 'rcat':C.rcat=el.dataset.c;S.tab==='recs'&&($('#abody').innerHTML=tabRecs());break;
     case 'rcfg':cfgModal();break;
     case 'rcfgsave':await saveCfg();break;
+    case 'ladd-rec':{const st=stateOf(k);st.lines.push({type:'rec',ref:null,nameText:'وصفة: ',qty:'',unit:'portion',note:''});reLines(k,'last');const rows=document.querySelectorAll('#lines-'+k+' .cl');const inp=rows[rows.length-1]&&rows[rows.length-1].querySelector('[data-c="ref"]');if(inp){inp.focus();try{inp.setSelectionRange(inp.value.length,inp.value.length)}catch(e){}}}break;
     case 'ladd':{const st=stateOf(k);st.lines.push({type:'ing',ref:null,nameText:'',qty:'',unit:'',note:''});reLines(k,'last');const rows=document.querySelectorAll('#lines-'+k+' .cl');const inp=rows[rows.length-1]&&rows[rows.length-1].querySelector('[data-c="ref"]');if(inp)inp.focus()}break;
     case 'ldel':{const st=stateOf(k);st.lines.splice(Number(el.dataset.i),1);reLines(k)}break;
     case 'newing':{const st=stateOf(k),i=Number(el.dataset.i),l=st.lines[i];C.ret={k,i};openIng(null,{name:l.nameText||'',kind:UNITS[l.unit]?UNITS[l.unit].k:'w',buyUnit:BU[UNITS[l.unit]?UNITS[l.unit].k:'w'][0]})}break;
