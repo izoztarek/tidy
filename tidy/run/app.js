@@ -1460,11 +1460,15 @@ document.addEventListener('click',async e=>{
    القايمة المنسدلة (select) مش بتفتح كيبورد فمش بتتحسب. ولو الحقل اتشال من الصفحة من غير focusout
    (إعادة رسم)، الكلاس بيتشال لوحده فالشريط ما يفضلش مخفي. */
 (function(){const isF=e=>e&&e.tagName&&/^(INPUT|TEXTAREA)$/.test(e.tagName)&&!/^(checkbox|radio|button|submit|file|range|color)$/.test(e.type||'');let tm=0;
-  const off=()=>{if(!isF(document.activeElement))document.body.classList.remove('kbd')};
-  document.addEventListener('focusin',e=>{if(isF(e.target)){clearTimeout(tm);document.body.classList.add('kbd')}else off()});
+  /* لما الكيبورد يفتح نثبّت أقل ارتفاع للصفحة: لو قايمة بتتفلتر وإنت بتكتب (اسم صنف، بحث) والصفحة قصرت، iOS كان بيزحلق السكرول ويرعّش. بيتشال لما الكيبورد يقفل. */
+  const lock=()=>{const b=document.body;if(!b.dataset.kh){b.dataset.kh='1';b.style.minHeight=Math.max(document.documentElement.scrollHeight,innerHeight)+'px'}};
+  const unlock=()=>{const b=document.body;if(b.dataset.kh){delete b.dataset.kh;b.style.minHeight=''}};
+  const on=()=>{lock();document.body.classList.add('kbd')};
+  const off=()=>{if(!isF(document.activeElement)){document.body.classList.remove('kbd');unlock()}};
+  document.addEventListener('focusin',e=>{if(isF(e.target)){clearTimeout(tm);on()}else off()});
   document.addEventListener('focusout',()=>{clearTimeout(tm);tm=setTimeout(off,120)});
   /* نخفي بار التنقل بمجرد لمس حقل كتابة (قبل ما iOS يبدأ يحرّك الصفحة) عشان ما يرعّش */
-  document.addEventListener('pointerdown',e=>{if(isF(e.target)){clearTimeout(tm);document.body.classList.add('kbd')}else setTimeout(off,400)},true);
+  document.addEventListener('pointerdown',e=>{if(isF(e.target)){clearTimeout(tm);on()}else setTimeout(off,400)},true);
   window.addEventListener('pageshow',off);document.addEventListener('visibilitychange',off);
   setInterval(()=>{if(document.body.classList.contains('kbd'))off()},800);})();
 /* اقتراحات الكتابة (بدل datalist بتاع المتصفح اللي بيرعّش كيبورد iOS): القايمة بتظهر تحت الحقل في مكانها من غير ما تتحرك الشاشة */

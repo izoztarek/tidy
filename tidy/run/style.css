@@ -469,17 +469,17 @@ body{background:var(--bg)}
 .sheet h2{color:var(--ink)}
 
 /* ===== أيقونات وخانات أكتر بلاي فول ===== */
-@keyframes wob{0%{transform:rotate(-4deg) scale(1)}35%{transform:rotate(7deg) scale(1.12)}70%{transform:rotate(-3deg) scale(1.04)}100%{transform:rotate(-4deg) scale(1)}}
+@keyframes wob{0%{transform:rotate(var(--r,0deg)) scale(1)}35%{transform:rotate(calc(var(--r,0deg) + 9deg)) scale(1.1)}70%{transform:rotate(calc(var(--r,0deg) - 3deg)) scale(1.04)}100%{transform:rotate(var(--r,0deg)) scale(1)}}
 @keyframes popin{0%{transform:scale(.4);opacity:0}60%{transform:scale(1.12);opacity:1}100%{transform:scale(1)}}
 /* أيقونات الأزرار السريعة: فقاعة ملونة مايلة شوية وخط أتخن */
 .dk svg,.nv svg,.btn svg{stroke-width:2.2px}
-.dk svg{box-sizing:content-box;padding:9px;width:22px;height:22px;border-radius:16px;color:var(--ink);background:color-mix(in srgb,var(--peach) 55%,var(--surface));transform:rotate(-4deg);transition:transform .2s cubic-bezier(.3,1.5,.5,1)}
-.dock-row>.dk:nth-child(6n+2) svg{background:color-mix(in srgb,var(--mint) 60%,var(--surface));transform:rotate(3deg)}
-.dock-row>.dk:nth-child(6n+3) svg{background:color-mix(in srgb,var(--bubble) 50%,var(--surface));transform:rotate(-2deg)}
-.dock-row>.dk:nth-child(6n+4) svg{background:color-mix(in srgb,var(--nect) 50%,var(--surface));transform:rotate(4deg)}
-.dock-row>.dk:nth-child(6n+5) svg{background:color-mix(in srgb,var(--lime) 55%,var(--surface));transform:rotate(-3deg)}
-.dock-row>.dk:nth-child(6n+6) svg{background:color-mix(in srgb,var(--lagune) 35%,var(--surface));transform:rotate(2deg)}
-.dk:hover svg,.dk:active svg{animation:wob .5s ease}
+.dk svg{box-sizing:content-box;padding:9px;width:22px;height:22px;border-radius:16px;color:var(--ink);background:color-mix(in srgb,var(--peach) 55%,var(--surface));--r:-4deg;transform:rotate(var(--r));transition:transform .2s cubic-bezier(.3,1.5,.5,1)}
+.dock-row>.dk:nth-child(6n+2) svg{background:color-mix(in srgb,var(--mint) 60%,var(--surface));--r:3deg;transform:rotate(var(--r))}
+.dock-row>.dk:nth-child(6n+3) svg{background:color-mix(in srgb,var(--bubble) 50%,var(--surface));--r:-2deg;transform:rotate(var(--r))}
+.dock-row>.dk:nth-child(6n+4) svg{background:color-mix(in srgb,var(--nect) 50%,var(--surface));--r:4deg;transform:rotate(var(--r))}
+.dock-row>.dk:nth-child(6n+5) svg{background:color-mix(in srgb,var(--lime) 55%,var(--surface));--r:-3deg;transform:rotate(var(--r))}
+.dock-row>.dk:nth-child(6n+6) svg{background:color-mix(in srgb,var(--lagune) 35%,var(--surface));--r:2deg;transform:rotate(var(--r))}
+.dk:hover svg{animation:wob .5s ease 1}
 .dk{gap:8px;min-height:92px;border-radius:22px}
 .dk span{font-weight:700;color:var(--ink)}
 /* القايمة */
@@ -550,7 +550,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:center;min-width:0}
 /* ===== شاشة الكشك المبسّطة: زرار الخدمات + مرايا المدير ===== */
 .svcbtn{display:flex;align-items:center;gap:14px;width:100%;min-height:72px;padding:12px 16px;border-radius:24px;border:1.5px solid var(--line);background:var(--surface);box-shadow:var(--pop);text-align:start;transition:transform .14s cubic-bezier(.3,1.4,.5,1)}
 .svcbtn:active{transform:scale(.98)}
-.svcbtn svg{box-sizing:content-box;flex:none;padding:12px;border-radius:18px;color:var(--ink);background:color-mix(in srgb,var(--peach) 55%,var(--surface));transform:rotate(-4deg)}
+.svcbtn svg{box-sizing:content-box;flex:none;padding:12px;border-radius:18px;color:var(--ink);background:color-mix(in srgb,var(--peach) 55%,var(--surface));--r:-4deg;transform:rotate(var(--r))}
 .svcbtn span{display:flex;flex-direction:column;gap:2px;min-width:0}
 .svcbtn b{font-family:var(--f-display);font-size:1.15rem}
 .svcbtn small{color:var(--muted);font-size:.8rem;line-height:1.35}
@@ -1216,3 +1216,25 @@ details.tip>p{width:100%;text-align:start}
 .ph-greet b{font-family:var(--f-display);font-size:1.25rem;line-height:1.2}
 .ph-greet small{font-size:.82rem}
 @media (max-width:520px){.ph-greet b{font-size:1.05rem}.ph-greet small{font-size:.74rem}}
+
+
+/* ===== قاعدة الأيقونات (ضد الرعشة) — بتنطبق على كل أيقونة حالية وجاية =====
+   1) الأيقونة عمرها ما تكون هدف الماوس: pointer-events:none، فالـhover بيتحسب على الزرار الثابت.
+   2) أي حركة (hover/active/ظهور) تتعمل على الأيقونة نفسها جوه زرار ثابت، مش على الزرار.
+   3) كل أيقونة مايلة بتحدد زاويتها في --r وحركتها نسبية ليها (من غير نطّة في أول/آخر الحركة).
+   4) الحركة مرة واحدة وبمدة قصيرة، وتتلغي مع prefers-reduced-motion. */
+:is(.dk,.nv,.btn,.svcbtn,.key,.tab,.chip) svg,.ico,.ic{pointer-events:none;transform-origin:50% 50%;backface-visibility:hidden}
+:is(.dk,.nv,.btn,.svcbtn) svg{animation-iteration-count:1}
+@media (prefers-reduced-motion:reduce){.dk:hover svg{animation:none}}
+
+
+/* ===== الكيبورد مفتوح (أي حقل كتابة في أي قسم): تثبيت كامل ضد الرعشة =====
+   - مفيش حركة ولا انتقالات ولا أنيميشن (ما عدا السبينر) لحد ما الكيبورد يقفل.
+   - الأشرطة الثابتة (سلة الطلبات، حفظ الإعدادات) تبقى في مكانها العادي بدل ما تتحرك مع الكيبورد.
+   - الصفحة ما تقصرش (min-height بيتحط من app.js) فالسكرول ما يتحركش لما قايمة تتفلتر. */
+body.kbd *,body.kbd *::before,body.kbd *::after{transition:none!important}
+body.kbd .btn:hover,body.kbd .tile:hover,body.kbd .btn:active{transform:none!important}
+body.kbd .dk svg,body.kbd .nv svg{animation:none!important}
+body.kbd .cartbar{position:static;box-shadow:none}
+body.kbd input[type=search]{-webkit-appearance:none;appearance:none}
+@media (max-width:899px){body.kbd{overflow-anchor:none}}

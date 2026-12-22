@@ -72,3 +72,6 @@ img,svg{-webkit-user-drag:none}
 @media (max-width:400px){.hd nav a{padding:8px 7px;font-size:14px}.hd nav a.lgn{padding:7px 11px}}
 @media (max-width:640px){.hd .logo{margin-inline-start:auto;border-inline-end:0;border-inline-start:2.5px solid var(--ink)}}
 @media (max-width:640px){.hd .logo{flex:1 1 100%;justify-content:center;margin:0;border:0;padding:14px 16px}}
+
+/* أيقونات: مش هدف للماوس، فالـhover بيفضل ثابت على الزرار (ضد الرعشة). أي حركة تتعمل على الأيقونة نفسها، مش على الزرار. */
+button svg,a svg,.btn svg{pointer-events:none}
