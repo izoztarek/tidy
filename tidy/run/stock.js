@@ -13,7 +13,7 @@ const REASONS=['انتهت الصلاحية','وقعت / اتسكبت','جودة
 const RDS=[['d0','النهارده',0],['d1','إمبارح',-1],['d2','قبل يومين',-2],['date','تاريخ تاني',null]];
 const EXPS=[['none','من غير صلاحية',null],['d3','+٣ أيام',3],['d7','+أسبوع',7],['d14','+أسبوعين',14],['d30','+شهر',30],['date','تاريخ تاني',-1]];
 const DEF={alertDays:3};
-const K={ings:[],batches:[],moves:null,cfg:{min:{},alert:{},pack:{}},unsubs:[],subUid:null,ok:{i:false,b:false},q:'',f:'all',kb:null,kUnsub:null,syncSig:''};
+const K={ings:[],batches:[],moves:null,cfg:{min:{},alert:{},pack:{}},unsubs:[],subUid:null,ok:{i:false,b:false},q:'',f:'all',sel:null,sure:null,kb:null,kUnsub:null,syncSig:''};
 const KS={staffId:null,name:'',mode:'recv',q:'',item:null,unit:null,exp:'none',rd:'d0',log:[]};
 
 const AR='٠١٢٣٤٥٦٧٨٩';
@@ -127,7 +127,8 @@ function list(){
   const rows=items().filter(g=>(!q||T().norm(g.name).includes(q))).map(g=>({g,s:state(g.id)}))
     .filter(x=>K.f==='all'?true:K.f==='low'?x.s.low:K.f==='exp'?(x.s.soon||x.s.expired):x.s.have>0);
   if(!rows.length)return '<div class="empty">'+(items().length?'مفيش خامة بالشكل ده':'لسه مفيش خامات في المخزون. ضيف خامة جديدة، أو ارفع قالب Excel، أو اختار من خامات الوصفات.')+'</div>';
-  return rows.map(({g,s})=>'<article class="item" data-sk="open" data-id="'+esc(g.id)+'" role="button" tabindex="0"><div class="who"><span class="av">'+esc(Array.from(g.name)[0]||'؟')+'</span><div><b>'+esc(g.name)+'</b>'+
+  if(K.sel)window.__stkRows=rows.map(x=>x.g.id);
+  return rows.map(({g,s})=>'<article class="item'+(K.sel&&K.sel.has(g.id)?' on':'')+'" data-sk="'+(K.sel?'spick':'open')+'" data-id="'+esc(g.id)+'" role="button" tabindex="0"'+(K.sel?' aria-pressed="'+K.sel.has(g.id)+'"':'')+'><div class="who">'+(K.sel?'<span class="av" aria-hidden="true">'+(K.sel.has(g.id)?'✓':'○')+'</span>':'')+'<span class="av">'+esc(Array.from(g.name)[0]||'؟')+'</span><div><b>'+esc(g.name)+'</b>'+
     '<small>'+(s.min>0?'الحد الأدنى '+fmtQty(s.min,g.kind):'من غير حد أدنى')+'</small></div></div>'+
     '<div class="st"><b class="num">'+fmtQty(s.have,g.kind)+'</b>'+(s.low?'<span class="pill warn">ناقص</span>':'')+(s.have<=0&&!s.low?'<span class="pill">فاضي</span>':'')+expPill(s)+'</div></article>').join('');
 }
@@ -140,7 +141,7 @@ function tabStock(){
   return '<div id="stk-top">'+top()+'</div>'+
     '<details class="tip"><summary>معلومة عن الصفحة</summary><p>قايمة المخزون منفصلة عن مكونات الوصفات: الخامة بتظهر هنا لما تضيفها أو تعلّم عليها. التسجيل بيعمله الموظف من التابلت (زرار "استلام خامات"). هنا بتتابع الرصيد والحركات وتصحّح لو حصلت غلطة.</p></details>'+
     '<div class="ctrl"><button class="btn" data-sk="recv">+ استلام من عندي</button><button class="btn" data-sk="waste">تسجيل هدر</button></div>'+
-    stkTools()+
+    stkTools()+'<div id="stk-sel">'+selBar()+'</div>'+
     '<label class="search" style="max-width:none"><input id="stk-q" class="inp" type="search" autocomplete="off" placeholder="دوّر على خامة" value="'+esc(K.q)+'"></label>'+
     '<div class="chips">'+[['all','الكل'],['have','الموجود'],['low','ناقص'],['exp','صلاحية']].map(c=>'<button class="chip" data-sk="f" data-f="'+c[0]+'" aria-pressed="'+(K.f===c[0])+'">'+c[1]+'</button>').join('')+'</div>'+
     '<div class="list" id="stk-list">'+list()+'</div>';
@@ -216,7 +217,7 @@ function itemModal(id){
     '<label class="f">نبّهني قبل الانتهاء بـ (يوم)<input id="sk-al" class="inp num" type="number" inputmode="numeric" min="0" step="1" value="'+esc(alertDays(id))+'"></label></div>'+
     (g.kind==='w'||g.kind==='v'?'<div class="f" style="gap:6px"><span>عبوة الاستلام <small class="muted">(اللي الموظف بيعدّها: زجاجة / كيس / علبة)</small></span><div class="row2"><input id="sk-pn" class="inp" autocomplete="off" placeholder="الاسم (زجاجة)" value="'+esc((K.cfg.pack&&K.cfg.pack[id]&&K.cfg.pack[id].n)||(g.pn||''))+'">'+
       '<div class="row2"><input id="sk-ps" class="inp num" type="number" inputmode="decimal" min="0" step="any" placeholder="حجمها" value="'+(pk0?esc(r3(pk0.s/U[mnU].f)):'')+'"><select class="inp" disabled><option>'+U[mnU].n+'</option></select></div></div><small class="muted">سيبها فاضية لو مفيش عبوة معيّنة.</small></div>':'')+
-    '<div class="err" id="sk-err"></div><div class="actions"><button class="btn pri" data-sk="cfgsave" data-id="'+esc(id)+'">حفظ</button><button class="btn" data-act="close">إغلاق</button></div>');
+    '<div class="err" id="sk-err"></div><div class="actions"><button class="btn pri" data-sk="cfgsave" data-id="'+esc(id)+'">حفظ</button><button class="btn" data-act="close">إغلاق</button><button class="btn bad sm" data-sk="i-sel" data-id="'+esc(id)+'" style="margin-inline-start:auto">شيل / احذف</button></div>');
 }
 function fixModal(batchId){
   const {openModal,esc}=T();const b=openB().find(x=>x.id===batchId);if(!b)return;const g=itemOf(b.ingId)||{kind:'p'};
@@ -727,8 +728,33 @@ async function commitOps(ops){
   }
   return true;
 }
+function visRows(){const q=T().norm(K.q);return items().filter(g=>(!q||T().norm(g.name).includes(q))).filter(g=>{const s=state(g.id);return K.f==='all'?true:K.f==='low'?s.low:K.f==='exp'?(s.soon||s.expired):s.have>0})}
+function selBar(){
+  if(!K.sel)return '';
+  const rows=visRows(),k=K.sel.size,allOn=rows.length>0&&rows.every(g=>K.sel.has(g.id));
+  return '<div class="selbar"><button class="btn sm" data-sk="spickall">'+(allOn?'إلغاء تحديد الكل':'تحديد الكل ('+rows.length+')')+'</button><span class="muted">'+k+' محددة</span>'+
+   '<button class="btn sm" data-sk="sunstock"'+(k?'':' disabled')+'>'+(K.sure==='unstock'?'دوس تاني: شيل '+k+' من المخزون':'شيل من المخزون')+'</button>'+
+   '<button class="btn bad sm" data-sk="sdel"'+(k?'':' disabled')+'>'+(K.sure==='del'?'دوس تاني للتأكيد: حذف '+k+' نهائي':'حذف نهائي')+'</button>'+
+   '<button class="btn sm" data-sk="smode">خلصت</button></div>'+
+   '<small class="muted">"شيل من المخزون" بيخلي الخامة في الوصفات والأسعار بس تختفي من هنا. "حذف نهائي" بيمسحها من كل حتة.</small>';
+}
+function redrawSel(){const {$}=T();const a=$('#stk-sel');if(a)a.innerHTML=selBar();const l=$('#stk-list');if(l)l.innerHTML=list()}
+async function selAct(kind){
+  const t=T(),{S,wr,toast}=t;const ids=Array.from(K.sel||[]).filter(id=>itemOf(id));if(!ids.length)return;
+  const sure=kind==='del'?'del':'unstock';
+  if(K.sure!==sure){K.sure=sure;redrawSel();
+    if(kind==='del'){const have=ids.filter(id=>onHand(id)>0).length;let used=0;try{const q=await S.db.collection('recipes').get();used=t.mapDocs(q).filter(r=>(r.lines||[]).some(l=>l.type==='ing'&&ids.includes(l.ref))).length}catch(e){}
+      const m=[used?used+' وصفة بتستخدمها':'',have?have+' خامة ليها رصيد':''].filter(Boolean).join(' و');if(m)toast('تنبيه: '+m+'. لو متأكد دوس تاني')}
+    return}
+  K.sure=null;let ok=true;
+  for(let i=0;i<ids.length&&ok;i+=300){
+    const b=S.db.batch();ids.slice(i,i+300).forEach(id=>{const r=S.db.doc('ingredients/'+id);kind==='del'?b.delete(r):b.set(r,{stock:false,updatedAt:Date.now()},{merge:true})});
+    ok=await wr(()=>b.commit());
+  }
+  if(ok){toast(kind==='del'?'اتحذفت '+ids.length+' خامة':'اتشالت '+ids.length+' خامة من المخزون');K.sel=null;const {$}=t;if(t.S.tab==='stock'&&$('#abody'))$('#abody').innerHTML=tabStock()}
+}
 function stkTools(){
-  return '<div class="ctrl"><button class="btn" data-sk="s-new">+ خامة مخزون جديدة</button><button class="btn" data-sk="s-manage">اختار خامات المخزون</button>'+
+  return '<div class="ctrl"><button class="btn" data-sk="s-new">+ خامة مخزون جديدة</button><button class="btn" data-sk="s-manage">اختار خامات المخزون</button><button class="btn" data-sk="smode" aria-pressed="'+(!!K.sel)+'">تحديد وحذف</button>'+
     '</div>';
 }
 function unitSel(kind,cur){return SK_UN[kind].map(u=>'<option value="'+u+'"'+(cur===u?' selected':'')+'>'+U[u].n+'</option>').join('')}
@@ -836,6 +862,12 @@ document.addEventListener('click',async e=>{
     case 's-new':newModal();break;
     case 's-newsave':await newSave();break;
     case 's-manage':manageModal();break;
+    case 'smode':K.sel=K.sel?null:new Set();K.sure=null;{const {S:S3,$:$3}=T();if(S3.tab==='stock'&&$3('#abody'))$3('#abody').innerHTML=tabStock()}break;
+    case 'spick':{const id=el.dataset.id;if(!K.sel)break;K.sel.has(id)?K.sel.delete(id):K.sel.add(id);K.sure=null;redrawSel()}break;
+    case 'spickall':{if(!K.sel)break;const rows=visRows(),allOn=rows.every(g=>K.sel.has(g.id));rows.forEach(g=>allOn?K.sel.delete(g.id):K.sel.add(g.id));K.sure=null;redrawSel()}break;
+    case 'sunstock':await selAct('unstock');break;
+    case 'sdel':await selAct('del');break;
+    case 'i-sel':{K.sel=new Set([el.dataset.id]);K.sure=null;const t3=T();t3.closeModal();if(t3.S.tab==='stock'&&t3.$('#abody'))t3.$('#abody').innerHTML=tabStock();t3.toast('الخامة اتحددت. اختار شيل من المخزون أو حذف نهائي من فوق')}break;
     case 's-mansave':await manageSave();break;
     case 's-tpl':downloadTpl();break;
     case 's-up':{const f=$('#sk-file');if(f)f.click()}break;
