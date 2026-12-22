@@ -745,17 +745,19 @@ async function pushToggle(){
     if(st==='on'){await P.disable(S.db,'manager');toast('اتقفلت الإشعارات على الجهاز ده')}
     else{await P.enable(S.db,'manager');toast('اتفعّلت الإشعارات على الجهاز ده ✅')}
   }catch(e){toast(P.errText(e))}
-  if(S.tab==='alerts')render();
+  const pb=document.getElementById('pushbox');if(pb)pb.outerHTML=pushBox();else if(S.tab==='alerts')render();
 }
 const ALERT_KINDS={late:['متأخر','warn'],early:['حضر بدري','ok'],absent:['غياب','bad'],forgot:['نسي الانصراف','warn'],test:['تجربة','']};
-function tabAlerts(){
+function pushBox(){
   const P=window.TidyPush,st=P?P.state('manager'):'unsupported';
   const L={on:['الإشعارات شغّالة على الجهاز ده ✅','أوقف الإشعارات'],off:['الإشعارات مقفولة على الجهاز ده.','فعّل الإشعارات'],blocked:['الإشعارات متمنوعة من إعدادات المتصفح. اسمح بيها للموقع وارجع جرّب.','حاول تاني'],unsupported:['المتصفح ده مش بيدعم الإشعارات. على iPhone ضيف Tidy للشاشة الرئيسية الأول (مشاركة ← إضافة للشاشة الرئيسية).','']}[st];
-  return '<h2 style="font-size:1.3rem">التنبيهات</h2>'+
-    '<section class="sec"><h3>الإشعارات على موبايلك أو الكمبيوتر</h3><p style="margin:6px 0">'+L[0]+'</p>'+
+  return '<div id="pushbox">'+'<section class="sec"><h3>الإشعارات على موبايلك أو الكمبيوتر</h3><p style="margin:6px 0">'+L[0]+'</p>'+
     '<div class="actions">'+(L[1]?'<button class="btn sm pri" data-act="push-toggle">'+L[1]+'</button>':'')+(st==='on'?'<button class="btn sm" data-act="test-alert">ابعت إشعار تجربة</button>':'')+'</div>'+
     '<small>فعّلها مرة واحدة على كل جهاز عايز الإشعارات توصله، من غير أي تطبيق تاني.</small>'+
-    '<small>التنبيهات بتتبعت وقت ما حد يسجل (تأخير / حضور بدري). تنبيه الغياب ونسيان الانصراف بيتحسب من أي جهاز مفتوح عليه التطبيق (غالباً تاب الكاشير)، فسيبه مفتوح أثناء ساعات الشغل.</small></section>'+
+    '<small>التنبيهات بتتبعت وقت ما حد يسجل (تأخير / حضور بدري). تنبيه الغياب ونسيان الانصراف بيتحسب من أي جهاز مفتوح عليه التطبيق (غالباً تاب الكاشير)، فسيبه مفتوح أثناء ساعات الشغل.</small></section>'+'</div>';
+}
+function tabAlerts(){
+  return '<h2 style="font-size:1.3rem">التنبيهات</h2>'+pushBox()+
     '<h3>آخر التنبيهات</h3><div class="list">'+(S.alerts.length?S.alerts.map(a=>{
       const k=ALERT_KINDS[a.kind]||[a.kind,''],ms=a.ts&&a.ts.toMillis?a.ts.toMillis():null;
       return '<article class="item"><span class="pill '+k[1]+'">'+esc(k[0])+'</span><div style="flex:1 1 220px"><b>'+esc(a.msg)+'</b></div><small class="num">'+(ms?esc(fmtDateY(dkey(ms)))+' '+fmtT(ms):'')+'</small></article>';
@@ -1313,6 +1315,7 @@ function cfgForm(setup,acct,tools){
     '<div class="row2">'+num('earlyMin','يتحسب "حضر بدري" لو حضر قبل الشيفت بـ (دقيقة)','',240)+num('absentAfter','تنبيه الغياب بعد بداية الشيفت بـ (دقيقة)','',480)+'</div>'+
     '<div class="row2">'+num('forgotHours','تنبيه "نسي الانصراف" بعد (ساعة) من الحضور','',16)+num('earlyTol','سماح الانصراف المبكر (دقيقة)','لو باقي على نهاية الشيفت أكتر من كده، التابلت يسأل الموظف.',60)+'</div></section>';
   const alerts=
+    pushBox()+
     '<section class="sec"><h3>نبّهني لما...</h3><div class="list" style="gap:6px">'+ck('late','حد يتأخر')+ck('early','حد يحضر بدري')+ck('absent','حد يغيب')+ck('forgot','حد ينسى الانصراف')+'</div></section>'+
     '<section class="sec"><h3>الاستئذان</h3><label class="f" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" data-permit="1"'+(d.permitOn?' checked':'')+' style="width:24px;height:24px"> الموظف يقدر يستأذن ويرجع يكمّل شيفته</label><small class="muted">لما يسجّل انصراف بدري يظهرله "هستأذن وأرجع". وقت الاستئذان بيتضاف لآخر الشيفت، وبتشوف الاستئذانات في صفحة اليوم وتقرّر فيها.</small></section>'+
     '<section class="sec"><h3>مين يتبلّغ</h3><label class="f">الملّاك (اللي بيتبلّغوا بالانصراف المبكر)<input class="inp" data-k="owners" value="'+esc(d.owners)+'" autocomplete="off"><small>افصل بين الأسماء بفاصلة.</small></label></section>';
