@@ -761,7 +761,7 @@ function parseSheets(rowsI,rowsR){
     const id=uid('i'),qty=n(r[3])||1,price=n(r[4]),waste=Math.min(Math.max(n(r[5]),0),95),f=UNITS[bu].f;
     const g={id,name,kind,buyUnit:bu,buyQty:qty,price,waste,sup,stk:wantStk,min:mn>0?r3c(mn*f):0,open:op>0?r3c(op*f):0};ings.push(g);byName[k]={id,kind,old:false};
   });
-  const groups=[],gm={};let lastRn='';const yc=(rowsR[0]||[]).findIndex(h=>String(h||'').indexOf('عدد الحصص')>=0),pend=[];
+  const groups=[],gm={};let lastRn='';const conv={};const yc=(rowsR[0]||[]).findIndex(h=>String(h||'').indexOf('عدد الحصص')>=0),pend=[];
   rowsR.slice(1).forEach((r,ix)=>{
     let rn=String(r[0]||'').trim();const inm=String(r[3]||'').trim();if(!rn&&!inm)return;
     const row='الوصفات سطر '+(ix+2)+': ';
@@ -781,10 +781,17 @@ function parseSheets(rowsI,rowsR){
     let u=xunit(r[5]);
     if(u===null){warns.push(row+'وحدة "'+r[5]+'" مش مفهومة');return}
     if(!u)u=b.kind==='v'?'ml':b.kind==='p'?'pc':'g';
-    if(UNITS[u].k!==b.kind){warns.push(row+'وحدة "'+(UNITS[u].n)+'" مش مناسبة للخامة "'+inm+'"');return}
-    const q=n(r[4]);if(!(q>0)){warns.push(row+'كمية "'+inm+'" ناقصة');return}
+    let q=n(r[4]);
+    if(UNITS[u].k!==b.kind){
+      /* وزن مقابل سائل: بنعتبر 1 مل = 1 جرام بدل ما نرمي السطر (والتنبيه بيتجمّع لكل خامة) */
+      if((UNITS[u].k==='w'||UNITS[u].k==='v')&&(b.kind==='w'||b.kind==='v')){
+        q=q*UNITS[u].f;u=b.kind==='w'?'g':'ml';(conv[inm]=conv[inm]||{c:0,to:u,from:UNITS[xunit(r[5])||u]?UNITS[xunit(r[5])||u].n:''}).c++;
+      }else{warns.push(row+'وحدة "'+(UNITS[u].n)+'" مش مناسبة للخامة "'+inm+'"');return}
+    }
+    if(!(q>0)){warns.push(row+'كمية "'+inm+'" ناقصة');return}
     g.lines.push({ref:b.id,nameText:inm,qty:q,unit:u,note:String(r[6]||'').trim()});
   });
+  Object.keys(conv).forEach(k=>warns.push('"'+k+'": الملف كاتب الكمية بوحدة '+conv[k].from+' والخامة عندك '+(conv[k].to==='g'?'وزن':'سائل')+'، فاتحسبت 1 مل = 1 جرام في '+conv[k].c+' سطر. راجع الكميات لو الكثافة بعيدة عن 1 (زي اللبن المكثّف والسيرب).'));
   /* وصفة أساسية جوه وصفة: بنربطها بعد ما كل الوصفات تتقرا (في الملف أو عندك قبل كده) */
   pend.forEach(p=>{
     const k=nm(p.name),inFile=gm[k]&&gm[k]!==p.g?gm[k]:null,old=C.recs.find(x=>nm(x.name)===k);
