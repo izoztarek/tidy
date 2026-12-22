@@ -306,7 +306,7 @@ async function delIng(){
   const t=T();const {S,wr,toast,closeModal,$}=t;const id=C.ing&&C.ing.id;if(!id)return;
   const used=C.recs.filter(r=>(r.lines||[]).some(l=>l.type==='ing'&&l.ref===id)).length;
   const bt=$('[data-ca="idel"]');
-  if(C.sure!=='idel'){C.sure='idel';if(bt)bt.textContent=used?('داخلة في '+used+' وصفة. دوس تاني للتأكيد'):'دوس تاني للتأكيد';return}
+  if(C.sure!=='idel'){C.sure='idel';const have=window.ThrillsStock&&window.ThrillsStock.haveOf?window.ThrillsStock.haveOf(id):0;const msg=[used?'داخلة في '+used+' وصفة':'',have>0?'ليها رصيد في المخزون (هيتشال من المخزون)':''].filter(Boolean).join(' و');if(bt)bt.textContent=msg?(msg+'. دوس تاني للتأكيد'):'دوس تاني للتأكيد';return}
   C.sure=null;
   if(await wr(()=>S.db.doc('ingredients/'+id).delete())){closeModal();toast('اتحذفت');fillIngs()}
 }
