@@ -160,6 +160,7 @@ function adminShell(sec){
     '<button class="nv lang-nv" data-act="lang">'+svgI('globe')+'<span>'+(window.__lang==='en'?'عربي':'English')+'</span></button>'+
     '<button class="nv out" data-act="logout">'+svgI('out')+'<span>خروج</span></button></div></aside>'+
     '<div class="content"><header class="ph"><div>'+((TABN[S.tab]||sec[1])!==sec[1]?'<small class="muted">'+sec[1]+'</small>':'')+'<h1>'+esc(TABN[S.tab]||sec[1])+'</h1></div>'+
+    (S.tab==='home'?'<div class="ph-greet"><small class="muted">'+esc(fmtDate(S.today))+'</small><b>'+(new Date().getHours()<12?'صباح الخير':'مساء الخير')+'</b></div>':'')+
     '<span class="ph-r">'+langBtn()+'</span><button class="btn sm ph-out" data-act="logout">'+svgI('out',16)+'<span>خروج</span></button></header>'+
     (sec[2].length>1?subTabs(sec):'')+
     (sec[0]==='inv'&&window.ThrillsCost&&ThrillsCost.dataBar&&!isLocked(S.tab)?ThrillsCost.dataBar():'')+
