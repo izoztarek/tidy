@@ -666,13 +666,11 @@ function installApp(){
   openModal('<h2>تثبيت التطبيق</h2><p style="margin:0">'+(ios?'من Safari: اضغط زر المشاركة (المربع اللي فيه سهم لفوق) ثم اختار "Add to Home Screen" (إضافة إلى الشاشة الرئيسية).':'من قايمة المتصفح (النقط الثلاث): اختار "Install app" أو "Add to Home screen" (تثبيت التطبيق).')+'</p><div class="actions"><button class="btn pri" data-act="close">تمام</button></div>');
 }
 
-/* ---------- alerts (push to manager through ntfy.sh) ---------- */
+/* ---------- alerts (Push حقيقي عن طريق FCM) ---------- */
 function newTopic(){const a=new Uint8Array(12);crypto.getRandomValues(a);return 'tidy-'+Array.from(a).map(x=>(x%36).toString(36)).join('')}
 function push(msg,kind){
-  const t=S.cfg&&S.cfg.ntfyTopic;if(!t)return;
-  const tags={late:'alarm_clock',early:'star',absent:'no_entry',forgot:'warning',leave:'door',close:'moneybag',closebad:'warning',test:'bell'}[kind]||'bell';
-  const pr={absent:4,late:3,forgot:4,early:2,leave:4,close:3,closebad:4,test:3}[kind]||3;
-  try{fetch('https://ntfy.sh/',{method:'POST',body:JSON.stringify({topic:t,title:((S.cfg&&S.cfg.shopName)||'Tidy')+' - الحضور',message:msg,priority:pr,tags:[tags]})}).catch(()=>{})}catch(e){}
+  /* إشعار Push حقيقي (FCM) لكل أجهزة المدير المفعّلة. السيرفر هو اللي بيبعت */
+  try{if(window.TidyPush&&S.db)window.TidyPush.notify(S.db,'manager',((S.cfg&&S.cfg.shopName)||'Tidy')+' - الحضور',msg,kind,'manager')}catch(e){}
 }
 async function claimAlert(id,kind,st,msg){
   if(!S.db||!S.cfg||S.sent.has(id))return false;
@@ -692,7 +690,7 @@ async function claimAlert(id,kind,st,msg){
   mark();push(msg,kind);return true;
 }
 function afterIn(st,rec){
-  if(!S.cfg||!S.cfg.ntfyTopic)return;
+  if(!S.cfg)return;
   const on=S.cfg.alertOn||{},sh=shiftAt(rec.shiftId,rec.date)||shiftOn(st,rec.date),id=st.id+'_'+rec.inAt,where=brName(rec.branch||st.branch);
   const off=sh?offsetOf(rec.inAt,sh.start):null;if(off==null)return;
   const early=S.cfg.earlyMin==null?30:S.cfg.earlyMin;
@@ -700,7 +698,7 @@ function afterIn(st,rec){
   else if(-off>=early&&early>0){if(on.early!==false)claimAlert('early_'+id,'early',st,'⭐ '+st.name+' حضر بدري '+fmtDur(-off)+(where?' ('+where+')':'')+' - الساعة '+fmtT(rec.inAt))}
 }
 function sweep(){
-  if(!S.db||!S.cfg||!S.cfg.ntfyTopic||!S.loaded.staff||!S.loaded.att)return;
+  if(!S.db||!S.cfg||!S.loaded.staff||!S.loaded.att)return;
   const on=S.cfg.alertOn||{},now=Date.now(),today=S.today,wd=fromKey(today).getDay();
   const absAfter=(S.cfg.absentAfter==null?60:S.cfg.absentAfter)*60000,fg=(S.cfg.forgotHours==null?12:S.cfg.forgotHours)*3600e3;
   S.staff.forEach(st=>{
@@ -722,21 +720,27 @@ function clockFlag(r){
   return '';
 }
 async function testAlert(){
-  if(!S.cfg||!S.cfg.ntfyTopic){toast('احفظ الإعدادات الأول');return}
-  const ok=await claimAlert('test_'+Date.now(),'test',null,'🔔 تجربة: التنبيهات شغالة تمام ✅');
-  toast(ok?'اتبعت تنبيه تجربة. شوفه على موبايلك':'مقدرتش أبعت التنبيه');
+  if(!window.TidyPush||!S.db){toast('الإشعارات مش متاحة دلوقتي');return}
+  await window.TidyPush.notify(S.db,'manager',((S.cfg&&S.cfg.shopName)||'Tidy')+' - تجربة','🔔 تجربة: الإشعارات شغالة تمام ✅','test','manager');
+  toast('اتبعتت تجربة. لو الإشعارات مفعّلة هتوصلك خلال ثواني');
 }
-function copyTopic(){
-  const t=S.cfg&&S.cfg.ntfyTopic;if(!t)return;
-  (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('اتنسخ: '+t)).catch(()=>toast('الاسم: '+t));
+async function pushToggle(){
+  const P=window.TidyPush;if(!P||!S.db)return;
+  const st=P.state('manager');
+  try{
+    if(st==='on'){await P.disable(S.db,'manager');toast('اتقفلت الإشعارات على الجهاز ده')}
+    else{await P.enable(S.db,'manager');toast('اتفعّلت الإشعارات على الجهاز ده ✅')}
+  }catch(e){toast(P.errText(e))}
+  if(S.tab==='alerts')render();
 }
 const ALERT_KINDS={late:['متأخر','warn'],early:['حضر بدري','ok'],absent:['غياب','bad'],forgot:['نسي الانصراف','warn'],test:['تجربة','']};
 function tabAlerts(){
-  const t=S.cfg.ntfyTopic||'';
+  const P=window.TidyPush,st=P?P.state('manager'):'unsupported';
+  const L={on:['الإشعارات شغّالة على الجهاز ده ✅','أوقف الإشعارات'],off:['الإشعارات مقفولة على الجهاز ده.','فعّل الإشعارات'],blocked:['الإشعارات متمنوعة من إعدادات المتصفح. اسمح بيها للموقع وارجع جرّب.','حاول تاني'],unsupported:['المتصفح ده مش بيدعم الإشعارات. على iPhone ضيف Tidy للشاشة الرئيسية الأول (مشاركة ← إضافة للشاشة الرئيسية).','']}[st];
   return '<h2 style="font-size:1.3rem">التنبيهات</h2>'+
-    '<section class="sec"><h3>استلم التنبيهات على موبايلك</h3><small>1) نزّل تطبيق <b dir="ltr">ntfy</b> (مجاني) من Google Play أو App Store.<br>2) افتحه واضغط + ثم اكتب اسم الـ Topic ده بالظبط:</small>'+
-    '<div class="num" dir="ltr" style="font-family:var(--f-display);font-size:1.15rem;overflow-wrap:anywhere">'+esc(t||'—')+'</div>'+
-    '<div class="actions"><button class="btn sm" data-act="copy-topic">نسخ اسم الـ Topic</button><button class="btn sm pri" data-act="test-alert">ابعت تنبيه تجربة</button></div>'+
+    '<section class="sec"><h3>الإشعارات على موبايلك أو الكمبيوتر</h3><p style="margin:6px 0">'+L[0]+'</p>'+
+    '<div class="actions">'+(L[1]?'<button class="btn sm pri" data-act="push-toggle">'+L[1]+'</button>':'')+(st==='on'?'<button class="btn sm" data-act="test-alert">ابعت إشعار تجربة</button>':'')+'</div>'+
+    '<small>فعّلها مرة واحدة على كل جهاز عايز الإشعارات توصله، من غير أي تطبيق تاني.</small>'+
     '<small>التنبيهات بتتبعت وقت ما حد يسجل (تأخير / حضور بدري). تنبيه الغياب ونسيان الانصراف بيتحسب من أي جهاز مفتوح عليه التطبيق (غالباً تاب الكاشير)، فسيبه مفتوح أثناء ساعات الشغل.</small></section>'+
     '<h3>آخر التنبيهات</h3><div class="list">'+(S.alerts.length?S.alerts.map(a=>{
       const k=ALERT_KINDS[a.kind]||[a.kind,''],ms=a.ts&&a.ts.toMillis?a.ts.toMillis():null;
@@ -1260,7 +1264,7 @@ function newDraft(c){
     shifts:(c.shifts&&c.shifts.length?c.shifts:[{id:uid('sh'),name:'صباحي',start:'09:00'},{id:uid('sh'),name:'مسائي',start:'17:00'}]).map(x=>({id:x.id,name:x.name,start:x.start,sd:Object.keys(x.days||{}).map(k=>({day:String(k),start:(x.days[k]||{}).start||'',hours:(x.days[k]||{}).hours||''}))})),
     grace:c.grace==null?10:c.grace,earlyMin:c.earlyMin==null?30:c.earlyMin,absentAfter:c.absentAfter==null?60:c.absentAfter,forgotHours:c.forgotHours==null?12:c.forgotHours,shiftHours:c.shiftHours==null?9:c.shiftHours,earlyTol:c.earlyTol==null?10:c.earlyTol,owners:Array.isArray(c.owners)?c.owners.join('، '):(c.owners||''),
     alertOn:{late:al.late!==false,early:al.early!==false,absent:al.absent!==false,forgot:al.forgot!==false},
-    ntfyTopic:c.ntfyTopic||newTopic(),email:'',pw:'',pw2:''};
+    email:'',pw:'',pw2:''};
 }
 function cfgForm(setup,acct,tools){
   const d=S.draft;
@@ -1297,8 +1301,7 @@ function cfgForm(setup,acct,tools){
   const alerts=
     '<section class="sec"><h3>نبّهني لما...</h3><div class="list" style="gap:6px">'+ck('late','حد يتأخر')+ck('early','حد يحضر بدري')+ck('absent','حد يغيب')+ck('forgot','حد ينسى الانصراف')+'</div></section>'+
     '<section class="sec"><h3>الاستئذان</h3><label class="f" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" data-permit="1"'+(d.permitOn?' checked':'')+' style="width:24px;height:24px"> الموظف يقدر يستأذن ويرجع يكمّل شيفته</label><small class="muted">لما يسجّل انصراف بدري يظهرله "هستأذن وأرجع". وقت الاستئذان بيتضاف لآخر الشيفت، وبتشوف الاستئذانات في صفحة اليوم وتقرّر فيها.</small></section>'+
-    '<section class="sec"><h3>مين يتبلّغ</h3><label class="f">الملّاك (اللي بيتبلّغوا بالانصراف المبكر)<input class="inp" data-k="owners" value="'+esc(d.owners)+'" autocomplete="off"><small>افصل بين الأسماء بفاصلة.</small></label>'+
-    '<label class="f">اسم قناة التنبيهات (Topic)<input class="inp" dir="ltr" data-k="ntfyTopic" value="'+esc(d.ntfyTopic)+'" autocomplete="off"><small>اتولّد عشوائي. بتشترك فيه من تطبيق ntfy على موبايلك. متشاركوش مع حد.</small></label></section>';
+    '<section class="sec"><h3>مين يتبلّغ</h3><label class="f">الملّاك (اللي بيتبلّغوا بالانصراف المبكر)<input class="inp" data-k="owners" value="'+esc(d.owners)+'" autocomplete="off"><small>افصل بين الأسماء بفاصلة.</small></label></section>';
   const G=[['shop','المحل والفروع',d.branches.length+' فرع · '+(d.geoLock?'قفل الموقع شغال':'قفل الموقع مقفول'),shop],
     ['shifts','الشيفتات والمواعيد',d.shifts.map(x=>esc(x.name)+' '+esc(x.start)).join(' · '),shifts],
     ['rules','قواعد التأخير والغياب','سماح '+esc(d.grace)+' د · غياب بعد '+esc(d.absentAfter)+' د',rules],
@@ -1348,11 +1351,9 @@ async function saveCfg(setup){
   if(!(shiftHours>=1&&shiftHours<=16))return err('ساعات الوردية بين 1 و 16');
   if(!(earlyTol>=0&&earlyTol<=60))return err('سماح الانصراف المبكر بين 0 و 60 دقيقة');
   const owners=String(d.owners||'').split(/[,،\n]/).map(x=>x.trim()).filter(Boolean).slice(0,8);
-  const topic=String(d.ntfyTopic||'').trim();
-  if(!/^[A-Za-z0-9_-]{8,64}$/.test(topic))return err('اسم الـ Topic حروف إنجليزي وأرقام بس (8 أو أكتر)');
   if(!setup){const gone=(S.cfg.branches||[]).filter(b=>!branches.some(x=>x.id===b.id));
     if(gone.some(b=>S.staff.some(s=>s.branch===b.id)))return err('في موظفين على فرع عايز تشيله. انقلهم لفرع تاني الأول.')}
-  const next={shopName:(S.cfg&&S.cfg.shopName)||(window.TIDY&&window.TIDY.tenant&&window.TIDY.tenant.name)||'',geoLock:!!d.geoLock,permitOn:!!d.permitOn,geoRadius:Math.min(2000,Math.max(30,Number(d.geoRadius)||150)),branches,shifts,grace,earlyMin,absentAfter,forgotHours,shiftHours,earlyTol,owners,alertOn:Object.assign({},d.alertOn),ntfyTopic:topic,createdAt:setup?Date.now():(S.cfg.createdAt||Date.now())};
+  const next={shopName:(S.cfg&&S.cfg.shopName)||(window.TIDY&&window.TIDY.tenant&&window.TIDY.tenant.name)||'',geoLock:!!d.geoLock,permitOn:!!d.permitOn,geoRadius:Math.min(2000,Math.max(30,Number(d.geoRadius)||150)),branches,shifts,grace,earlyMin,absentAfter,forgotHours,shiftHours,earlyTol,owners,alertOn:Object.assign({},d.alertOn),createdAt:setup?Date.now():(S.cfg.createdAt||Date.now())};
   const btn=$('#c-save');
   if(setup){
     if(!S.fbUser){err('لازم تدخل بحساب Tidy الأول');return}
@@ -1388,7 +1389,7 @@ document.addEventListener('click',async e=>{
     case 'svc':svcOpen();break;
     case 'install':installApp();break;
     case 'test-alert':testAlert();break;
-    case 'copy-topic':copyTopic();break;
+    case 'push-toggle':pushToggle();break;
     case 'reset-pw':resetPw();break;
     case 'lang':window.setLang(window.__lang==='en'?'ar':'en');break;
     case 'logout':logout();break;

@@ -59,6 +59,7 @@ a.lnk{font-weight:600;text-decoration:underline}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-functions-compat.js"></script>
 <script src="../firebase-config.js"></script>
 <script src="../run/pairui.js?v=79"></script>
 <script src="../run/slugui.js?v=2"></script>
@@ -85,6 +86,10 @@ var $app=document.getElementById('app');
 var fb=firebase,cfg=window.TIDY_FIREBASE;
 fb.initializeApp(cfg);
 var auth=fb.auth(),db=fb.firestore();
+/* كود تأكيد الإيميل (6 أرقام) عن طريق دالة السيرفر */
+var fns=fb.functions('europe-west1');
+function fnErr(e){var m=e&&e.message||'';return /[\u0600-\u06FF]/.test(m)?m:'حصلت مشكلة. جرّب تاني بعد شوية.'}
+function sendCode(){S.codeAt=Date.now();return fns.httpsCallable('sendVerifyCode')().then(function(r){return r.data})}
 var S={ready:false,user:null,tenant:null,reqs:[],pays:[],state:{},tab:'home',mode:'login',busy:false,signing:false,msg:'',toast:'',plan:'Pro',noTenant:false,role:'owner',needVerify:false,members:[],invites:[]};
 var unsub=[];
 
@@ -131,7 +136,6 @@ function loadTenant(u){
     unsub.push(db.doc('tenants/'+tid+'/state/onboarding').onSnapshot(function(d){S.state=d.exists?d.data():{};render()},function(){}));
   }).catch(function(e){S.ready=true;S.msg='حصل خطأ في التحميل ('+(e.code||e.message)+')';render()});
 }
-window.addEventListener('focus',function(){if(S.needVerify&&S.user&&!S.busy){S.ready=false;render();loadTenant(S.user)}});
 auth.onAuthStateChanged(function(u){
   S.user=u;
   if(S.signing)return;
@@ -175,7 +179,7 @@ function authView(){
 }
 function fld(l,id,v,ex){return '<div class="fld"><label for="'+id+'">'+l+'</label><input id="'+id+'" value="'+esc(v||'')+'" '+(ex||'')+'></div>'}
 function noTenantView(){
-  if(S.needVerify)return '<div class="center"><div class="box">'+LOGO+'<h1>أكّد إيميلك</h1><p class="lead">بعتنا رابط تأكيد على '+(function(){var e=(S.user&&S.user.email)||'';if(!e){try{e=(JSON.parse(localStorage.getItem('tidy.pend')||'{}')||{}).em||''}catch(x){}}return e?'<b dir="ltr">'+esc(e)+'</b>':'إيميلك'})()+'. افتح الإيميل (وشوف الـ Spam كمان) واضغط على الرابط، وبعدين ارجع هنا.</p><div class="err" id="aerr" role="alert">'+esc(S.msg)+'</div><div class="row2"><button class="btn dark" data-a="verified">أكّدت الإيميل، كمّل</button><button class="btn" data-a="verify">ابعت الرابط تاني</button></div><div class="row2"><button class="btn" data-a="logout">خروج</button></div></div></div>';
+  if(S.needVerify)return '<div class="center"><div class="box">'+LOGO+'<h1>أكّد إيميلك</h1><p class="lead">بعتنا كود من 6 أرقام على '+(function(){var e=(S.user&&S.user.email)||'';if(!e){try{e=(JSON.parse(localStorage.getItem('tidy.pend')||'{}')||{}).em||''}catch(x){}}return e?'<b dir="ltr">'+esc(e)+'</b>':'إيميلك'})()+'. افتح الإيميل (وشوف الـ Spam كمان) واكتب الكود هنا.</p><div class="fld"><label for="vcode">الكود</label><input id="vcode" dir="ltr" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" style="text-align:center;font-size:24px;letter-spacing:8px"></div><div class="err" id="aerr" role="alert">'+esc(S.msg)+'</div><div class="row2"><button class="btn dark" data-a="checkcode">تأكيد</button><button class="btn" data-a="verify">ابعت كود تاني</button></div><div class="row2"><button class="btn" data-a="logout">خروج</button></div></div></div>';
   return '<div class="center"><div class="box">'+LOGO+'<h1>مفيش محل على الحساب ده</h1><p class="lead">الحساب <b dir="ltr">'+esc(S.user.email)+'</b> مش مربوط بمحل. لو سجلت دلوقتي وحصلت مشكلة، كلمنا وهنظبطها.</p>'+(S.msg?'<div class="err">'+esc(S.msg)+'</div>':'')+
    '<div class="row2"><a class="btn g" target="_blank" rel="noopener" href="'+esc(wa('أهلاً، سجلت في Tidy بالإيميل '+S.user.email+' ومفيش محل ظاهر على حسابي.'))+'">كلم الدعم على واتساب</a><button class="btn" data-a="logout">خروج</button></div></div></div>';
 }
@@ -238,7 +242,7 @@ function statusLabel(sg,t){
 function banner(sg,t){
   var pend=S.reqs.some(function(r){return r.status==='pending'});
   var h='';
-  if(S.user&&!S.user.emailVerified)h+='<div class="ban">أكّد إيميلك علشان نقدر نرجّعلك كلمة السر لو نسيتها. <button class="btn s" data-a="verify">ابعت رابط التأكيد</button></div>';
+  if(S.user&&!S.user.emailVerified)h+='<div class="ban">أكّد إيميلك علشان نقدر نرجّعلك كلمة السر لو نسيتها. <button class="btn s" data-a="verifyui">أكّده بالكود</button></div>';
   if(pend)h+='<div class="ban ok">طلب الدفع بتاعك وصلنا وبنراجعه. الاشتراك هيتفعل أول ما نتأكد من التحويل.</div>';
   if(sg.k==='trial'&&sg.left<=3)h+='<div class="ban">تجربتك بتخلص بعد '+sg.left+' يوم. ادفع من زرار "جدّد أو ادفع" علشان الخدمة ماتقفش.</div>';
   if(sg.k==='grace')h+='<div class="ban bad">'+(sg.was==='trial'?'التجربة خلصت':'الاشتراك خلص')+'. عندك مهلة '+sg.left+' يوم للقراءة بس، وبعدها الحساب بيتقفل. بياناتك محفوظة. ادفع علشان ترجع طبيعي.</div>';
@@ -335,7 +339,7 @@ function doSignup(){
     S.signing=true;S.plan=plan;
     return auth.createUserWithEmailAndPassword(em,pw).then(function(cr){
       try{localStorage.setItem('tidy.pend',JSON.stringify({kind:'owner',shop:shop,name:name,phone:phone,em:em,plan:plan,biz:biz,slug:slug}))}catch(e){}
-      try{cr.user.sendEmailVerification()}catch(e){}
+      try{sendCode().catch(function(){})}catch(e){}
       S.busy=false;S.signing=false;S.ready=false;render();loadTenant(cr.user);
     }).catch(function(e){S.busy=false;S.signing=false;S.ready=true;setErr(arabicAuthErr(e&&e.code||''));render()});
   },function(){S.busy=false;setErr('مقدرناش نتأكد من اسم الرابط. اتأكد من النت وجرّب تاني.')});
@@ -349,7 +353,7 @@ function doJoin(){
   S.busy=true;S.signing=true;setErr('');
   auth.createUserWithEmailAndPassword(em,pw).then(function(cr){
     try{localStorage.setItem('tidy.pend',JSON.stringify({kind:'join',em:em}))}catch(e){}
-    try{cr.user.sendEmailVerification()}catch(e){}
+    try{sendCode().catch(function(){})}catch(e){}
     S.busy=false;S.signing=false;S.ready=false;render();loadTenant(cr.user);
   }).catch(function(e){S.busy=false;S.signing=false;S.ready=true;setErr(arabicAuthErr(e&&e.code||''));render()});
 }
@@ -429,7 +433,19 @@ document.addEventListener('click',function(e){
   else if(a==='rmmgr'){var bb=db.batch();bb.delete(db.doc('tenants/'+S.tenant.id+'/members/'+v));bb.delete(db.doc('userTenants/'+v));bb.commit().then(function(){toast('اتشال المدير')}).catch(function(){toast('مقدرناش نشيله، جرب تاني.')})}
   else if(a==='rminv'){db.doc('invites/'+v).delete().then(function(){toast('اتلغت الدعوة')}).catch(function(){toast('جرب تاني.')})}
   else if(a==='forgot'){doForgot()}
-  else if(a==='verify'){auth.currentUser&&auth.currentUser.sendEmailVerification().then(function(){toast('اتبعت رابط التأكيد على إيميلك.')}).catch(function(){toast('حاول بعد شوية.')})}
+  else if(a==='verify'||a==='verifyui'){
+    if(a==='verifyui'){S.needVerify=true;S.noTenant=true;S.msg='';render()}
+    if(S.codeAt&&Date.now()-S.codeAt<60000&&a==='verify'){toast('استنى دقيقة قبل ما تطلب كود جديد.');return}
+    sendCode().then(function(){toast('اتبعت كود جديد على إيميلك.')}).catch(function(e){toast(fnErr(e))});
+  }
+  else if(a==='checkcode'){
+    var cv=(document.getElementById('vcode')||{}).value||'',er=document.getElementById('aerr');cv=cv.replace(/\D/g,'');
+    if(cv.length!==6){if(er)er.textContent='اكتب الكود (6 أرقام).';return}
+    if(S.busy)return;S.busy=true;if(er)er.textContent='';
+    fns.httpsCallable('checkVerifyCode')({code:cv}).then(function(){
+      var u=auth.currentUser;return u.reload().then(function(){return u.getIdToken(true)});
+    }).then(function(){S.busy=false;S.ready=false;render();loadTenant(auth.currentUser)}).catch(function(e){S.busy=false;var m=fnErr(e),x=document.getElementById('aerr');if(x)x.textContent=m;else toast(m)});
+  }
 });
 document.addEventListener('change',function(e){
   var b=e.target.closest('[data-a]');if(!b)return;

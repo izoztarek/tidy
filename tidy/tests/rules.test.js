@@ -571,3 +571,33 @@ describe('10) حد الموظفين حسب الباقة (خانات slots)', () 
     await no(b.commit());
   });
 });
+
+describe('إشعارات Push (notify / pushTokens)', () => {
+  const n = (over = {}) => ({ to: 'manager', title: 'Tidy', msg: 'تجربة', kind: 'test', ts: TS(), ...over });
+  const tk = (over = {}) => ({ token: 'tok-' + 'x'.repeat(30), to: 'manager', ua: 'UA', ts: TS(), ...over });
+  test('المالك والجهاز يكتبوا طلب إشعار، والغريب أو محل تاني لأ', async () => {
+    await ok(user('ownerA').doc('tenants/A/notify/n1').set(n()));
+    await ok(devA().doc('tenants/A/notify/n2').set(n({ to: 'factory' })));
+    await no(anon().doc('tenants/A/notify/n3').set(n()));
+    await no(user('ownerB').doc('tenants/A/notify/n4').set(n()));
+  });
+  test('طلب الإشعار: حقول غلط أو to غلط مرفوض، ومفيش قراءة ولا تعديل', async () => {
+    await no(user('ownerA').doc('tenants/A/notify/n5').set(n({ to: 'all' })));
+    await no(user('ownerA').doc('tenants/A/notify/n6').set(n({ extra: 1 })));
+    await no(user('ownerA').doc('tenants/A/notify/n7').set(n({ msg: 'x'.repeat(401) })));
+    await ok(user('ownerA').doc('tenants/A/notify/n8').set(n()));
+    await no(user('ownerA').doc('tenants/A/notify/n8').get());
+    await no(user('ownerA').doc('tenants/A/notify/n8').update({ msg: 'y' }));
+    await no(user('ownerA').doc('tenants/A/notify/n8').delete());
+  });
+  test('توكن الجهاز: المالك والجهاز يسجّلوا، المدير بس يقرا، الغريب لأ', async () => {
+    await ok(user('ownerA').doc('tenants/A/pushTokens/t1').set(tk()));
+    await ok(devA().doc('tenants/A/pushTokens/t2').set(tk({ to: 'factory' })));
+    await no(anon().doc('tenants/A/pushTokens/t3').set(tk()));
+    await no(user('ownerB').doc('tenants/A/pushTokens/t4').set(tk()));
+    await no(user('ownerA').doc('tenants/A/pushTokens/t5').set(tk({ to: 'x' })));
+    await ok(user('ownerA').doc('tenants/A/pushTokens/t1').get());
+    await no(devA().doc('tenants/A/pushTokens/t1').get());
+    await ok(user('ownerA').doc('tenants/A/pushTokens/t1').delete());
+  });
+});
