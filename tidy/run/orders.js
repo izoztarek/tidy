@@ -84,9 +84,16 @@ function refresh(){
   else if(S.view==='admin'&&$('#abody')){const ac=document.activeElement;if(ac&&ac.closest&&ac.closest('#abody')&&/INPUT|SELECT|TEXTAREA/.test(ac.tagName)&&!/^(checkbox|radio|button)$/.test(ac.type||''))return;if(S.tab==='orders')adminBody();else if(S.tab==='oset'&&!O.draft)adminBody()}
 }
 function push(msg,o){
-  o=o||{};const tp=O.cfg&&O.cfg.factoryTopic;if(!tp)return;
-  const click=location.origin+location.pathname+'#factory';
-  try{fetch('https://ntfy.sh/',{method:'POST',body:JSON.stringify({topic:tp,title:o.title||'Tidy - المصنع',message:msg,priority:o.priority||4,tags:[o.tag||'ice_cream'],click})}).catch(()=>{})}catch(e){}
+  o=o||{};const {S}=T();
+  try{if(window.TidyPush&&S.db)window.TidyPush.notify(S.db,'factory',o.title||'Tidy - المصنع',msg,o.tag||'order','factory')}catch(e){}
+}
+async function factoryPushToggle(){
+  const {S,toast}=T(),P=window.TidyPush;if(!P||!S.db)return;
+  try{
+    if(P.state('factory')==='on'){await P.disable(S.db,'factory');toast('اتقفلت إشعارات المصنع على الجهاز ده')}
+    else{await P.enable(S.db,'factory');toast('اتفعّلت إشعارات المصنع على الجهاز ده ✅')}
+  }catch(e){toast(P.errText(e))}
+  const t=T();if(t.S.view==='admin'&&t.$('#abody'))t.adminBody();else t.render()
 }
 
 /* ---------- branch screen ---------- */
@@ -218,6 +225,7 @@ function factoryHTML(){
     tab==='sent'?waiting:O.orders.filter(o=>o.at>Date.now()-48*3600e3&&(o.status==='done'||o.status==='cancelled'));
   return h+'<main class="panel">'+
     '<div class="tiles"><div class="stat '+(open.some(o=>o.status==='new')?'bad':'')+'"><b>'+open.filter(o=>o.status==='new').length+'</b><span>جديد</span></div><div class="stat warn"><b>'+open.filter(o=>o.status==='prep').length+'</b><span>بيتجهز</span></div><div class="stat ok"><b>'+doneToday.length+'</b><span>اتبعت النهارده</span></div></div>'+
+    (window.TidyPush&&window.TidyPush.state('factory')==='off'?'<section class="sec"><div class="line"><span>فعّل الإشعارات علشان توصلك الطلبات الجديدة حتى والصفحة مقفولة.</span><button class="btn sm pri" data-oa="fpush">فعّل الإشعارات</button></div></section>':'')+
     (aggRows.length?'<section class="sec"><h3>إجمالي المطلوب تجهيزه دلوقتي</h3><div class="agg">'+aggRows.map(aggRowHTML).join('')+'</div></section>':'')+
     '<div class="chips">'+[['open','المفتوحة ('+open.length+')'],['sent','مستنية استلام ('+waiting.length+')'],['hist','آخر طلبات خلصت']].map(t=>'<button class="chip" data-oa="ftab" data-t="'+t[0]+'" aria-pressed="'+(tab===t[0])+'">'+t[1]+'</button>').join('')+'</div>'+
     (list.length?list.map(factoryCard).join(''):'<div class="empty">'+(tab==='open'?'مفيش طلبات مفتوحة.':'مفيش حاجة هنا.')+'</div>')+
@@ -283,7 +291,6 @@ function tabOset(){
   if(!O.draft)O.draft=newDraft();
   const d=O.draft;
   const base=location.origin+location.pathname;
-  const topic=O.cfg&&O.cfg.factoryTopic;
   return '<h2 style="font-size:1.3rem">الأقسام والمصنع</h2>'+
     '<section class="sec"><h3>أقسام الطلبات</h3><div class="muted" style="font-size:.9rem">كل قسم فيه الأصناف اللي الفرع بيطلبها (مستلزمات المحل، خامات من المخزن...). لكل صنف تقدر تكتب "الخيارات" اللي بتظهر للي بيطلب، مثلاً اللبن: كبير، صغير. أكياس الزبالة: مطبخ، صالة. سيبها فاضية لو الصنف كميته واحدة. والفرع دايمًا يقدر يكتب "أخرى" لأي حاجة مش في القايمة.</div>'+
     d.cats.map((c,ci)=>'<div class="sec ocat"><div class="line"><label class="f">اسم القسم<input class="inp" data-oc="'+ci+'" value="'+esc(c.name)+'" placeholder="مثلاً: مستلزمات المحل"></label><button class="btn sm bad" data-oa="cdel" data-ci="'+ci+'">حذف القسم</button></div>'+
@@ -297,9 +304,9 @@ function tabOset(){
     '<div class="muted" style="font-size:.9rem">افتح كل رابط مرة واحدة على الجهاز المعني، وهو هيفتكر الشاشة. (تقدر ترجع للشاشة الرئيسية من الزر اللي تحت الصفحة)</div>'+
     '<label class="f">شاشة طلب الفرع (جهاز المحل)<input class="inp" readonly value="'+esc(base+'#order')+'" onfocus="this.select()"></label>'+
     '<label class="f">شاشة المصنع<input class="inp" readonly value="'+esc(base+'#factory')+'" onfocus="this.select()"></label></section>'+
-    '<section class="sec"><h3>تنبيهات المصنع على الموبايل</h3>'+(topic?
-      '<p style="margin:0">نزّل تطبيق <b>ntfy</b> على موبايل المصنع واشترك في الـ Topic ده:</p><div class="line"><label class="f"><input class="inp num" readonly dir="ltr" value="'+esc(topic)+'" onfocus="this.select()"></label><button class="btn sm" data-oa="ftest">تجربة</button></div>':
-      '<p style="margin:0" class="muted">هيتعمل تلقائي أول ما تدوس "حفظ".</p>')+'</section>';
+    (function(){const P=window.TidyPush,st=P?P.state('factory'):'unsupported';
+      const msg={on:'إشعارات المصنع شغّالة على الجهاز ده ✅',off:'الإشعارات مقفولة على الجهاز ده.',blocked:'الإشعارات متمنوعة من إعدادات المتصفح. اسمح بيها للموقع.',unsupported:'المتصفح ده مش بيدعم الإشعارات. على iPhone ضيف Tidy للشاشة الرئيسية الأول.'}[st];
+      return '<section class="sec"><h3>إشعارات المصنع</h3><p style="margin:6px 0">'+msg+'</p><div class="actions">'+(st==='unsupported'?'':'<button class="btn sm pri" data-oa="fpush">'+(st==='on'?'أوقف الإشعارات':'فعّل الإشعارات على الجهاز ده')+'</button>')+(st==='on'?'<button class="btn sm" data-oa="ftest">تجربة</button>':'')+'</div><small>افتح الصفحة دي على موبايل المصنع وفعّلها مرة واحدة.</small></section>'})();
 }
 async function saveSet(){
   const {$,S,wr,toast,hashPin,newTopic,uid}=T();
@@ -320,7 +327,7 @@ async function saveSet(){
   let pinHash=(O.cfg&&O.cfg.pinHash)||null;
   if(pin)pinHash=await hashPin('factory',pin);
   if($('#f-clr')&&$('#f-clr').checked&&!pin)pinHash=null;
-  const data={cats:cs.filter(c=>c.items.length),flavors:fl,factoryTopic:(O.cfg&&O.cfg.factoryTopic)||newTopic().replace('tidy-','tidy-fac-'),pinHash,updatedAt:Date.now()};
+  const data={cats:cs.filter(c=>c.items.length),flavors:fl,pinHash,updatedAt:Date.now()};
   const b=$('#o-save');if(b)b.disabled=true;
   if(await wr(()=>S.db.doc('config/orders').set(data))){err('');O.cfg=Object.assign({},O.cfg,data);O.draft=null;toast('اتحفظ ✅');T().adminBody()}else if(b)b.disabled=false;
 }
@@ -416,6 +423,7 @@ document.addEventListener('click',async e=>{
     case 'osave':await saveSet();break;
     case 'otpl':ordTpl();break;
     case 'oup':{const f=$('#o-file');if(f)f.click()}break;
+    case 'fpush':factoryPushToggle();break;
     case 'ftest':push('🔔 تجربة: تنبيهات المصنع شغالة',{priority:3,tag:'bell'});toast('اتبعتت تجربة');break;
   }
 });

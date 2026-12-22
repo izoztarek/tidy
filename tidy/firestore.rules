@@ -205,6 +205,26 @@ service cloud.firestore {
         allow read, write: if isAdmin();
       }
 
+      // إشعارات Push: أي جهاز مفتوح عليه المحل بيكتب طلب إشعار، والسيرفر (Cloud Function) هو اللي بيبعته ويمسحه. مفيش قراءة من العميل
+      match /notify/{id} {
+        allow read: if false;
+        allow create: if (isAdmin() || dev()) && request.resource.data.keys().hasOnly(['to','title','msg','kind','hash','ts'])
+                      && request.resource.data.to in ['manager','factory']
+                      && request.resource.data.title is string && request.resource.data.title.size() < 80
+                      && request.resource.data.msg is string && request.resource.data.msg.size() < 400
+                      && request.resource.data.ts == request.time;
+        allow update, delete: if false;
+      }
+      // أجهزة الإشعارات: المدير أو الجهاز المربوط بيسجّل توكن جهازه، والمدير بس يشوفها ويمسحها
+      match /pushTokens/{id} {
+        allow read: if isAdmin();
+        allow create, update: if (isAdmin() || dev()) && request.resource.data.keys().hasOnly(['token','to','ua','ts'])
+                      && request.resource.data.to in ['manager','factory']
+                      && request.resource.data.token is string && request.resource.data.token.size() < 400
+                      && request.resource.data.ts == request.time;
+        allow delete: if isAdmin() || dev();
+      }
+
       // طلبات نواقص الأيس كريم: الفرع بيعمل طلب جديد، والمصنع/الفرع بيغيّروا الحالة بس (بالترتيب)، والمدير بس هو اللي يمسح
       match /orders/{id} {
         allow read: if canRead();

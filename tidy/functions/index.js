@@ -1,0 +1,112 @@
+/* Tidy — Cloud Functions (فيز 2): كود تأكيد الإيميل + إشعارات Push (FCM)
+   كل الدوال في me-central2 (نفس مكان قاعدة البيانات). */
+const { setGlobalOptions } = require('firebase-functions/v2');
+const { onCall, HttpsError } = require('firebase-functions/v2/https');
+const { onDocumentCreated } = require('firebase-functions/v2/firestore');
+const { defineSecret } = require('firebase-functions/params');
+const admin = require('firebase-admin');
+const crypto = require('crypto');
+
+admin.initializeApp();
+const db = admin.firestore();
+setGlobalOptions({ region: 'me-central2', maxInstances: 10 });
+
+const RESEND_KEY = defineSecret('RESEND_API_KEY');
+const FROM = 'Tidy <noreply@use-tidy.com>';
+const CODE_TTL = 10 * 60 * 1000;   // صلاحية الكود 10 دقايق
+const RESEND_GAP = 60 * 1000;      // مفيش كود جديد قبل دقيقة
+const MAX_PER_HOUR = 5;            // أقصى عدد أكواد في الساعة
+const MAX_TRIES = 5;               // أقصى محاولات للكود الواحد
+
+const hashCode = (uid, code) => crypto.createHash('sha256').update(uid + ':' + code + ':tidy-v1').digest('hex');
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function mailHtml(code) {
+  return '<!doctype html><html dir="rtl" lang="ar"><body style="margin:0;background:#f6f1e7;font-family:Tahoma,Arial,sans-serif">' +
+    '<div style="max-width:440px;margin:0 auto;padding:28px 18px"><div style="background:#fff;border:2px solid #1c1a17;border-radius:16px;padding:26px;text-align:center">' +
+    '<div style="font-size:22px;font-weight:800;margin-bottom:6px">Tidy</div>' +
+    '<p style="margin:0 0 14px;color:#1c1a17;font-size:16px">كود تأكيد إيميلك:</p>' +
+    '<div dir="ltr" style="font-size:36px;letter-spacing:8px;font-weight:800;background:#f6f1e7;border-radius:12px;padding:14px 8px">' + esc(code) + '</div>' +
+    '<p style="margin:16px 0 0;color:#6b6459;font-size:14px">الكود شغّال 10 دقايق. لو إنت مطلبتوش، تجاهل الإيميل ده.</p>' +
+    '</div></div></body></html>';
+}
+
+/* ===== 1) إرسال كود التأكيد ===== */
+exports.sendVerifyCode = onCall({ secrets: [RESEND_KEY], cors: true }, async (req) => {
+  if (!req.auth) throw new HttpsError('unauthenticated', 'سجّل دخول الأول.');
+  const uid = req.auth.uid;
+  const user = await admin.auth().getUser(uid);
+  if (!user.email) throw new HttpsError('failed-precondition', 'الحساب مفيهوش إيميل.');
+  if (user.emailVerified) return { already: true };
+
+  const ref = db.doc('verifyCodes/' + uid);
+  const now = Date.now();
+  const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+
+  await db.runTransaction(async (tx) => {
+    const s = await tx.get(ref);
+    const d = s.exists ? s.data() : {};
+    if (d.sentAt && now - d.sentAt < RESEND_GAP) throw new HttpsError('resource-exhausted', 'استنى دقيقة قبل ما تطلب كود جديد.');
+    const hourStart = d.hourStart && now - d.hourStart < 3600e3 ? d.hourStart : now;
+    const hourCount = hourStart === d.hourStart ? (d.hourCount || 0) : 0;
+    if (hourCount >= MAX_PER_HOUR) throw new HttpsError('resource-exhausted', 'طلبت أكواد كتير. جرّب بعد ساعة.');
+    tx.set(ref, { hash: hashCode(uid, code), exp: now + CODE_TTL, tries: 0, sentAt: now, hourStart, hourCount: hourCount + 1, email: user.email });
+  });
+
+  const r = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + RESEND_KEY.value(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: FROM, to: [user.email], subject: 'كود تأكيد إيميلك في Tidy: ' + code, html: mailHtml(code), text: 'كود تأكيد إيميلك في Tidy: ' + code + '\nالكود شغّال 10 دقايق.' })
+  });
+  if (!r.ok) {
+    await ref.delete().catch(() => {});
+    console.error('resend failed', r.status, await r.text().catch(() => ''));
+    throw new HttpsError('unavailable', 'مقدرناش نبعت الإيميل. جرّب تاني بعد شوية.');
+  }
+  return { sent: true };
+});
+
+/* ===== 2) فحص الكود وتأكيد الإيميل ===== */
+exports.checkVerifyCode = onCall({ cors: true }, async (req) => {
+  if (!req.auth) throw new HttpsError('unauthenticated', 'سجّل دخول الأول.');
+  const uid = req.auth.uid;
+  const code = String((req.data && req.data.code) || '').trim();
+  if (!/^\d{6}$/.test(code)) throw new HttpsError('invalid-argument', 'اكتب الكود (6 أرقام).');
+  const ref = db.doc('verifyCodes/' + uid);
+  const result = await db.runTransaction(async (tx) => {
+    const s = await tx.get(ref);
+    if (!s.exists) return 'none';
+    const d = s.data();
+    if (Date.now() > d.exp) { tx.delete(ref); return 'expired'; }
+    if (d.tries >= MAX_TRIES) { tx.delete(ref); return 'locked'; }
+    const a = Buffer.from(hashCode(uid, code)), b = Buffer.from(d.hash);
+    if (a.length === b.length && crypto.timingSafeEqual(a, b)) { tx.delete(ref); return 'ok'; }
+    tx.update(ref, { tries: d.tries + 1 });
+    return 'bad';
+  });
+  if (result === 'ok') { await admin.auth().updateUser(uid, { emailVerified: true }); return { verified: true }; }
+  const msg = { none: 'اطلب كود جديد الأول.', expired: 'الكود انتهت صلاحيته. اطلب كود جديد.', locked: 'محاولات كتير. اطلب كود جديد.', bad: 'الكود غلط. راجعه وجرّب تاني.' }[result];
+  throw new HttpsError('permission-denied', msg);
+});
+
+/* ===== 3) إشعارات Push =====
+   العميل بيكتب مستند في tenants/{tid}/notify (to = manager | factory)، والدالة بتبعته لكل أجهزة النوع ده المسجّلة في pushTokens. */
+exports.sendNotify = onDocumentCreated('tenants/{tid}/notify/{id}', async (event) => {
+  const snap = event.data; if (!snap) return;
+  const n = snap.data(), tid = event.params.tid;
+  const to = n.to === 'factory' ? 'factory' : 'manager';
+  const tk = await db.collection('tenants/' + tid + '/pushTokens').where('to', '==', to).get();
+  if (tk.empty) { await snap.ref.delete().catch(() => {}); return; }
+  const tokens = tk.docs.map(d => d.data().token).filter(Boolean);
+  const link = '/tidy/run/?t=' + encodeURIComponent(tid) + (n.hash ? '#' + String(n.hash).replace(/[^a-z]/g, '') : '');
+  const res = await admin.messaging().sendEachForMulticast({
+    tokens,
+    data: { title: String(n.title || 'Tidy').slice(0, 80), body: String(n.msg || '').slice(0, 300), link, tag: String(n.kind || 'tidy') },
+    webpush: { headers: { Urgency: 'high', TTL: '3600' } }
+  });
+  /* نشيل التوكنز الميتة */
+  const dead = [];
+  res.responses.forEach((r, i) => { if (!r.success && r.error && /registration-token-not-registered|invalid-argument|invalid-registration/.test(r.error.code || '')) dead.push(tk.docs[i].ref.delete()); });
+  await Promise.all(dead);
+  await snap.ref.delete().catch(() => {});
+});
