@@ -2,7 +2,6 @@
    كل الدوال في europe-west1 (me-central2 مش مدعومة للدوال في المشروع). */
 const { setGlobalOptions } = require('firebase-functions/v2');
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
-const { onDocumentCreated } = require('firebase-functions/v2/firestore');
 const { defineSecret } = require('firebase-functions/params');
 const admin = require('firebase-admin');
 const crypto = require('crypto');
@@ -91,22 +90,31 @@ exports.checkVerifyCode = onCall({ cors: true }, async (req) => {
 
 /* ===== 3) إشعارات Push =====
    العميل بيكتب مستند في tenants/{tid}/notify (to = manager | factory)، والدالة بتبعته لكل أجهزة النوع ده المسجّلة في pushTokens. */
-exports.sendNotify = onDocumentCreated('tenants/{tid}/notify/{id}', async (event) => {
-  const snap = event.data; if (!snap) return;
-  const n = snap.data(), tid = event.params.tid;
-  const to = n.to === 'factory' ? 'factory' : 'manager';
+/* بدل trigger على Firestore (مش متاح في me-central2): التطبيق بينادي الدالة دي مباشرة.
+   بنتأكد إن المنادي عضو في المحل أو تابلت مربوط بيه، وبعدين نبعت FCM لأجهزة (manager | factory). */
+exports.sendPush = onCall({ maxInstances: 10 }, async (req) => {
+  if (!req.auth) throw new HttpsError('unauthenticated', 'لازم تسجل دخول');
+  const d = req.data || {};
+  const tid = String(d.tid || '');
+  if (!/^[A-Za-z0-9_-]{3,60}$/.test(tid)) throw new HttpsError('invalid-argument', 'محل غير صحيح');
+  const uid = req.auth.uid;
+  const [m, v] = await Promise.all([
+    db.doc('tenants/' + tid + '/members/' + uid).get(),
+    db.doc('tenants/' + tid + '/dauth/' + uid).get()
+  ]);
+  if (!m.exists && !v.exists) throw new HttpsError('permission-denied', 'مش مسموح');
+  const to = d.to === 'factory' ? 'factory' : 'manager';
   const tk = await db.collection('tenants/' + tid + '/pushTokens').where('to', '==', to).get();
-  if (tk.empty) { await snap.ref.delete().catch(() => {}); return; }
-  const tokens = tk.docs.map(d => d.data().token).filter(Boolean);
-  const link = '/tidy/run/?t=' + encodeURIComponent(tid) + (n.hash ? '#' + String(n.hash).replace(/[^a-z]/g, '') : '');
+  if (tk.empty) return { sent: 0 };
+  const tokens = tk.docs.map(x => x.data().token).filter(Boolean);
+  const link = '/tidy/run/?t=' + encodeURIComponent(tid) + (d.hash ? '#' + String(d.hash).replace(/[^a-z]/g, '') : '');
   const res = await admin.messaging().sendEachForMulticast({
     tokens,
-    data: { title: String(n.title || 'Tidy').slice(0, 80), body: String(n.msg || '').slice(0, 300), link, tag: String(n.kind || 'tidy') },
+    data: { title: String(d.title || 'Tidy').slice(0, 80), body: String(d.msg || '').slice(0, 300), link, tag: String(d.kind || 'tidy').slice(0, 30) },
     webpush: { headers: { Urgency: 'high', TTL: '3600' } }
   });
-  /* نشيل التوكنز الميتة */
   const dead = [];
   res.responses.forEach((r, i) => { if (!r.success && r.error && /registration-token-not-registered|invalid-argument|invalid-registration/.test(r.error.code || '')) dead.push(tk.docs[i].ref.delete()); });
   await Promise.all(dead);
-  await snap.ref.delete().catch(() => {});
+  return { sent: res.successCount };
 });

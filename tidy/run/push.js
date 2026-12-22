@@ -1,4 +1,4 @@
-/* Tidy run: إشعارات Push حقيقية (FCM) بدل ntfy. الجهاز بيسجّل توكن، والسيرفر بيبعت لما التطبيق يكتب مستند في notify */
+/* Tidy run: إشعارات Push حقيقية (FCM) بدل ntfy. الجهاز بيسجّل توكن، والسيرفر بيبعت لما التطبيق ينادي الدالة sendPush */
 (function(){
   var LK='tidyrun.push.';
   function ok(){return 'serviceWorker' in navigator&&'Notification' in window&&'PushManager' in window&&window.firebase&&firebase.messaging&&(function(){try{return firebase.messaging.isSupported()}catch(e){return false}})()}
@@ -39,9 +39,10 @@
     /* بيطلب من السيرفر يبعت إشعار لكل أجهزة (manager | factory). مفيش خطأ بيوقف الشغل لو فشل */
     notify:function(db,to,title,msg,kind,hash){
       try{
-        var d={to:to,title:String(title||'Tidy').slice(0,79),msg:String(msg||'').slice(0,399),kind:kind||'tidy',ts:firebase.firestore.FieldValue.serverTimestamp()};
-        if(hash)d.hash=hash;
-        return db.collection('notify').add(d).catch(function(){});
+        var t='';try{t=new URLSearchParams(location.search).get('t')||''}catch(e){}
+        if(!t||!firebase.functions)return Promise.resolve();
+        var f=firebase.app().functions('europe-west1').httpsCallable('sendPush');
+        return f({tid:t,to:to,title:String(title||'Tidy').slice(0,79),msg:String(msg||'').slice(0,399),kind:kind||'tidy',hash:hash||''}).catch(function(){});
       }catch(e){return Promise.resolve()}
     },
     errText:function(e){
