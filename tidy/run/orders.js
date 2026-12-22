@@ -80,7 +80,12 @@ function sub(){
 }
 function refresh(){
   const t=T();if(!t)return;const {S,$,adminBody}=t;
-  if(S.view==='order'||S.view==='factory')render();
+  if(S.view==='order'||S.view==='factory'){
+    /* لو بتكتب في حقل (بحث، ملاحظة، اسم) وجه تحديث بيانات: ما نعيدش رسم الصفحة (بيقفل الكيبورد ويفتحه ورا بعض). بنأجّلها لحد ما تخرج من الحقل. */
+    const a=document.activeElement;
+    if(a&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&!/^(checkbox|radio|button|submit|file)$/.test(a.type||'')){O.pend=true;return}
+    render();
+  }
   else if(S.view==='admin'&&$('#abody')){const ac=document.activeElement;if(ac&&ac.closest&&ac.closest('#abody')&&/INPUT|SELECT|TEXTAREA/.test(ac.tagName)&&!/^(checkbox|radio|button)$/.test(ac.type||''))return;if(S.tab==='orders')adminBody();else if(S.tab==='oset'&&!O.draft)adminBody()}
 }
 function push(msg,o){
@@ -440,6 +445,7 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{if(e.target.id==='o-urg')O.urgent=e.target.checked;if(e.target.id==='o-file'){const f=e.target.files&&e.target.files[0];if(f)ordUp(f);e.target.value=''}});
 document.addEventListener('pointerdown',()=>{const {S}=T();if(S&&S.view==='factory')unlock()},true);
 document.addEventListener('pointerdown',()=>{O.last=Date.now()},true);
+document.addEventListener('focusout',()=>setTimeout(()=>{const a=document.activeElement;if(O.pend&&!(a&&/^(INPUT|TEXTAREA)$/.test(a.tagName))){O.pend=false;refresh()}},350));
 setInterval(()=>{const {S}=T()||{};if(S&&S.view==='order'&&O.who&&Date.now()-O.last>4*60000){resetWho();render()}},20000);
 setInterval(()=>{const {S,$}=T()||{};if(S&&S.view==='factory'&&!document.hidden&&!(document.activeElement&&document.activeElement.id==='f-pin'))render()},60000);
 

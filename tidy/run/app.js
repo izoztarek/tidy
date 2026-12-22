@@ -1557,9 +1557,10 @@ async function devCheck(u){
 /* اشتراكات البيانات: بتبدأ بس لما يكون فيه وصول (مدير أو تابلت مربوط) */
 function startData(){
   if(S.dataOn)return;S.dataOn=true;
-  if(window.TIDY)window.TIDY.init(S.db.__real,()=>{if((S.view==='admin'||S.view==='kiosk')&&!document.querySelector('#modal .sheet'))render()});
+  if(window.TIDY)window.TIDY.init(S.db.__real,()=>{if((S.view==='admin'||S.view==='kiosk')&&!document.querySelector('#modal .sheet')){if(S.view==='admin'&&typingNow()){S.pendInval=true;return}render()}});
   S.db.doc('config/main').onSnapshot(s=>{S.cfg=s.exists?s.data():null;S.loaded.cfg=true;S.cfgErr='';
     if(S.view==='admin'&&S.tab==='settings'&&S.cfg&&$('#abody'))return;
+    if(S.view==='admin'&&S.cfg&&$('#abody')&&typingNow()){S.pendInval=true;return}
     render()},e=>{S.loaded.cfg=true;S.cfgErr=(e&&e.code==='permission-denied')?'مفيش صلاحية قراءة. لازم تنشر قواعد Firestore (ملف firestore.rules) من خطوات README.':'مفيش اتصال بقاعدة البيانات. اتأكد من النت.';render()});
   S.db.doc('config/closed').onSnapshot(s=>{S.closed=new Set((s.exists&&s.data().days)||[]);inval('att');if(S.view==='admin'&&S.tab==='settings'&&$('#closedbox'))$('#closedbox').innerHTML=closedInner()},()=>{});
   S.db.collection('staff').onSnapshot(q=>{S.staff=mapDocs(q);S.loaded.staff=true;inval('staff')},()=>{});
