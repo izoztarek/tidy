@@ -303,7 +303,7 @@ function billView(t,sg){
 }
 
 /* ---------- أفعال ---------- */
-function setErr(m,id){var e=document.getElementById(id||'aerr');if(e)e.textContent=m||'';S.msg=''}
+function setErr(m,id){var e=document.getElementById(id||'aerr');if(e){e.textContent=m||'';if(m){try{e.scrollIntoView({block:'center',behavior:'smooth'})}catch(x){}}}S.msg=''}
 function val(id){var e=document.getElementById(id);return e?e.value:''}
 function arabicAuthErr(c){
   return c==='auth/email-already-in-use'?'الإيميل ده مسجل قبل كده. جرّب "دخول".':
@@ -341,7 +341,7 @@ function doSignup(){
       try{localStorage.setItem('tidy.pend',JSON.stringify({kind:'owner',shop:shop,name:name,phone:phone,em:em,plan:plan,biz:biz,slug:slug}))}catch(e){}
       try{sendCode().catch(function(){})}catch(e){}
       S.busy=false;S.signing=false;S.ready=false;render();loadTenant(cr.user);
-    }).catch(function(e){S.busy=false;S.signing=false;S.ready=true;setErr(arabicAuthErr(e&&e.code||''));render()});
+    }).catch(function(e){S.busy=false;S.signing=false;S.ready=true;setErr(arabicAuthErr(e&&e.code||''))});
   },function(){S.busy=false;setErr('مقدرناش نتأكد من اسم الرابط. اتأكد من النت وجرّب تاني.')});
 }
 function doJoin(){
@@ -355,7 +355,7 @@ function doJoin(){
     try{localStorage.setItem('tidy.pend',JSON.stringify({kind:'join',em:em}))}catch(e){}
     try{sendCode().catch(function(){})}catch(e){}
     S.busy=false;S.signing=false;S.ready=false;render();loadTenant(cr.user);
-  }).catch(function(e){S.busy=false;S.signing=false;S.ready=true;setErr(arabicAuthErr(e&&e.code||''));render()});
+  }).catch(function(e){S.busy=false;S.signing=false;S.ready=true;setErr(arabicAuthErr(e&&e.code||''))});
 }
 function getPend(){try{return JSON.parse(localStorage.getItem('tidy.pend')||'null')}catch(e){return null}}
 function clearPend(){try{localStorage.removeItem('tidy.pend')}catch(e){}}
