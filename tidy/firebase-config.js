@@ -9,4 +9,4 @@ window.TIDY_FIREBASE = {
 };
 
 // مفتاح Web Push (VAPID) العام لإشعارات FCM. بيتولّد من Firebase Console ← Project settings ← Cloud Messaging ← Web Push certificates
-window.TIDY_VAPID = '';
+window.TIDY_VAPID = 'BBnmCjrrFghSPzvktdZ3EgEB6-Otylx8n_dZ3ju085RfJPWvVyDIdcWoDIczhcY1W1qK6xFtaWkIdbuXmJFzmy4';
