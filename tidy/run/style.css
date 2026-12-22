@@ -818,7 +818,7 @@ html[dir="ltr"] .stp-b svg{transform:scaleX(-1)}
   --bd:#1B1416; --line:#D9C7A8;
   --accent:#F28C82; --accent-ink:#1B1416; --accent-soft:#FFE6A3; --acc-t:#9E3E36;
   --nect:#F28C82; --peach:#FFC93C; --mint:#8FD6B5; --lagune:#7FB8D8; --lime:#FFC93C; --bubble:#B9B4F5; --lav:#B9B4F5;
-  --ok:#1F5C46; --ok-bg:#BFE8D3; --warn:#6B4300; --warn-bg:#FFE08A; --bad:#9B2F27; --bad-bg:#F9B8B0;
+  --ok:#1F5C46; --ok-bg:#BFE8D3; --warn:#6B4300; --warn-bg:#FFE08A; --bad:#8C2820; --bad-bg:#F9B8B0;
   --edge:#1B1416; --edge-ink:#1B1416;
   --card-shadow:none; --pop:3px 3px 0 var(--bd);
   --r-s:10px;--r-m:12px;--r-l:16px;
@@ -1238,3 +1238,6 @@ html:not(.ios) body.kbd .dk svg,html:not(.ios) body.kbd .nv svg{animation:none!i
 html:not(.ios) body.kbd .cartbar{position:static;box-shadow:none}
 html:not(.ios) body.kbd input[type=search]{-webkit-appearance:none;appearance:none}
 @media (max-width:899px){html:not(.ios) body.kbd{overflow-anchor:none}}
+
+/* v143: صف الـ checkbox يبقى 44px على الأقل للمس (WCAG 2.5.8 / HIG) */
+label.f:has(>input[type=checkbox]){min-height:44px}

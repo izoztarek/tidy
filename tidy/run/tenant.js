@@ -13,7 +13,7 @@ try{var ml=document.querySelector('link[rel=manifest]');if(ml){var base=location
   var mf={name:'Tidy',short_name:'Tidy',description:'تطبيق المحل على Tidy',lang:'ar',dir:'rtl',start_url:location.pathname+'?t='+encodeURIComponent(tid),scope:base,display:'standalone',background_color:'#FCF6EC',theme_color:'#FCF6EC',
     icons:[{src:base+'icon-192.png',sizes:'192x192',type:'image/png'},{src:base+'icon-512.png',sizes:'512x512',type:'image/png'},{src:base+'icon-maskable-512.png',sizes:'512x512',type:'image/png',purpose:'maskable'}]};
   ml.href=URL.createObjectURL(new Blob([JSON.stringify(mf)],{type:'application/manifest+json'}))}}catch(e){}
-var stl=document.createElement('style');stl.textContent='@media (max-width:820px){.tidy-acct{display:none!important}}:root{--tb:calc(12px + env(safe-area-inset-bottom,0px))}@media (max-width:899px){:root{--tb:calc(84px + env(safe-area-inset-bottom,0px))}}';document.head.appendChild(stl);
+var stl=document.createElement('style');stl.textContent='@media (max-width:820px){.tidy-acct{display:none!important}}:root{--tb:calc(12px + env(safe-area-inset-bottom,0px))}@media (max-width:899px){:root{--tbpad:0px!important}#tidybar{position:static!important;display:block!important;width:fit-content!important;max-width:calc(100% - 32px)!important;margin:8px 16px 0!important;padding:11px 16px!important;box-shadow:2px 2px 0 #1B1416!important}}';document.head.appendChild(stl);
 var TD=window.TIDY={tid:tid,tenant:null,unsub:null,onChange:null};
 function ms(v){return v&&v.toMillis?v.toMillis():(typeof v==='number'?v:0)}
 function tEnd(t){return t.trialEnds?ms(t.trialEnds):ms(t.trialStart)+TRIAL*DAY}
@@ -66,7 +66,7 @@ function bar(){
   else if(s.k==='grace'){txt='انتهى اشتراكك · باقي '+s.left+' يوم سماح';warn=true}
   else if(s.k==='active'&&s.left!=null&&s.left<=5){txt='الاشتراك بينتهي بعد '+s.left+' يوم';warn=true}
   if(!txt){if(el)el.remove();document.documentElement.style.removeProperty('--tbpad');return}
-  if(!el){el=document.createElement('a');el.id='tidybar';el.href='../app/?tab=bill';el.addEventListener('click',function(ev){var h={handled:false};try{window.dispatchEvent(new CustomEvent('tidy:open-acct',{detail:h}))}catch(e){}if(h.handled)ev.preventDefault()});document.body.appendChild(el)}
+  if(!el){el=document.createElement('a');el.id='tidybar';el.href='../app/?tab=bill';el.addEventListener('click',function(ev){var h={handled:false};try{window.dispatchEvent(new CustomEvent('tidy:open-acct',{detail:h}))}catch(e){}if(h.handled)ev.preventDefault()});document.body.insertBefore(el,document.body.firstChild)}
   document.documentElement.style.setProperty('--tbpad','64px');
   el.style.cssText='position:fixed;z-index:45;bottom:var(--tb,12px);inset-inline-end:16px;padding:8px 14px;border:2.5px solid #1B1416;border-radius:999px;font:600 13px Readex Pro,system-ui,sans-serif;color:#1B1416;text-decoration:none;box-shadow:3px 3px 0 #1B1416;background:'+(warn?'#F9B8B0':'#FFE08A');
   el.textContent=txt;

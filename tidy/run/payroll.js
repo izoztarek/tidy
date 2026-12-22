@@ -364,7 +364,7 @@ document.addEventListener('click',async e=>{
     }break;
     case 'delitem':{const di=el.dataset.id;await wr(()=>S.db.doc(di.indexOf('cr:')===0?'credits/'+di.slice(3):'payitems/'+di).delete());break}
     case 'lock':{
-      if(P.sure!=='lock'){P.sure='lock';el.textContent='دوس تاني للتأكيد';break}
+      if(P.sure!=='lock'){P.sure='lock';el.textContent='اقفل الشهر؟ دوس تاني (تقدر تفتحه بعدين)';break}
       P.sure=null;const rs=rows().map(r=>({id:r.id,name:r.name,branch:r.branch||'',salary:r.salary,base:r.base,day:r.day,hour:r.hour,lines:r.lines,warns:r.warns||[],net:r.net,late:r.late,absent:r.absent,forgot:r.forgot,adv:r.adv,short:r.short,pen:r.pen,ot:r.ot,bonus:r.bonus,cover:r.cover,cnt:r.cnt}));
       const old=P.months[P.month]||{};
       if(await wr(()=>S.db.doc('paymonths/'+P.month).set({locked:true,lockedAt:Date.now(),by:(S.fbUser&&S.fbUser.email)||'',rows:rs,paid:old.paid||{}})))toast('الشهر اتقفل');

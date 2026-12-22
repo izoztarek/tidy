@@ -45,10 +45,10 @@ function tab(){
   const exp=dr.rows.filter(x=>x.status!=='off'&&x.status!=='future'&&!x.st.orphan).length,pr=c.in+c.done,pc=exp?Math.round(pr/exp*100):0;
   const h=new Date().getHours();
   const card=x=>'<article class="item"><div class="who" style="flex:1 1 220px"><div><b>'+x.title+'</b><small>'+x.note+'</small></div></div><div class="st"><span class="pill '+x.lvl+'">'+(x.lvl==='bad'?'مهم':'انتبه')+'</span>'+x.acts+'</div></article>';
-  return (window.TIDY?window.TIDY.linkCard(S.staff||[]):'')+
-    '<section class="kpis"><div class="kpi-main"><div class="ring" style="--p:'+pc+'"><b class="num">'+pc+'%</b></div><div><b>الحضور النهارده</b><small class="muted">'+pr+' من '+exp+' موظف متوقع</small></div></div>'+
+  return '<section class="kpis"><div class="kpi-main"><div class="ring" style="--p:'+pc+'"><b class="num">'+pc+'%</b></div><div><b>الحضور النهارده</b><small class="muted">'+pr+' من '+exp+' موظف متوقع</small></div></div>'+
     t.tilesHtml(c,S.today,'all')+'</section>'+
     '<section class="sec"><h3>محتاج قرارك دلوقتي</h3>'+(list.length?'<div class="list">'+list.map(card).join('')+'</div>':'<div class="best"><span class="star">✓</span><div><b>كله تمام</b><span>مفيش حاجة محتاجة تتدخل فيها دلوقتي.</span></div></div>')+'</section>'+
+    (window.TIDY?window.TIDY.linkCard(S.staff||[]):'')+
     '<section class="sec"><h3>بسرعة</h3><div class="actions">'+
     '<button class="btn pri" data-act="rec-new">+ تسجيل حضور يدوي</button><button class="btn" data-xa="fin-open">+ بند مالي (سلفة/مكافأة/خصم)</button>'+
     '<button class="btn" data-act="tab" data-t="report">تقرير الحضور</button><button class="btn" data-act="tab" data-t="stock">المخزون</button></div></section>';
