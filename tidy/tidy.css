@@ -84,3 +84,7 @@ img,svg{-webkit-user-drag:none}
 
 /* أيقونات: مش هدف للماوس، فالـhover بيفضل ثابت على الزرار (ضد الرعشة). أي حركة تتعمل على الأيقونة نفسها، مش على الزرار. */
 button svg,a svg,.btn svg{pointer-events:none}
+
+/* v3 premium: تنعيم الخط واختيار النص بلون الهوية */
+body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+::selection{background:#FFC93C;color:#1B1416}

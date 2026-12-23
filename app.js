@@ -131,3 +131,10 @@ if(cf){
   setWaLive();
 }
 })();
+
+/* v3: ظهور هادي للأقسام تحت الشاشة. بيتعطّل مع reduced-motion، وأي فشل بيسيب الصفحة ظاهرة. */
+(function(){try{if(!('IntersectionObserver' in window)||(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches))return;
+var vh=window.innerHeight,els=[].slice.call(document.querySelectorAll('main>section'));
+var io=new IntersectionObserver(function(en){en.forEach(function(x){if(x.isIntersecting){x.target.classList.add('rv-in');io.unobserve(x.target)}})},{rootMargin:'0px 0px -6% 0px'});
+els.forEach(function(e){if(e.getBoundingClientRect().top>vh*0.92){e.classList.add('rv');io.observe(e)}});
+setTimeout(function(){els.forEach(function(e){e.classList.add('rv-in')})},6000)}catch(e){}})();

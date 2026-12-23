@@ -1367,3 +1367,7 @@ label.f:has(>input[type=checkbox]){min-height:44px}
 .sgrp[open]>summary:hover{background:color-mix(in srgb,var(--mint,#8FD6B5) 82%,#fff)}
 .sgrp .sg-s{color:var(--muted)}
 .sgrp[open] .sg-s{color:var(--ink)}
+/* v149 premium: تنعيم الخط، أرقام بعرض ثابت في الجداول والعدّادات، واختيار النص بلون الهوية */
+body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+::selection{background:var(--yellow,#FFC93C);color:#1B1416}
+.content table,.content .pill,.content b,.dh,.dh-k{font-variant-numeric:tabular-nums}
