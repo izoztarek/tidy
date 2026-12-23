@@ -75,3 +75,29 @@ img,svg{-webkit-user-drag:none}
 
 /* أيقونات: مش هدف للماوس، فالـhover بيفضل ثابت على الزرار (ضد الرعشة). أي حركة تتعمل على الأيقونة نفسها، مش على الزرار. */
 button svg,a svg,.btn svg{pointer-events:none}
+
+/* Premium: الهيرو بكارت المنتج + شريط الأقسام (إضافات فقط، الألوان والخطوط هي هي) */
+.hl{display:inline-block;background:var(--mint);border:2.5px solid var(--ink);border-radius:14px;padding:0 16px;transform:rotate(-1.5deg);margin-block:4px}
+.hc{position:relative;background:var(--card);border:3px solid var(--ink);border-radius:22px;box-shadow:10px 10px 0 var(--ink);padding:22px;display:flex;flex-direction:column;gap:16px;margin:30px 10px 10px 0}
+.hc-d1{position:absolute;top:-34px;inset-inline-start:14px;width:76px;height:76px;border-radius:50%;background:var(--coral);border:2.5px solid var(--ink);box-shadow:4px 4px 0 var(--ink)}
+.hc-d2{position:absolute;top:-16px;inset-inline-start:100px;width:32px;height:32px;border-radius:50%;background:var(--yellow);border:2.5px solid var(--ink)}
+.hc-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;padding-top:22px}
+.hc-top>div{display:flex;flex-direction:column}
+.hc-top span:not(.pill){font-size:14px;color:var(--muted)}
+.hc-t{font-family:'Baloo Bhaijaan 2',sans-serif;font-size:28px;line-height:1.2}
+.hc-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px}
+.hc-g>div{border:2.5px solid var(--ink);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;min-width:0}
+.hc-g span{font-size:13px;font-weight:600}
+.hc-g b{font-family:'Baloo Bhaijaan 2',sans-serif;font-size:28px;line-height:1.2}
+.hc-b{display:flex;gap:12px;flex-wrap:wrap}
+.hc-al{flex:1.2 1 200px;min-width:0;display:flex;flex-direction:column;gap:8px}
+.hc-al>div{border:2px solid var(--ink);border-radius:10px;padding:8px 12px;font-size:14px;font-weight:500}
+.hc-t2{font-family:'Baloo Bhaijaan 2',sans-serif;font-size:19px;line-height:1.3}
+.hc-pay{flex:1 1 190px;min-width:0;background:var(--ink);color:var(--bg);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.hc-pay p{display:flex;justify-content:space-between;font-size:14px;color:var(--bg)}
+.hc-pay .tt{border-top:2px solid var(--bg);padding-top:8px}
+.hc-pay .tt b{font-family:'Baloo Bhaijaan 2',sans-serif;font-size:24px;line-height:1.2}
+.hc small{font-size:12.5px;color:var(--muted)}
+.chs{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;padding-block:4px 12px}
+.chs .pill{font-size:15px;padding:6px 18px}
+@media (max-width:560px){.hc{box-shadow:6px 6px 0 var(--ink);margin-inline:0 6px}}
