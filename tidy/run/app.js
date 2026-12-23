@@ -862,6 +862,10 @@ function tabMirror(){
 }
 
 /* مربعات الأعداد (جوه/خلصوا/متأخرين/غايبين): بتتضغط وتفتح قايمة بسيطة بالأسماء */
+const TFLT={in:x=>x.status==='in',done:x=>x.status==='done',late:x=>x.rs[0]&&x.rs[0].lateMin>0,absent:x=>x.status==='absent'};
+function stChips(cur,c){
+  return '<div class="chips" role="group" aria-label="الحالة">'+[['all','الكل',''],['in','جوه',c.in],['late','متأخرين',c.late],['absent','غايبين',c.absent],['done','خلصوا',c.done]].map(f=>'<button class="chip" data-act="t-flt" data-f="'+f[0]+'" aria-pressed="'+(cur===f[0])+'">'+f[1]+(f[2]!==''?' <span class="cn">'+f[2]+'</span>':'')+'</button>').join('')+'</div>';
+}
 function tilesHtml(c,k,br){
   const b=(cls,key,n,txt)=>'<button type="button" class="stat '+cls+'" data-act="tl" data-k="'+key+'" data-d="'+esc(k)+'" data-b="'+esc(br||'all')+'"><b class="num">'+n+'</b><span>'+txt+'</span></button>';
   return '<div class="tiles">'+b('ok','in',c.in,'جوه دلوقتي')+b('','done',c.done,'خلصوا')+b('warn','late',c.late,'متأخرين')+b('bad','absent',c.absent,'غايبين')+'</div>';
@@ -881,11 +885,11 @@ function tabToday(){
   return '<div class="ctrl stp-row">'+dayStepper(k)+'</div><div class="ctrl tools3">'+
     '<button class="btn sm" data-act="swap-open">تبديل شيفت</button><button class="btn sm" data-xa="fin-open">+ بند مالي</button><button class="btn sm pri" data-act="rec-new">+ تسجيل يدوي</button></div>'+
     (function(){const fl=forgotList();return fl.length?'<div class="best" style="background:var(--warn-bg,#F3E6C3);color:inherit"><b>'+fl.length+' تسجيل حضور من غير انصراف</b><small class="muted">'+fl.slice(0,5).map(r=>esc(r.name)+' ('+esc(r.date)+')').join('، ')+'</small><div class="actions">'+fl.slice(0,5).map(r=>'<button class="btn sm" data-act="rec-fix" data-id="'+esc(r.id)+'">اقفل '+esc(r.name.split(' ')[0])+' '+esc(r.date.slice(5))+'</button>').join('')+'</div></div>':''})()+
-    '<h2 style="font-size:1.3rem">'+esc(fmtDate(k))+'</h2>'+branchChips(S.adm.branch,'a-chip')+
+    '<h2 style="font-size:1.3rem">'+esc(fmtDate(k))+'</h2>'+branchChips(S.adm.branch,'a-chip')+(rows.length?stChips(S.adm.flt||'all',c):'')+
     (function(){const exp=rows.filter(x=>x.status!=='off'&&x.status!=='future').length,pr=c.in+c.done,pc=exp?Math.round(pr/exp*100):0;
       return '<section class="kpis"><div class="kpi-main"><div class="ring" style="--p:'+pc+'"><b class="num">'+pc+'%</b></div><div><b>نسبة الحضور</b><small class="muted">'+pr+' من '+exp+' موظف متوقع النهارده</small></div></div>'+
       tilesHtml(c,k,S.adm.branch)+'</section>'})()+
-    '<div class="list">'+(rows.length?rows.map(x=>{
+    '<div class="list">'+(rows.length?(S.adm.flt&&S.adm.flt!=='all'?rows.filter(TFLT[S.adm.flt]):rows).map(x=>{
       const st=x.st,rr=x.rs[0],sh=(rr&&shiftAt(rr.shiftId,k))||shiftOn(st,k),swNote=rr&&rr.shiftId&&rr.shiftId!==shiftIdOn(st,k)?'بدّل الشيفت':'';
       return '<article class="item"><div class="who"><span class="av">'+esc(Array.from(st.name)[0]||'؟')+'</span><div><b>'+esc(st.name)+'</b><small>'+
         esc([brName(st.branch),sh?sh.name+' '+fmtHM(sh.start):'',swapOf(st,k)?(swapOf(st,k).solo?'شيفت متغيّر لليوم':'تبديل مع '+swapOf(st,k).with):'',swNote].filter(Boolean).join(' · '))+'</small></div></div><div class="st">'+pill(x)+'</div><div class="tm">'+
@@ -893,7 +897,7 @@ function tabToday(){
           (r.outAt?'<small>'+fmtDur((r.outAt-r.inAt)/60000)+'</small>':'')+(r.lateMin>0?'<span class="pill warn">متأخر '+fmtDur(r.lateMin)+'</span>':'')+
           (r.manual?'<small>(يدوي)</small>':'')+permPill(r)+clockFlag(r)+'<button class="btn sm" data-act="rec-edit" data-id="'+esc(r.id)+'">تعديل</button></div>').join(''):
           (st.orphan?'':'<div><button class="btn sm" data-act="rec-new" data-staff="'+esc(st.id)+'">سجّل يدوي</button></div>'))+'</div></article>';
-    }).join(''):'<div class="empty">مفيش موظفين متسجلين لسه. ضيفهم من تبويب "الموظفين".</div>')+'</div>';
+    }).join('')||'<div class="empty">مفيش حد في الحالة دي دلوقتي. <button class="linkbtn" data-act="t-flt" data-f="all">شوف الكل</button></div>':'<div class="empty">مفيش موظفين متسجلين لسه. ضيفهم من تبويب "الموظفين".<div class="actions"><button class="btn pri" data-act="tab" data-t="staff">+ ضيف موظف</button></div></div>')+'</div>';
 }
 
 /* سجل تدقيق: كل تعديل/حذف/تسجيل يدوي من المدير بيتسجل (مين، إيه، قبل وبعد) */
@@ -1061,12 +1065,16 @@ function repPrint(){document.body.classList.add('printing-rep');setTimeout(()=>{
 
 /* staff */
 function tabStaff(){
-  const act=S.staff.filter(s=>s.active!==false),off=S.staff.filter(s=>s.active===false);
+  const fb=(S.cfg.branches||[]).length>1&&S.stfB&&S.stfB!=='all'?S.stfB:'all';
+  const inB=s=>fb==='all'||s.branch===fb;
+  const act=S.staff.filter(s=>s.active!==false&&inB(s)),off=S.staff.filter(s=>s.active===false&&inB(s));
+  let td={};try{dayRows(S.today,'all').rows.forEach(x=>{td[x.st.id]=x.status})}catch(e){}
+  const tp={in:'<span class="pill ok">جوه دلوقتي</span>',done:'<span class="pill">خلّص النهارده</span>',absent:'<span class="pill bad">غايب النهارده</span>',off:'<span class="pill">إجازة النهارده</span>'};
   const item=s=>{const sh=shiftOf(s.shift);return '<article class="item"><div class="who"><span class="av">'+esc(Array.from(s.name)[0]||'؟')+'</span><div><b>'+esc(s.name)+'</b><small>'+
-    esc([brName(s.branch),sh?sh.name:'',s.dayOff>=0?'إجازة '+DAYS[s.dayOff]:''].filter(Boolean).join(' · '))+'</small></div></div><button class="btn sm" data-act="staff-edit" data-id="'+esc(s.id)+'">تعديل</button></article>'}
+    esc([brName(s.branch),sh?sh.name:'',s.dayOff>=0?'إجازة '+DAYS[s.dayOff]:''].filter(Boolean).join(' · '))+'</small></div></div>'+(s.active!==false&&tp[td[s.id]]?'<div class="st">'+tp[td[s.id]]+'</div>':'')+'<button class="btn sm" data-act="staff-edit" data-id="'+esc(s.id)+'">تعديل</button></article>'}
   const over=inTenant()&&S.staff.length>staffLimit()?'<div class="best" style="background:var(--warn-bg,#F3E6C3);color:inherit;display:block"><b>عندك '+S.staff.length+' موظف وحد باقتك '+staffLimit()+'</b><small class="muted" style="display:block">محدش اتحذف ولا اتأثر، بس مش هتقدر تضيف موظف جديد غير لما ترقّي الباقة أو تحذف موظف مبقاش شغال.</small><div class="actions"><a class="btn sm pri" href="../app/?tab=bill">ترقية الباقة</a></div></div>':'';
   return over+'<div class="ctrl"><button class="btn pri" data-act="staff-new">+ موظف جديد</button><button class="btn" data-act="staff-bulk">إضافة كذا موظف مرة واحدة</button></div>'+
-    (window.ThrillsX&&act.length?window.ThrillsX.bestBox():'')+'<div class="list">'+(act.length?act.sort((a,b)=>a.name.localeCompare(b.name,'ar')).map(item).join(''):'<div class="empty">لسه مفيش موظفين. ضيف أول موظف.</div>')+'</div>'+
+    (window.ThrillsX&&S.staff.some(s=>s.active!==false)?window.ThrillsX.bestBox():'')+((S.cfg.branches||[]).length>1?branchChips(fb,'s-chip'):'')+'<div class="list">'+(act.length?act.sort((a,b)=>a.name.localeCompare(b.name,'ar')).map(item).join(''):'<div class="empty">لسه مفيش موظفين. ضيف أول موظف.</div>')+'</div>'+
     (off.length?'<h3>موقوفين</h3><div class="list">'+off.map(item).join('')+'</div>':'');
 }
 const dayOpts=sel=>'<option value="-1">مفيش</option>'+DAYS.map((d,i)=>'<option value="'+i+'"'+(sel===i?' selected':'')+'>'+d+'</option>').join('');
@@ -1415,6 +1423,8 @@ document.addEventListener('click',async e=>{
     case 'more':S.moreOpen=S.moreOpen===t.dataset.s?null:t.dataset.s;render();break;
     case 'tab':S.tab=t.dataset.t;try{if(S.adm.keep)localStorage.setItem('tidyrun.admTab',S.tab)}catch(x){}if(S.tab==='settings')S.draft=newDraft(S.cfg);if(S.tab==='oset'&&window.ThrillsOrders)window.ThrillsOrders.resetDraft();render();break;
     case 'a-chip':S.adm.branch=t.dataset.b;adminBody();break;
+    case 't-flt':S.adm.flt=t.dataset.f;adminBody();break;
+    case 's-chip':S.stfB=t.dataset.b;adminBody();break;
     case 'd-prev':S.adm.date=addDays(S.adm.date,-1);adminBody();break;
     case 'd-next':S.adm.date=addDays(S.adm.date,1);adminBody();break;
     case 'd-today':S.adm.date=S.today;adminBody();break;

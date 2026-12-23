@@ -1371,3 +1371,11 @@ label.f:has(>input[type=checkbox]){min-height:44px}
 body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 ::selection{background:var(--yellow,#FFC93C);color:#1B1416}
 .content table,.content .pill,.content b,.dh,.dh-k{font-variant-numeric:tabular-nums}
+/* v149 تفاعل: فلاتر الحالة، تايلات المخزون كفلاتر، وhover هادي على الصفوف (بدون حركة) */
+.chip .cn{display:inline-block;min-width:1.3em;margin-inline-start:4px;padding:0 6px;border-radius:999px;background:var(--surface2);border:1.5px solid var(--bd,#1B1416);font-size:.8em;line-height:1.5;text-align:center}
+.chip[aria-pressed="true"] .cn{background:var(--card,#FFFDF8)}
+button.stat{font:inherit;color:inherit;text-align:start;cursor:pointer;width:100%}
+button.stat[aria-pressed="true"]{outline:3px solid var(--bd,#1B1416);outline-offset:2px}
+.content .empty .actions{margin-top:12px;justify-content:center}
+@media (hover:hover){.content .list>.item:hover{background:var(--surface2)}button.stat:hover{background:var(--surface2)}}
+.staffst .st{margin-inline-start:auto}

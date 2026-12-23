@@ -132,10 +132,8 @@ function ensure(){sub();return K.ok.i&&K.ok.b}
 /* ---------- شاشات المدير ---------- */
 function top(){
   const s=summary();
-  return '<div class="tiles"><div class="stat"><b class="num">'+s.counted+'</b><span>خامة في المخزون</span></div>'+
-    '<div class="stat '+(s.low?'warn':'ok')+'"><b class="num">'+s.low+'</b><span>تحت الحد الأدنى</span></div>'+
-    '<div class="stat '+(s.soon?'warn':'ok')+'"><b class="num">'+s.soon+'</b><span>قربت تنتهي</span></div>'+
-    '<div class="stat '+(s.expired?'bad':'ok')+'"><b class="num">'+s.expired+'</b><span>منتهية</span></div></div>'+
+  const tl=(cls,f,n,txt)=>'<button type="button" class="stat '+cls+'" data-sk="f" data-f="'+f+'" aria-pressed="'+(K.f===f)+'"><b class="num">'+n+'</b><span>'+txt+'</span></button>';
+  return '<div class="tiles">'+tl('','all',s.counted,'خامة في المخزون')+tl(s.low?'warn':'ok','low',s.low,'تحت الحد الأدنى')+tl(s.soon?'warn':'ok','exp',s.soon,'قربت تنتهي')+tl(s.expired?'bad':'ok','exp',s.expired,'منتهية')+'</div>'+
     priceNote(items().filter(g=>onHand(g.id)>0).map(g=>g.id),'الهدر والجرد وأوامر الشراء');
 }
 function expPill(s){
