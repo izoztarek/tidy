@@ -304,8 +304,6 @@ async function creditGo(){
   if(ok){toast('اتسجّل ✓');await creditOpen(w.id)}else if(btn)btn.disabled=false;
 }
 
-/* ---------- نسخة احتياطية ---------- */
-const COLS=['credits','config','staff','attendance','alerts','closings','expenses','orders','ingredients','recipes','recipebook','costcfg','pay','payitems','paycfg','paymonths','acfg','swapreqs','leavereqs','pub','audit','inv_batches','inv_moves','inv_cfg'];
 function curTheme(){try{return localStorage.getItem('tidyrun.theme')==='dark'?'dark':'light'}catch(e){return 'light'}}
 function setTheme(v){try{localStorage.setItem('tidyrun.theme',v)}catch(e){}document.documentElement.setAttribute('data-theme',v);const m=document.querySelector('meta[name=theme-color]');if(m)m.content=v==='dark'?'#231C1A':'#FCF6EC'}
 function themeBox(){
@@ -313,26 +311,6 @@ function themeBox(){
   return '<section class="sec"><h3>المظهر</h3><small>الافتراضي فاتح. الاختيار بيتحفظ على الجهاز ده بس.</small>'+
     '<div class="chips" style="flex-wrap:wrap"><button class="chip" data-xa="theme" data-v="light" aria-pressed="'+(c==='light')+'">فاتح</button><button class="chip" data-xa="theme" data-v="dark" aria-pressed="'+(c==='dark')+'">داكن</button></div></section>';
 }
-function backupBox(){
-  return '<section class="sec"><h3>نسخة احتياطية</h3><small>بتنزّل ملف فيه كل بيانات النظام (الموظفين والحضور والمرتبات والطلبات والتقفيلات...). خد نسخة كل أسبوع واحتفظ بيها بعيد عن الموبايل.</small>'+
-    '<div class="actions"><button class="btn pri" data-xa="backup">نزّل نسخة احتياطية</button></div><div id="bk-st" class="muted"></div></section>';
-}
-async function backup(){
-  const t=T(),{S,toast}=t,st=document.getElementById('bk-st'),btn=document.querySelector('[data-xa=backup]');
-  if(btn)btn.disabled=true;const out={app:'tidy-run',exportedAt:new Date().toISOString(),data:{}};
-  const ser=v=>v&&typeof v==='object'?(typeof v.toMillis==='function'?{__ts:v.toMillis()}:Array.isArray(v)?v.map(ser):Object.fromEntries(Object.entries(v).map(([k,x])=>[k,ser(x)]))):v;
-  try{
-    for(let i=0;i<COLS.length;i++){
-      if(st)st.textContent='بيجمّع '+COLS[i]+' ('+(i+1)+'/'+COLS.length+')...';
-      try{const q=await S.db.collection(COLS[i]).get();out.data[COLS[i]]=q.docs.map(d=>({id:d.id,data:ser(d.data())}))}catch(e){out.data[COLS[i]]={error:String(e&&e.code||e)}}
-    }
-    const blob=new Blob([JSON.stringify(out)],{type:'application/json'}),a=document.createElement('a');
-    a.href=URL.createObjectURL(blob);a.download='tidy-backup-'+t.dkey(Date.now())+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
-    if(st)st.textContent='تمام، النسخة اتنزّلت.';toast('اتنزّلت النسخة الاحتياطية');
-  }catch(e){if(st)st.textContent='حصلت مشكلة، جرب تاني.'}
-  if(btn)btn.disabled=false;
-}
-
 /* ---------- من شاشة الكاشير: اختار اسمك + الرقم السري ---------- */
 function whoOpen(kind){
   const t=T(),{S,esc,openModal}=t;
@@ -374,9 +352,8 @@ document.addEventListener('click',async e=>{
     case 'best-set':await bestSet();break;
     case 'best-clear':await bestClear();break;
     case 'swap-cancel':await swapCancelReq(b.dataset.id);break;
-    case 'backup':await backup();break;
   }
 });
 
-window.ThrillsX={bestBox,pendingLeaves,leaveSub:lvSub,tabLedger,backupBox,themeBox,bestBanner,myRecord,whoOpen};
+window.ThrillsX={bestBox,pendingLeaves,leaveSub:lvSub,tabLedger,themeBox,bestBanner,myRecord,whoOpen};
 })();
