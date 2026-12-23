@@ -3,19 +3,30 @@
    لو الصورة مش موجودة أو ماتحمّلتش بيرجع الحرف الأول زي الأول. من غير أي حقول كتابة جديدة. */
 (function(){
   var LOOKS=['a','b','c','d'];
+  /* [الاسم، لون الخلفية]: لكل وظيفة 4 صور في avatars/<الوظيفة>-<a..d>.webp */
   var ROLES={
     barista:['باريستا','#F28C82'],chef:['شيف','#FFC93C'],cook:['طباخ','#8FD6B5'],delivery:['دليفري','#7FB8D8'],
     manager:['مدير','#B9B4F5'],cashier:['كاشير','#FFC93C'],waiter:['ويتر','#7FB8D8'],assistant:['مساعد','#8FD6B5'],
     hallmgr:['مدير صالة','#B9B4F5'],dessert:['صانع حلويات','#F28C82'],seller:['بائع','#FFC93C'],baker:['خبّاز','#F28C82'],
-    storekeeper:['أمين مخزن','#8FD6B5'],employee:['موظف','#B9B4F5']
+    storekeeper:['أمين مخزن','#8FD6B5'],employee:['موظف','#B9B4F5'],
+    headbarista:['هيد باريستا','#F28C82'],baristaassist:['مساعد باريستا','#FFC93C'],bartender:['بارتندر','#B9B4F5'],
+    steward:['ستيوارد','#8FD6B5'],cleaner:['عامل نظافة','#7FB8D8'],runner:['رانر','#8FD6B5'],
+    host:['مضيف استقبال','#F28C82'],captain:['كابتن صالة','#FFC93C'],supervisor:['مشرف شيفت','#B9B4F5'],
+    execchef:['شيف تنفيذي','#B9B4F5'],souschef:['سو شيف','#F28C82'],partiechef:['شيف قسم','#7FB8D8'],pizzaiolo:['بيتزا ميكر','#F28C82'],
+    commis:['مساعد شيف','#FFC93C'],grill:['شوّاي','#F28C82'],fry:['مسؤول القلاية','#FFC93C'],prep:['تحضير وتقطيع','#8FD6B5'],
+    pastrychef:['شيف حلويات','#FFC93C'],icecream:['صانع آيس كريم','#7FB8D8'],scooper:['بائع آيس كريم','#F28C82'],
+    headbaker:['رئيس خبّازين','#B9B4F5'],dough:['عجّان','#FFC93C'],bakeassist:['مساعد خبّاز','#8FD6B5'],
+    callorders:['موظف طلبات','#7FB8D8'],accountant:['محاسب','#B9B4F5'],admin:['إداري','#FFC93C'],
+    security:['أمن','#7FB8D8'],driver:['سواق','#8FD6B5'],maintenance:['صيانة','#FFC93C'],
+    merch:['مسؤول عرض بضاعة','#F28C82'],inventory:['مسؤول مخزون','#B9B4F5'],packer:['تغليف وتجهيز','#8FD6B5']
   };
   var LISTS={
-    'كافيه':['barista','cashier','waiter','manager','assistant'],
-    'مطعم':['chef','cook','waiter','cashier','delivery','hallmgr','manager'],
-    'آيس كريم / حلويات':['dessert','seller','cashier','delivery','manager'],
-    'مخبز':['baker','assistant','seller','delivery','manager'],
-    'محل تجزئة':['seller','cashier','storekeeper','delivery','manager'],
-    'أخرى':['employee','cashier','delivery','manager']
+    'كافيه':['headbarista','barista','baristaassist','bartender','cashier','waiter','runner','host','steward','cleaner','supervisor'],
+    'مطعم':['execchef','souschef','partiechef','chef','pizzaiolo','grill','fry','cook','commis','prep','steward','waiter','captain','runner','host','cashier','callorders','delivery','hallmgr','supervisor'],
+    'آيس كريم / حلويات':['pastrychef','icecream','dessert','scooper','seller','cashier','packer','steward','delivery','supervisor'],
+    'مخبز':['headbaker','baker','dough','bakeassist','seller','cashier','packer','delivery','supervisor'],
+    'محل تجزئة':['seller','cashier','merch','storekeeper','inventory','packer','delivery','supervisor'],
+    'أخرى':['employee','cashier','accountant','admin','security','cleaner','driver','maintenance','delivery','supervisor']
   };
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
   function first(n){return Array.from(String(n||''))[0]||'؟'}
@@ -29,7 +40,7 @@
   function h(s,extra){
     var n=s&&s.name,p=s&&parse(s.av),cls='av'+(extra?' '+extra:'');
     if(!p)return '<span class="'+cls+'">'+esc(first(n))+'</span>';
-    return '<span class="'+cls+' av3d" style="--avbg:'+ROLES[p.role][1]+'" data-ini="'+esc(first(n))+'"><img src="avatars/'+p.role+'-'+p.look+'.webp?v=152" alt="" width="256" height="256" decoding="async"></span>';
+    return '<span class="'+cls+' av3d" style="--avbg:'+ROLES[p.role][1]+'" data-ini="'+esc(first(n))+'"><img src="avatars/'+(ROLES[p.role][2]||p.role)+'-'+p.look+'.webp?v=155" alt="" width="256" height="256" decoding="async"></span>';
   }
   /* لو الصورة ماتحمّلتش نرجع للحرف */
   document.addEventListener('error',function(e){
@@ -40,24 +51,28 @@
   /* منتقي الوظيفة والشكل جوه شاشة الموظف: ضغط بس، من غير كتابة */
   function picker(s){
     var st={role:s&&ROLES[s.role]?s.role:'',look:(parse(s&&s.av)||{}).look||'a'};
-    var list=bizList().slice();if(st.role&&list.indexOf(st.role)<0)list.push(st.role);
-    function draw(box){
-      var chips=list.map(function(r){return '<button type="button" class="chip" data-av-role="'+r+'" aria-pressed="'+(st.role===r)+'">'+esc(ROLES[r][0])+'</button>'}).join('');
-      var looks=st.role?LOOKS.map(function(l){
+    var mine=bizList().slice();
+    function opt(r){return '<option value="'+r+'"'+(st.role===r?' selected':'')+'>'+esc(ROLES[r][0])+'</option>'}
+    var rest=Object.keys(ROLES).filter(function(r){return mine.indexOf(r)<0});
+    function drawLooks(box){
+      box.innerHTML=st.role?LOOKS.map(function(l){
         return '<button type="button" class="avpick" data-av-look="'+l+'" aria-pressed="'+(st.look===l)+'" aria-label="شكل '+l+'">'+h({name:(s&&s.name)||'',av:st.role+'-'+l})+'</button>';
       }).join(''):'<small class="muted">اختار الوظيفة الأول وبعدين الشخصية</small>';
-      box.innerHTML='<div class="f-lbl">الوظيفة <b class="req">لازم</b></div><div class="chips avroles" role="group" aria-label="الوظيفة">'+chips+'</div>'+
-        '<div class="f-lbl">الشخصية</div><div class="avlooks" role="group" aria-label="الشخصية">'+looks+'</div>';
     }
     return {
-      html:'<div id="s-avbox" class="avbox"></div>',
+      html:'<div id="s-avbox" class="avbox"><label class="f"><span>الوظيفة <b class="req">لازم</b></span><select id="s-role" class="inp"><option value="">اختار الوظيفة</option>'+
+        '<optgroup label="وظايف نشاطك">'+mine.map(opt).join('')+'</optgroup><optgroup label="وظايف تانية">'+rest.map(opt).join('')+'</optgroup></select></label>'+
+        '<div class="f-lbl">الشخصية</div><div class="avlooks" id="s-avlooks" role="group" aria-label="الشخصية"></div></div>',
       mount:function(root){
-        var box=root.querySelector('#s-avbox');if(!box)return;draw(box);
-        box.addEventListener('click',function(e){
-          var b=e.target.closest&&e.target.closest('button');if(!b)return;
+        var box=root.querySelector('#s-avbox'),lk=root.querySelector('#s-avlooks'),sel=root.querySelector('#s-role');if(!box)return;
+        drawLooks(lk);
+        sel.addEventListener('change',function(){
           var er=document.getElementById('s-err');if(er)er.textContent='';
-          if(b.dataset.avRole){st.role=b.dataset.avRole;draw(box)}
-          else if(b.dataset.avLook){st.look=b.dataset.avLook;draw(box)}
+          st.role=sel.value;drawLooks(lk);
+        });
+        lk.addEventListener('click',function(e){
+          var b=e.target.closest&&e.target.closest('button');if(!b||!b.dataset.avLook)return;
+          st.look=b.dataset.avLook;drawLooks(lk);
         });
       },
       value:function(){return st.role?{role:st.role,av:st.role+'-'+st.look}:null}

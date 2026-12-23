@@ -139,8 +139,7 @@ TD.editForm=function(t,u,esc){
     '<label class="f">اسمك<input id="td_name" class="inp" maxlength="80" autocomplete="off" value="'+esc(E.v.name)+'"></label>'+
     (canPhone?'<label class="f">رقم الموبايل<input id="td_phone" class="inp num" type="tel" inputmode="numeric" dir="ltr" maxlength="14" autocomplete="off" value="'+esc(E.v.phone)+'"></label>'
       :'<div class="f"><span>رقم الموبايل</span><b dir="ltr">'+esc(t.phone||'—')+'</b><small class="muted">لتغييره كلّمنا على واتساب.</small></div>')+
-    '<div><div style="font-weight:600;margin-bottom:6px">نوع النشاط</div><div class="chips" role="group" aria-label="نوع النشاط">'+
-      list.map(function(b){return '<button type="button" class="chip" data-te-biz="'+esc(b)+'" aria-pressed="'+(E.v.biz===b)+'">'+esc(b)+'</button>'}).join('')+'</div></div>'+
+    '<label class="f">نوع النشاط<select id="td_biz" class="inp"><option value="">اختار نوع النشاط</option>'+list.map(function(b){return '<option value="'+esc(b)+'"'+(E.v.biz===b?' selected':'')+'>'+esc(b)+'</option>'}).join('')+'</select></label>'+
     '<div class="f"><span>الإيميل</span><b dir="ltr">'+esc((u&&u.email)||t.ownerEmail||'—')+'</b><small class="muted">الإيميل مش بيتعدّل من هنا. الباقة والاشتراك من القسم اللي تحت.</small></div>'+
     '<div class="err" id="td_err" role="alert">'+esc(E.err)+'</div>'+
     '<div class="actions"><button class="btn pri" type="submit"'+(E.busy?' disabled':'')+'>حفظ</button><button class="btn" type="button" data-te="cancel">إلغاء</button></div></form></section>';
@@ -152,9 +151,11 @@ document.addEventListener('click',function(e){
   if(b.dataset.te==='cancel'){E.open=false;E.err='';E.v=null;TD.refresh();return}
   if(b.dataset.teBiz&&E.v){E.v.biz=b.dataset.teBiz;E.err='';TD.refresh()}
 });
+document.addEventListener('change',function(e){
+  var i=e.target,E=TD.ed;if(!i||!E.v||!E.open||i.id!=='td_biz')return;E.v.biz=i.value;E.err=''});
 document.addEventListener('input',function(e){
   var i=e.target,E=TD.ed;if(!i||!E.v||!E.open)return;
-  if(i.id==='td_shop')E.v.shop=i.value;else if(i.id==='td_name')E.v.name=i.value;else if(i.id==='td_phone')E.v.phone=i.value;
+  if(i.id==='td_shop')E.v.shop=i.value;else if(i.id==='td_name')E.v.name=i.value;else if(i.id==='td_phone')E.v.phone=i.value;else if(i.id==='td_biz')E.v.biz=i.value;
 });
 document.addEventListener('submit',function(e){
   if(!e.target||e.target.id!=='tdf')return;e.preventDefault();

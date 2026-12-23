@@ -1422,3 +1422,7 @@ button.stat[aria-pressed="true"]{outline:3px solid var(--bd,#1B1416);outline-off
 /* v153: تعديل بياناتي. مسافة تحت الأزرار عشان شريط "حفظ الإعدادات" الثابت في الموبايل ما يغطيهاش */
 #tdf .actions{margin-bottom:72px}
 #tdf .f small{display:block}
+
+/* v154: قايمة الوظيفة ونوع النشاط (سهم واضح، ونفس شكل الحقول) */
+#s-role,#td_biz{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%231B1416' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:left 1rem center;padding-inline-end:2.6rem}
+#s-avbox .f{margin-bottom:6px}
