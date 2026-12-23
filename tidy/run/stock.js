@@ -132,7 +132,7 @@ function ensure(){sub();return K.ok.i&&K.ok.b}
 /* ---------- شاشات المدير ---------- */
 function top(){
   const s=summary();
-  const tl=(cls,f,n,txt)=>'<button type="button" class="stat '+cls+'" data-sk="f" data-f="'+f+'" aria-pressed="'+(K.f===f)+'"><b class="num">'+n+'</b><span>'+txt+'</span></button>';
+  const tl=(cls,f,n,txt)=>'<button type="button" class="stat '+cls+'" data-sk="f" data-f="'+f+'" aria-pressed="'+(K.f===f&&f!=='all')+'"><b class="num">'+n+'</b><span>'+txt+'</span></button>';
   return '<div class="tiles">'+tl('','all',s.counted,'خامة في المخزون')+tl(s.low?'warn':'ok','low',s.low,'تحت الحد الأدنى')+tl(s.soon?'warn':'ok','exp',s.soon,'قربت تنتهي')+tl(s.expired?'bad':'ok','exp',s.expired,'منتهية')+'</div>'+
     priceNote(items().filter(g=>onHand(g.id)>0).map(g=>g.id),'الهدر والجرد وأوامر الشراء');
 }

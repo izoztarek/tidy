@@ -1379,3 +1379,10 @@ button.stat[aria-pressed="true"]{outline:3px solid var(--bd,#1B1416);outline-off
 .content .empty .actions{margin-top:12px;justify-content:center}
 @media (hover:hover){.content .list>.item:hover{background:var(--surface2)}button.stat:hover{background:var(--surface2)}}
 .staffst .st{margin-inline-start:auto}
+/* v149.1 إصلاح أبعاد المخزون: عناصر الـ stk-g ما تتمدّدش رأسيًا (كان .search بياخد flex-grow في العمود)، ولو مفيش كروت جانبية القايمة تاخد العرض كله */
+.stk-g>*{flex:none}
+.stk-g>.search{flex:none;max-width:none}
+@media (min-width:1360px){
+  .stk-g:has(>#stk-aside:empty){grid-template-columns:minmax(0,1fr)}
+  .stk-g:has(>#stk-aside:empty)>*{grid-column:1}
+}
