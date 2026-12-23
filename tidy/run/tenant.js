@@ -78,7 +78,8 @@ TD.init=function(realDb,fire){
 TD.sync=function(realDb){
   var t=TD.tenant;if(!t||!TD.pubReady||TD.syncing)return;
   var mods=PLANS[t.plan]||PLANS.Starter,cur=TD.pub;
-  if(!cur||cur.plan!==t.plan||JSON.stringify(cur.mods)!==JSON.stringify(mods)){TD.syncing=true;try{realDb.doc('tenants/'+tid+'/config/tidy').set({plan:t.plan,mods:mods,at:Date.now()}).catch(function(){}).then(function(){TD.syncing=false})}catch(e){TD.syncing=false}}
+  var cm=(cur&&cur.mods)||{},same=!!cur&&cur.plan===t.plan&&Object.keys(mods).length===Object.keys(cm).length&&Object.keys(mods).every(function(k){return cm[k]===mods[k]});
+  if(!same){TD.syncing=true;try{realDb.doc('tenants/'+tid+'/config/tidy').set({plan:t.plan,mods:mods,at:Date.now()}).catch(function(){}).then(function(){TD.syncing=false})}catch(e){TD.syncing=false}}
 };
 TD.start=function(realDb){
   if(TD.unsub)return;TD.isOwner=true;
