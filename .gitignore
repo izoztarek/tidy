@@ -2,3 +2,4 @@ node_modules/
 
 # Firestore backups contain real data
 tidy-backup-*/
+tidy/functions/.env
