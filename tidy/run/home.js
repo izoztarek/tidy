@@ -1,62 +1,250 @@
-/* Thrills - الرئيسية للمدير: صفحة واحدة تقولك إيه اللي محتاج قرارك دلوقتي (حضور، نسيان انصراف، غياب، مخزون وصلاحية)
-   وإزاي تعمل أهم الحاجات بضغطة. بتجمع بيانات موجودة أصلاً من غير ما تغيّر فيها حاجة. */
+/* Tidy - الرئيسية للمدير (Dashboard). كل كارت بيجاوب على سؤال حقيقي وبيفتح تفاصيل أو مكان القرار:
+   1) محتاج منك دلوقتي  2) النهارده في المحل  3) الشهر لحد دلوقتي  4) الأسبوع الجاي  5) اتجاه.
+   من غير أي مجموعة بيانات جديدة: الحضور والمرتبات والمصروفات والمخزون الموجودين، والأرقام الشهرية من dash.js (قراءة واحدة وكاش).
+   مفيش حاجة اتشالت من الرئيسية القديمة: كلها اتنقلت جوّه الترتيب الجديد. */
 (function(){
 'use strict';
 const T=()=>window.__T;
 const nf=x=>Number(x).toLocaleString(window.TLOC);
+const H={b:'all',more:false,last:'',open:null};   // فلتر الفرع، عرض كل البنود، آخر HTML اترسم
+const LKI='<svg class="lk" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+const invOk=()=>!window.TIDY||window.TIDY.modOk('inv');
+const brList=()=>{const S=T().S;return (S.cfg&&S.cfg.branches)||[]};
+const inBr=b=>H.b==='all'||b===H.b;
+const c2=c=>nf(Math.round((c||0)/100));            // قروش → جنيه
+const j=v=>nf(Math.round(v||0));                    // جنيه
+const E=s=>T().esc(s==null?'':String(s));
+const dash=()=>window.ThrillsDash;
+const staffBr=id=>{const s=(T().S.staff||[]).find(x=>x.id===id);return s?s.branch:undefined};
 
+/* ---------- 1) محتاج منك دلوقتي ---------- */
 function items(){
   const t=T(),{S,esc,fmtT,fmtDate}=t;
-  const out=[];
-  /* 1) نسيان انصراف */
-  const fl=t.forgotList?t.forgotList():[];
-  if(fl.length)out.push({lvl:'bad',title:fl.length+' موظف حضوره متسجّل من غير انصراف',
+  const out=[],D=dash(),st=window.ThrillsStock&&window.ThrillsStock.ensure()?window.ThrillsStock.attention():null,stk=window.ThrillsStock;
+  /* نسيان انصراف: أي يوم في الشهر لو الأرقام اتحمّلت، وإلا إمبارح والنهارده من الحضور الحي */
+  const fl=(D&&D.forgot(H.b))||((t.forgotList?t.forgotList():[]).filter(r=>inBr(r.branch)));
+  if(fl.length)out.push({ic:'clock',bg:'m',lvl:'bad',title:fl.length+' موظف حضوره متسجّل من غير انصراف',
     note:fl.slice(0,4).map(r=>esc(r.name)+' ('+esc(fmtDate(r.date))+')').join('، '),
     acts:fl.slice(0,3).map(r=>'<button class="btn sm" data-act="rec-fix" data-id="'+esc(r.id)+'">اقفل '+esc(r.name.split(' ')[0])+'</button>').join('')});
-  /* 1b) استئذانات مستنية قرارك */
-  const pn=t.permNeed?t.permNeed():[];
-  pn.slice(0,8).forEach(r=>out.unshift({lvl:'warn',title:esc(r.name)+' استأذن '+fmtT(r.outAt)+(r.earlyLeave&&r.earlyLeave.mins?' لمدة '+esc(t.fmtDur(r.earlyLeave.mins)):' (مدة مش معروفة)'),
+  /* استئذانات مستنية قرارك */
+  const pn=(t.permNeed?t.permNeed():[]).filter(r=>inBr(r.branch));
+  pn.slice(0,8).forEach(r=>out.unshift({ic:'door',bg:'l',lvl:'warn',title:esc(r.name)+' استأذن '+fmtT(r.outAt)+(r.earlyLeave&&r.earlyLeave.mins?' لمدة '+esc(t.fmtDur(r.earlyLeave.mins)):' (مدة مش معروفة)'),
     note:esc(fmtDate(r.date))+' · محدش اتبلّغ'+t.permLeft(r),
     acts:'<button class="btn sm pri" data-act="perm-ok" data-id="'+esc(r.id)+'">موافق</button><button class="btn sm" data-act="perm-no" data-id="'+esc(r.id)+'">مرفوض</button>'}));
-  /* 2) غياب النهارده */
-  const dr=t.dayRows(S.today,'all');
+  /* غياب النهارده */
+  const dr=t.dayRows(S.today,H.b);
   const ab=dr.rows.filter(x=>x.status==='absent');
-  if(ab.length)out.push({lvl:'warn',title:ab.length+' غايب النهارده',note:ab.slice(0,5).map(x=>esc(x.st.name)).join('، '),
+  if(ab.length)out.push({ic:'user',bg:'p',lvl:'warn',title:ab.length+' غايب النهارده',note:ab.slice(0,5).map(x=>esc(x.st.name)).join('، '),
     acts:'<button class="btn sm" data-act="tab" data-t="today">افتح اليوم</button>'});
-  /* 3) المخزون والصلاحية */
-  const st=window.ThrillsStock&&window.ThrillsStock.ensure()?window.ThrillsStock.attention():null;
-  if(st&&st.expired)out.push({lvl:'bad',title:st.expired+' دفعة خامات انتهت صلاحيتها',note:'لازم تتشال وتتسجّل هدر',acts:'<button class="btn sm" data-act="tab" data-t="expiry">افتح الصلاحية</button>'});
-  if(st&&st.soon)out.push({lvl:'warn',title:st.soon+' دفعة قربت تنتهي',note:esc(window.ThrillsStock.exList().filter(x=>x.d>=0).slice(0,4).map(x=>x.b.name).join('، '))||'استخدمها الأول',acts:'<button class="btn sm" data-act="tab" data-t="expiry">افتح الصلاحية</button>'});
-  if(st&&st.low)out.push({lvl:'warn',title:st.low+' خامة تحت الحد الأدنى',note:'محتاجة طلبية',acts:'<button class="btn sm" data-act="tab" data-t="stock">افتح المخزون</button>'});
-  /* 0) محل لسه ما اتجهّزش */
-  if(window.ThrillsSetup&&window.ThrillsSetup.needed())out.unshift({lvl:'warn',title:'جهّز المحل في دقايق',note:'اسم المحل والفروع والشيفتات والموظفين',acts:'<button class="btn sm pri" data-wz="open">ابدأ الإعداد</button>'});
-  /* 4) طلبات إجازة مستنية */
+  /* المخزون والصلاحية (Pro وفوق) بقيمتها بالجنيه */
+  if(st&&invOk()){
+    const V=stk.homeVals?stk.homeVals():null,val=v=>V&&v>0?' · قيمتها حوالي '+j(v)+' ج':'';
+    if(st.expired)out.push({ic:'warn',bg:'y',lvl:'bad',title:st.expired+' دفعة خامات انتهت صلاحيتها',note:'لازم تتشال وتتسجّل هدر'+val(V&&V.expVal),acts:'<button class="btn sm" data-act="tab" data-t="expiry">افتح الصلاحية</button>'});
+    if(st.soon)out.push({ic:'warn',bg:'y',lvl:'warn',title:st.soon+' دفعة قربت تنتهي',note:(esc(stk.exList().filter(x=>x.d>=0).slice(0,4).map(x=>x.b.name).join('، '))||'استخدمها الأول')+val(V&&V.soonVal),acts:'<button class="btn sm" data-act="tab" data-t="expiry">افتح الصلاحية</button>'});
+    if(st.low)out.push({ic:'box',bg:'y',lvl:'warn',title:st.low+' خامة تحت الحد الأدنى',note:'محتاجة طلبية',acts:'<button class="btn sm" data-act="tab" data-t="stock">افتح المخزون</button>'});
+  }
+  /* محل لسه ما اتجهّزش */
+  if(window.ThrillsSetup&&window.ThrillsSetup.needed())out.unshift({ic:'gear',bg:'s',lvl:'warn',title:'جهّز المحل في دقايق',note:'اسم المحل والفروع والشيفتات والموظفين',acts:'<button class="btn sm pri" data-wz="open">ابدأ الإعداد</button>'});
+  /* طلبات إجازة مستنية */
   const X=window.ThrillsX;if(X&&X.leaveSub)X.leaveSub();
   const pl=X&&X.pendingLeaves?X.pendingLeaves():0;
-  if(pl)out.unshift({lvl:'warn',title:pl+' طلب إجازة مستني ردك',note:'موافقة أو رفض',acts:'<button class="btn sm" data-act="tab" data-t="ledger">افتح الطلبات</button>'});
-  /* 5) طلبات جديدة من موقع Tidy */
-  const LD=window.ThrillsLeads;if(LD){LD.sub();const nl=LD.fresh();if(nl)out.unshift({lvl:'warn',title:nl+' طلب جديد من موقع Tidy',note:'تواصل مع صاحب الطلب على واتساب',acts:'<button class="btn sm pri" data-ld="open">افتح الطلبات</button>'})}
+  if(pl)out.unshift({ic:'cal',bg:'l',lvl:'warn',title:pl+' طلب إجازة مستني ردك',note:'موافقة أو رفض',acts:'<button class="btn sm" data-act="tab" data-t="ledger">افتح الطلبات</button>'});
+  /* طلبات جديدة من موقع Tidy */
+  const LD=window.ThrillsLeads;if(LD){LD.sub();const nl=LD.fresh();if(nl)out.unshift({ic:'mail',bg:'s',lvl:'warn',title:nl+' طلب جديد من موقع Tidy',note:'تواصل مع صاحب الطلب على واتساب',acts:'<button class="btn sm pri" data-ld="open">افتح الطلبات</button>'})}
   return {list:out,dr,hasStock:!!st};
 }
 
+/* ---------- كروت (تصميم Tidy: حدود حبر + ظل صلب، ألوان الأقسام) ---------- */
+const IC={
+  cal:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/>',
+  clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  warn:'<path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/>',
+  box:'<path d="M12 3l8 4v10l-8 4-8-4V7z"/><path d="M4 7l8 4 8-4M12 11v10"/>',
+  user:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-4 3-6 7-6s7 2 7 6"/>',
+  door:'<path d="M5 20V4h9v16M3 20h18"/><circle cx="11" cy="12" r=".8"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
+  mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+  lock:'<rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'
+};
+const svg=(n,sz)=>'<svg aria-hidden="true" width="'+(sz||20)+'" height="'+(sz||20)+'" viewBox="0 0 24 24" fill="none" stroke="#1B1416" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">'+IC[n]+'</svg>';
+const arrow=(cur,prev,upGood,sfx)=>{
+  if(cur==null||prev==null||(cur===0&&prev===0))return '';
+  const d=cur-prev;if(Math.abs(d)<1)return '<span class="dh-pill">زي الأول</span>';
+  const up=d>0,good=up===upGood;
+  return '<span class="dh-pill '+(good?'ok':'bad')+'">'+(up?'↑':'↓')+' '+nf(Math.abs(Math.round(d)))+(sfx||'')+(good?' أحسن':' أوحش')+'</span>';
+};
+/* كارت رقم: بيفتح تفاصيله. cls = لون القسم (m نعناع، y أصفر، p وردي، l لافندر، c مرجاني، s رمل، w أبيض) */
+const kc=o=>'<button type="button" class="dh-c dh-k '+(o.cls||'w')+(o.big?' big':'')+'" '+(o.attr||'data-hm="d" data-k="'+o.k+'"')+'>'+
+  '<span class="lb">'+o.l+'</span><b class="n">'+o.v+'</b>'+(o.sub?'<span class="sb">'+o.sub+'</span>':'')+(o.ar||'')+'</button>';
+const loadKc=l=>'<div class="dh-c dh-k w dh-load" aria-busy="true"><span class="lb">'+l+'</span><b class="n">—</b><span class="sb">بيحمّل…</span></div>';
+const lockCard=(l,why)=>'<div class="dh-c dh-lockc"><div class="dh-lkh">'+svg('lock',22)+'<b>'+l+'</b><span class="dh-pro">متاحة في Pro</span></div><div class="sb">'+why+'</div><a class="btn sm pri" href="../app/?tab=bill&amp;plan=Pro">رقّي لـ Pro</a></div>';
+const monthName=m=>{const p=m.split('-').map(Number);return new Date(p[0],p[1]-1,1).toLocaleDateString(window.TLOC,{month:'long',year:'numeric'})};
+
+function needSec(list){
+  const t=T(),LIM=window.innerWidth<900?3:4,shown=H.more?list:list.slice(0,LIM);
+  const row=x=>'<div class="dh-r"><span class="dh-ic '+x.bg+'">'+svg(x.ic)+'</span><div class="dh-tx"><b>'+x.title+'</b><span class="lb">'+x.note+'</span></div><div class="dh-ac">'+x.acts+'</div></div>';
+  return '<section class="dh-s"><div class="dh-hd"><h3 class="dh-h">محتاج منك دلوقتي</h3>'+(list.length?'<span class="dh-cnt">'+list.length+'</span>':'')+'</div>'+
+    (list.length?'<div class="dh-c dh-list">'+shown.map(row).join('')+'</div>'+(list.length>LIM?'<button class="btn sm dh-more" data-hm="more">'+(H.more?'أقل':'كمان '+(list.length-LIM)+' بند')+'</button>':''):
+      '<div class="best"><span class="star">✓</span><div><b>كله تمام</b><span>مفيش حاجة محتاجة تتدخل فيها دلوقتي.</span></div></div>')+
+    (invOk()?'':lockCard('الخامات المنتهية وتحت الحد','اعرف الخامة اللي هتبوظ قبل ما تبوظ، وشوف قيمتها بالجنيه.'))+'</section>';
+}
+function todaySec(dr,M){
+  const t=T(),{S}=t,c=dr.c,rows=dr.rows.filter(x=>!x.st.orphan);
+  const exp=rows.filter(x=>x.status!=='off'&&x.status!=='future').length,pr=c.in+c.done,pc=exp?Math.round(pr/exp*100):0;
+  const lates=rows.filter(x=>x.rs[0]&&x.rs[0].lateMin>0),lateMin=lates.reduce((a,x)=>a+x.rs[0].lateMin,0);
+  const perm=rows.filter(x=>x.rs.some(r=>r.earlyLeave&&r.earlyLeave.perm));
+  /* نفس عدّادات v90 بنفس data-act="tl" (الضغط بيفتح قايمة الأسماء) */
+  const tl=(cls,key,n,l,sub)=>'<button type="button" class="dh-c dh-k '+cls+'" data-act="tl" data-k="'+key+'" data-d="'+E(S.today)+'" data-b="'+E(H.b)+'"><span class="lb">'+l+'</span><b class="n">'+n+'</b>'+(sub?'<span class="sb">'+sub+'</span>':'')+'</button>';
+  const permNames=perm.slice(0,2).map(x=>x.st.name.split(' ')[0]).join('، ');
+  return '<section class="dh-s"><h3 class="dh-h">النهارده في المحل</h3>'+
+    '<div class="kpis"><div class="kpi-main"><div class="ring" style="--p:'+pc+'"><b class="num">'+pc+'%</b></div><div><b>الحضور النهارده</b><small class="muted">'+pr+' من '+exp+' موظف متوقع</small></div></div></div>'+
+    '<div class="dh-g">'+tl('m','in',c.in,'جوه دلوقتي','من '+exp+' متوقع')+tl('y','late',c.late,'متأخرين',lateMin?E(t.fmtDur(lateMin))+' إجمالي':'')+tl('p','absent',c.absent,'غايبين','من غير إذن')+
+      tl('w','done',c.done,'خلصوا','')+kc({cls:'l',k:'perm',l:'مستأذنين',v:nf(perm.length),sub:E(permNames)})+'</div>'+
+    (lates.length?'<div class="dh-c dh-lt"><b>المتأخرين النهارده</b>'+lates.slice(0,4).map(x=>'<div><span>'+E(x.st.name)+'</span><b>'+E(t.fmtDur(x.rs[0].lateMin))+'</b></div>').join('')+'</div>':'')+
+    (M&&M.exp?'<button type="button" class="dh-c dh-ex" data-hm="d" data-k="extoday"><span><span class="lb">مصروفات النهارده</span><b class="n">'+j(M.exp.today)+' ج</b></span><span class="lb">'+M.exp.todayRows.length+' بند'+(M.exp.todayRows.length?'<br>'+E([...new Set(M.exp.todayRows.map(x=>x.cat||'أخرى'))].slice(0,3).join('، ')):'')+'</span></button>':
+      '<div class="dh-c dh-ex dh-load" aria-busy="true"><span><span class="lb">مصروفات النهارده</span><b class="n">—</b></span><span class="lb">بيحمّل…</span></div>')+'</section>';
+}
+function monthSec(M,D){
+  const st=D&&D.state?D.state():{loaded:false},P=M&&M.pay,X=M&&M.exp,PN=M&&M.pnl,cards=[];
+  let hero;
+  if(P){const cl=P.rows.reduce((a,r)=>a+(r.cnt?r.cnt.late:0),0),ca=P.rows.reduce((a,r)=>a+(r.cnt?r.cnt.absent:0),0),tot=P.late+P.absent;
+    hero='<button type="button" class="dh-c dh-k c hero" data-hm="d" data-k="lateabs"><span class="lb">التأخير والغياب كلّفوك</span><b class="n">'+c2(tot)+' ج</b><span class="sb">'+(tot>0?cl+' تأخير و'+ca+' غياب · محسوبة من قواعد مرتباتك':'مفيش تأخير ولا غياب بتكلفة الشهر ده')+'</span></button>'}
+  else hero=loadKc('التأخير والغياب كلّفوك');
+  cards.push(P?kc({cls:'l',k:'pay',l:'مرتبات مستحقة لحد دلوقتي',v:c2(P.net)+' ج',sub:P.locked?'الشهر مقفول':'الصافي لو الشهر اتقفل النهارده'}):loadKc('مرتبات مستحقة لحد دلوقتي'));
+  cards.push(P?kc({k:'adv',l:'السلف',v:c2(P.adv)+' ج'}):loadKc('السلف'));
+  cards.push(P?kc({k:'ded',l:'خصومات / إضافي',v:'<span dir="ltr">−'+c2(P.ded)+'</span> / <span dir="ltr">+'+c2(P.add)+'</span>',sub:'جنيه · الخصومات من غير السلف'}):loadKc('خصومات / إضافي'));
+  cards.push(X?kc({k:'exp',l:'مصروفات الشهر',v:j(X.month)+' ج',sub:X.n+' بند',ar:arrow(Math.round(X.month),Math.round(X.prev),false,' ج')}):loadKc('مصروفات الشهر'));
+  if(!invOk())cards.push(lockCard('الهالك والمنتهي','شوف الهالك بالجنيه ومقارنته بالشهر اللي فات.'));
+  else{const W=M&&M.waste,V=window.ThrillsStock&&window.ThrillsStock.homeVals?window.ThrillsStock.homeVals():null;
+    cards.push(W?kc({cls:'yy',k:'waste',l:'الهالك والمنتهي',v:j(W.cur.v)+' ج',sub:V&&V.expVal>0?'منتهي على الرف: '+j(V.expVal)+' ج':'',ar:arrow(Math.round(W.cur.v),Math.round(W.prev.v),false,' ج')}):loadKc('الهالك والمنتهي'))}
+  /* صافي الربح: بيظهر بس لو مبيعات الشهر متسجّلة، وغير كده زرار يودّي لمكان تسجيلها */
+  if(PN&&PN.profit!=null)cards.push(kc({cls:PN.profit<0?'p':'m',k:'profit',l:'صافي الربح',v:j(PN.profit)+' ج',sub:'مبيعات − مصروفات − مرتبات'+(P&&!P.locked?' (تقديري)':'')+(H.b!=='all'?' · للمحل كله':'')}));
+  else if(PN&&PN.sales==null)cards.push('<div class="dh-c dh-cta"><b>صافي الربح</b><span class="lb">دخّل مبيعات الشهر عشان تشوف الربح الحقيقي.</span><button type="button" class="btn sm pri" data-act="tab" data-t="pnl">دخّل المبيعات</button></div>');
+  else cards.push(loadKc('صافي الربح'));
+  return '<section class="dh-s"><h3 class="dh-h">الشهر لحد دلوقتي</h3>'+hero+'<div class="dh-g dh-gm">'+cards.join('')+'</div>'+
+    (st.err&&!M?'<div class="fnote">مقدرتش أحمّل أرقام الشهر. <button class="btn sm" data-hm="retry">جرّب تاني</button></div>':'')+
+    (M&&P&&P.noSalary?'<div class="dh-note">'+P.noSalary+' موظف من غير مرتب مسجّل: مش داخلين في الأرقام دي. حدد مرتبهم من إعدادات المرتبات.</div>':'')+
+    (H.b!=='all'?'<div class="dh-note">الفلتر على فرع واحد: المرتبات والمصروفات والحضور للفرع ده بس. الربح والمخزون للمحل كله.</div>':'')+'</section>';
+}
+function weekSec(M){
+  const t=T(),W=M&&M.week;
+  if(!W)return '<section class="dh-s"><h3 class="dh-h">الأسبوع الجاي</h3><div class="dh-c dh-list">'+'<div class="dh-r"><span class="lb">بيحمّل…</span></div></div></section>';
+  const r=(k,l,v,cls)=>'<button type="button" class="dh-r dh-rb" data-hm="d" data-k="'+k+'"><span>'+l+'</span><b class="dh-v '+(cls||'')+'">'+v+'</b></button>';
+  const day=d=>E(new Date(t.fromKey(d)).toLocaleDateString(window.TLOC,{weekday:'long'}));
+  const rows=[];
+  W.lv.slice(0,3).forEach(x=>rows.push(r('lv',E((x.staffName||'موظف'))+' إجازة',day(x.date))));
+  if(W.lv.length>3)rows.push(r('lv','وإجازات تانية',nf(W.lv.length-3)+'+'));
+  if(!W.ok)rows.push('<div class="dh-r"><span class="lb">بيحمّل الإجازات…</span></div>');
+  if(W.sw.length)rows.push(r('sw','تبديلات شيفت',nf(W.sw.length)));
+  if(W.off.length)rows.push(r('off','إجازات أسبوعية',nf(W.off.length)+' يوم'));
+  if(W.pay){const p=W.pay,late=p.overdue||p.left<0;rows.push(r('payd','ميعاد مرتبات '+E(monthName(p.forMonth)),late?'متأخرة':(p.left===0?'النهارده':'بعد '+nf(p.left)+' يوم'),late||p.left<=3&&!p.locked?'warn':''))}
+  if(!rows.length)rows.push('<div class="dh-r"><span class="lb">مفيش حاجة مجدولة الأسبوع الجاي.</span></div>');
+  return '<section class="dh-s"><h3 class="dh-h">الأسبوع الجاي</h3><div class="dh-c dh-list">'+rows.join('')+'</div></section>';
+}
+function trendSec(M){
+  const Tr=M&&M.trend,t=T();
+  let body;
+  if(!Tr)body='<div class="dh-c dh-k w dh-load"><span class="lb">الالتزام بالحضور · آخر 7 أيام</span><b class="n">—</b><span class="sb">بيحمّل…</span></div>';
+  else if(Tr.cur==null)body='<button type="button" class="dh-c dh-k w" data-hm="d" data-k="trend"><span class="lb">الالتزام بالحضور · آخر 7 أيام</span><b class="n">—</b><span class="sb">لسه مفيش أيام كفاية للمقارنة</span></button>';
+  else{
+    const bars=(Tr.daily||[]).map(d=>'<span class="dh-bar '+(d.rate==null?'nil':d.rate>=85?'m':d.rate>=60?'y':'p')+'" style="height:'+(d.rate==null?10:Math.max(12,d.rate))+'%" title="'+E(d.k)+'"></span>').join('');
+    const lab=(Tr.daily||[]);
+    body='<button type="button" class="dh-c dh-k w dh-tr" data-hm="d" data-k="trend"><span class="dh-trh"><span><span class="lb">الالتزام بالحضور · آخر 7 أيام</span><b class="n">'+Tr.cur+'٪</b></span>'+arrow(Tr.cur,Tr.prev,true,'٪')+'</span>'+
+      '<span class="dh-bars" aria-hidden="true">'+bars+'</span><span class="dh-bl"><span>'+(lab[0]?E(new Date(t.fromKey(lab[0].k)).toLocaleDateString(window.TLOC,{weekday:'long'})):'')+'</span><span>إمبارح</span></span></button>';
+  }
+  return '<section class="dh-s"><h3 class="dh-h">الاتجاه</h3>'+body+'</section>';
+}
+
 function tab(){
-  const t=T(),{S,esc,fmtDate}=t;
-  const {list,dr}=items(),c=dr.c;
-  const exp=dr.rows.filter(x=>x.status!=='off'&&x.status!=='future'&&!x.st.orphan).length,pr=c.in+c.done,pc=exp?Math.round(pr/exp*100):0;
-  const h=new Date().getHours();
-  const card=x=>'<article class="item"><div class="who" style="flex:1 1 220px"><div><b>'+x.title+'</b><small>'+x.note+'</small></div></div><div class="st"><span class="pill '+x.lvl+'">'+(x.lvl==='bad'?'مهم':'انتبه')+'</span>'+x.acts+'</div></article>';
-  return '<section class="kpis"><div class="kpi-main"><div class="ring" style="--p:'+pc+'"><b class="num">'+pc+'%</b></div><div><b>الحضور النهارده</b><small class="muted">'+pr+' من '+exp+' موظف متوقع</small></div></div>'+
-    t.tilesHtml(c,S.today,'all')+'</section>'+
-    '<section class="sec"><h3>محتاج قرارك دلوقتي</h3>'+(list.length?'<div class="list">'+list.map(card).join('')+'</div>':'<div class="best"><span class="star">✓</span><div><b>كله تمام</b><span>مفيش حاجة محتاجة تتدخل فيها دلوقتي.</span></div></div>')+'</section>'+
-    (window.TIDY?window.TIDY.linkCard(S.staff||[]):'')+
+  const t=T(),{S,esc}=t,D=dash();
+  if(D)D.load();
+  const {list,dr}=items();
+  const M=D?D.metrics(H.b):null;
+  const brs=brList();if(H.b!=='all'&&!brs.some(b=>b.id===H.b))H.b='all';
+  const chips=brs.length>=2?'<div class="chips" role="group" aria-label="الفرع">'+['all'].concat(brs.map(b=>b.id)).map(id=>'<button class="chip" data-hm="br" data-b="'+esc(id)+'" aria-pressed="'+(H.b===id)+'">'+(id==='all'?'كل الفروع':esc(t.brName(id)))+'</button>').join('')+'</div>':'';
+  return '<div class="dh">'+chips+needSec(list)+todaySec(dr,M)+monthSec(M,D)+weekSec(M)+trendSec(M)+
+    '<div class="dh-h2">'+(window.TIDY?window.TIDY.linkCard(S.staff||[]):'')+'</div>'+
     '<section class="sec"><h3>بسرعة</h3><div class="actions">'+
     '<button class="btn pri" data-act="rec-new">+ تسجيل حضور يدوي</button><button class="btn" data-xa="fin-open">+ بند مالي (سلفة/مكافأة/خصم)</button>'+
-    '<button class="btn" data-act="tab" data-t="report">تقرير الحضور</button><button class="btn" data-act="tab" data-t="stock">المخزون</button></div></section>';
+    '<button class="btn" data-act="tab" data-t="report">تقرير الحضور</button><button class="btn" data-act="tab" data-t="stock">المخزون</button></div></section></div>';
 }
+
 function refresh(){
   const t=T();if(!t)return;const {S,$}=t;
   if(S.view!=='admin'||S.tab!=='home'||!$('#abody')||document.querySelector('#modal .sheet'))return;
-  $('#abody').innerHTML=tab();
+  const h=tab();if(h===H.last&&$('#abody').firstChild)return;   // مفيش تغيير: ماتعيدش الرسم (ماينفعش نرعش الصفحة)
+  H.last=h;$('#abody').innerHTML=h;
 }
-window.ThrillsHome={tab,refresh};
+/* tab() بتتنادي من app.js مباشرة، فبنفضّي الكاش عشان أول رسم يترسم دايمًا */
+const tabFresh=()=>{const h=tab();H.last=h;return h};
+
+/* ---------- تفاصيل (مودال) ---------- */
+const row=(l,r,s)=>'<div class="tl-r"><span><b>'+l+'</b>'+(s?'<small class="muted" style="display:block">'+s+'</small>':'')+'</span><span class="num">'+(r||'')+'</span></div>';
+const listH=(rows,empty)=>rows.length?'<div class="tl-list">'+rows.join('')+'</div>':'<p class="muted" style="margin:0">'+(empty||'مفيش.')+'</p>';
+function detail(k){
+  const t=T(),{S,fmtDate}=t,D=dash(),M=D?D.metrics(H.b):null,P=M&&M.pay;
+  const go=(tn,l)=>({tn,l});let title='',body='',g=null;
+  const perEmp=(f,ttl,sub)=>{if(!P)return '<p class="muted">لسه بيحمّل…</p>';
+    const rs=P.rows.filter(r=>f(r)).sort((a,b)=>Math.abs(f(b))-Math.abs(f(a)));
+    const one=r=>row(E(r.name),c2(Math.abs(f(r)))+' ج',E((r.branch?t.brName(r.branch):'')+(r.salary>0?'':' · من غير مرتب')));
+    return sub+listH(rs.map(one),'مفيش.')};
+  switch(k){
+    case 'pay':title='المرتبات لحد دلوقتي';g=go('payroll','افتح كشف المرتبات');
+      body=P?'<p class="muted" style="margin:0 0 6px">'+(P.locked?'الشهر مقفول، الأرقام ثابتة.':'ده نفس كشف المرتبات لو الشهر اتقفل النهارده: المرتب الأساسي كامل، والتأخير والغياب والسلف لحد النهارده.')+'</p>'+
+        listH(P.rows.filter(r=>r.salary>0).sort((a,b)=>b.net-a.net).map(r=>row(E(r.name),c2(r.net)+' ج',E(r.branch?t.brName(r.branch):''))))+
+        '<div class="sr" style="margin-top:8px"><span>الإجمالي</span><b class="num">'+c2(P.net)+' ج</b></div>'+(P.noSalary?'<small class="muted">'+P.noSalary+' موظف من غير مرتب مسجّل مش داخلين هنا.</small>':''):'<p class="muted">لسه بيحمّل…</p>';break;
+    case 'adv':title='السلف (والأجل)';g=go('payroll','افتح كشف المرتبات');body=perEmp(r=>-(r.adv||0),'', '');break;
+    case 'ded':title='الخصومات (من غير السلف)';g=go('payroll','افتح كشف المرتبات');
+      body=perEmp(r=>-((r.late||0)+(r.absent||0)+(r.forgot||0)+(r.short||0)+(r.pen||0)+Math.min(0,r.cover||0)),'', '<p class="muted" style="margin:0 0 6px">تأخير وغياب ونسيان انصراف وعجز كاشير وجزاءات.</p>');break;
+    case 'add':title='إضافي ومكافآت';g=go('payroll','افتح كشف المرتبات');body=perEmp(r=>(r.ot||0)+(r.bonus||0)+Math.max(0,r.cover||0),'', '');break;
+    case 'lateabs':title='تكلفة التأخير والغياب';g=go('payroll','افتح كشف المرتبات');
+      body=P?'<p class="muted" style="margin:0 0 6px">نفس معادلة المرتبات بالظبط (مفيش معادلة تانية).</p>'+listH(P.rows.filter(r=>r.late||r.absent).sort((a,b)=>(a.late+a.absent)-(b.late+b.absent)).map(r=>row(E(r.name),c2(-(r.late+r.absent))+' ج','تأخير '+c2(-r.late)+' · غياب '+c2(-r.absent)+(r.cnt?' ('+r.cnt.late+' تأخير، '+r.cnt.absent+' غياب)':''))),'مفيش تأخير ولا غياب بتكلفة.'):'<p class="muted">لسه بيحمّل…</p>';break;
+    case 'exp':{title='مصروفات الشهر';g=go('exps','افتح المصروفات');const X=M&&M.exp;
+      if(!X){body='<p class="muted">لسه بيحمّل…</p>';break}
+      const by={};X.rows.forEach(x=>{const k2=x.cat||'أخرى';(by[k2]=by[k2]||{v:0,n:0});by[k2].v+=Number(x.amount)||0;by[k2].n++});
+      body=listH(Object.keys(by).sort((a,b)=>by[b].v-by[a].v).map(k2=>row(E(k2),j(by[k2].v)+' ج',by[k2].n+' بند')),'مفيش مصروفات متسجّلة الشهر ده.')+'<small class="muted" style="display:block;margin-top:6px">مسحوبات الشركاء مش محسوبة مصروفات.</small>';break}
+    case 'extoday':{title='مصروفات النهارده';g=go('exps','افتح المصروفات');const X=M&&M.exp;
+      body=X?listH(X.todayRows.map(x=>row(E(x.cat||'أخرى'),j(x.amount)+' ج',E(x.note||x.supplier||''))),'مفيش مصروفات النهارده.'):'<p class="muted">لسه بيحمّل…</p>';break}
+    case 'waste':case 'trendw':{title=k==='waste'?'الهالك والمنتهي':'الهالك الشهر ده مقابل اللي فات';g=go('count','افتح الجرد والهدر');const W=M&&M.waste,stk=window.ThrillsStock;
+      if(!W){body='<p class="muted">لسه بيحمّل…</p>';break}
+      const by={};W.curRows.forEach(x=>{const n=x.name||'?',v=stk.wasteValue([x]).v;(by[n]=by[n]||0);by[n]+=v});
+      body='<div class="sr"><span>الهالك الشهر ده</span><b class="num">'+j(W.cur.v)+' ج</b></div><div class="sr"><span>الشهر اللي فات</span><b class="num">'+j(W.prev.v)+' ج</b></div>'+
+        '<h4 style="margin:10px 0 4px">اللي اتهدر الشهر ده</h4>'+listH(Object.keys(by).sort((a,b)=>by[b]-by[a]).slice(0,8).map(n=>row(E(n),j(by[n])+' ج')),'مفيش هدر متسجّل الشهر ده.');
+      if(k==='waste'){const ex=stk.exList().filter(x=>x.d<0);body+='<h4 style="margin:10px 0 4px">منتهي على الرف دلوقتي</h4>'+listH(ex.slice(0,8).map(x=>row(E(x.b.name),j(stk.wasteValue([{ingId:x.b.ingId,qty:x.b.qtyLeft}]).v)+' ج','منتهية من '+nf(-x.d)+' يوم')),'مفيش.')}
+      if(W.cur.noPrice||W.prev.noPrice)body+='<div class="fnote">فيه خامات من غير سعر: قيمتها بتتحسب صفر. سعّرها من "الخامات".</div>';break}
+    case 'profit':title='صافي الربح';g=go('pnl','افتح ملخص الشهر');{const p=M&&M.pnl;
+      body=p&&p.profit!=null?'<div class="sr"><span>المبيعات</span><b class="num">'+j(p.sales)+' ج</b></div><div class="sr"><span>المصروفات</span><b class="num">'+j(p.exTotal)+' ج</b></div><div class="sr"><span>المرتبات'+(P&&!P.locked?' (تقديري)':'')+'</span><b class="num">'+j(p.sal)+' ج</b></div><div class="sr"><b>الصافي</b><b class="num">'+j(p.profit)+' ج</b></div>':'<p class="muted">لسه بيحمّل…</p>'}break;
+    case 'latemin':{title='متأخرين النهارده';const rs=t.dayRows(S.today,H.b).rows.filter(x=>x.rs[0]&&x.rs[0].lateMin>0&&!x.st.orphan);
+      body=listH(rs.map(x=>row(E(x.st.name),'<span class="pill warn">'+E(t.fmtDur(x.rs[0].lateMin))+'</span>')),'مفيش حد متأخر.');g=go('today','افتح اليوم');break}
+    case 'perm':{title='مستأذنين النهارده';const rs=t.dayRows(S.today,H.b).rows.filter(x=>x.rs.some(r=>r.earlyLeave&&r.earlyLeave.perm));
+      body=listH(rs.map(x=>{const r=x.rs.find(r=>r.earlyLeave&&r.earlyLeave.perm);return row(E(x.st.name),r.permOk==='ok'?'<span class="pill ok">موافق</span>':r.permOk==='no'?'<span class="pill bad">مرفوض</span>':'<span class="pill warn">مستني قرارك</span>',r.outAt?'خرج '+E(t.fmtT(r.outAt)):'')}),'مفيش حد استأذن.');g=go('today','افتح اليوم');break}
+    case 'lv':{title='إجازات معتمدة الأسبوع الجاي';const W=M&&M.week;body=W?listH(W.lv.map(r=>row(E(r.staffName||'—'),E(fmtDate(r.date)),E(r.kind||''))),'مفيش إجازات معتمدة.'):'<p class="muted">لسه بيحمّل…</p>';g=go('ledger','افتح الطلبات');break}
+    case 'sw':{title='تبديلات الشيفت الأسبوع الجاي';const W=M&&M.week;body=W?listH(W.sw.map(r=>row(E(r.solo?r.aName:(r.aName||'')+' ↔ '+(r.bName||'')),E(fmtDate(r.date)),r.solo?'شيفت متغيّر لليوم':'تبديل بين موظفين')),'مفيش تبديلات.'):'';g=go('ledger','افتح السجل');break}
+    case 'off':{title='إجازات أسبوعية الأسبوع الجاي';const W=M&&M.week;
+      body=W?listH(W.days.map(d=>{const ns=W.off.filter(x=>x.k===d).map(x=>x.name);return ns.length?row(E(fmtDate(d)),'',E(ns.join('، '))):''}).filter(Boolean),'مفيش إجازات أسبوعية.'):'';g=go('staff','افتح الموظفين');break}
+    case 'payd':{title='ميعاد المرتبات';const p=M&&M.week&&M.week.pay;
+      body=p?'<p style="margin:0">مرتبات <b>'+E(monthName(p.forMonth))+'</b> بتتصرف يوم <b>'+E(fmtDate(p.due))+'</b>.</p><p class="muted">'+(p.locked?'الشهر مقفول وجاهز للصرف.':p.overdue?'الشهر لسه مفتوح وميعاده عدّى. راجع الكشف واقفله.':'الشهر لسه مفتوح. راجع الكشف واقفله قبل الميعاد.')+'</p>':'<p class="muted">لسه بيحمّل…</p>';g=go('payroll','افتح كشف المرتبات');break}
+    case 'trend':{title='التزام الحضور';const Tr=M&&M.trend;
+      body=Tr?'<p class="muted" style="margin:0 0 6px">أيام حضور ÷ (أيام حضور + غياب من غير إذن) آخر 7 أيام لحد إمبارح، مقابل الـ 7 اللي قبلهم. الإجازات والأيام الأسبوعية مش محسوبة.</p>'+
+        '<div class="sr"><span>آخر 7 أيام</span><b class="num">'+(Tr.cur==null?'—':Tr.cur+'٪')+'</b></div><div class="sr"><span>الـ 7 اللي قبلهم</span><b class="num">'+(Tr.prev==null?'—':Tr.prev+'٪')+'</b></div>'+
+        '<h4 style="margin:10px 0 4px">غياب من غير إذن</h4>'+listH(Tr.abs.slice(0,12).map(a=>row(E(a.name),E(fmtDate(a.k)))),'مفيش غياب من غير إذن.'):'<p class="muted">لسه بيحمّل…</p>';g=go('report','افتح تقرير الحضور');break}
+    default:return;
+  }
+  H.open=k;
+  t.openModal('<h2>'+title+'</h2>'+body+'<div class="actions">'+(g?'<button class="btn pri" data-hm="go" data-t="'+g.tn+'">'+g.l+'</button>':'')+'<button class="btn" data-act="close">إغلاق</button></div>');
+}
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest&&e.target.closest('[data-hm]');if(!b)return;const t=T();if(!t)return;
+  switch(b.dataset.hm){
+    case 'd':detail(b.dataset.k);break;
+    case 'br':H.b=b.dataset.b||'all';H.more=false;refresh();break;
+    case 'more':H.more=!H.more;refresh();break;
+    case 'retry':if(dash())dash().load(true);break;
+    case 'go':{   // نفس زرار التبويب العادي (بيقفل المودال ويفتح التبويب)
+      const x=document.createElement('button');x.dataset.act='tab';x.dataset.t=b.dataset.t;x.hidden=true;document.body.appendChild(x);t.closeModal();x.click();x.remove();break}
+  }
+});
+
+window.ThrillsHome={tab:tabFresh,refresh};
 })();

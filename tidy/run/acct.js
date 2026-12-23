@@ -119,22 +119,26 @@ function partners(){
   const S=T().S;return Math.max(1,Math.round(n(A.cfg.partners))||((Array.isArray(S.cfg&&S.cfg.owners)&&S.cfg.owners.length)||3));
 }
 function salesBrOf(){const o=A.cfg.salesBr&&A.cfg.salesBr[A.month]||{};const m={};let sum=0;brs().forEach(b=>{const v=r2(n(o[b.id]));m[b.id]=v;sum+=v});return {m,sum:r2(sum)}}
-function salesOf(){
-  const sb=salesBrOf();if(sb.sum>0)return {v:sb.sum,src:'branches'};
-  const m=A.cfg.sales&&A.cfg.sales[A.month];
+/* نفس منطق المبيعات بس من غير ما يعتمد على حالة التبويب (للرئيسية): cfg=acfg/main, cl=إقفالات الشهر */
+function salesCalc(cfg,cl,month){
+  const o=cfg.salesBr&&cfg.salesBr[month]||{};let sum=0;brs().forEach(b=>{sum+=r2(n(o[b.id]))});sum=r2(sum);
+  if(sum>0)return {v:sum,src:'branches'};
+  const m=cfg.sales&&cfg.sales[month];
   if(m!==undefined&&m!==null&&m!=='')return {v:r2(n(m)),src:'manual'};
-  const old=r2(A.cl.reduce((a,c)=>a+n(c.pos&&c.pos.total),0));
+  const old=r2(cl.reduce((a,c)=>a+n(c.pos&&c.pos.total),0));
   return old>0?{v:old,src:'closings'}:{v:null,src:''};
 }
+function salesOf(){return salesCalc(A.cfg,A.cl,A.month)}
 function dim(m){const y=+m.slice(0,4),mo=+m.slice(5,7);return new Date(y,mo,0).getDate()}
-function pnl(){
+function pnlCalc(ex,cfg,cl,month,salCents){
   const byCat={};let draws=0,exTotal=0;
-  A.ex.forEach(x=>{const a=n(x.amount);if(x.cat===DRAW)draws+=a;else{byCat[x.cat]=(byCat[x.cat]||0)+a;exTotal+=a}});
-  const sal=A.sal&&A.sal.month===A.month&&A.sal.res?r2(A.sal.res.cents/100):null;
-  const s=salesOf(),cost=sal==null?null:r2(exTotal+sal);
+  ex.forEach(x=>{const a=n(x.amount);if(x.cat===DRAW)draws+=a;else{byCat[x.cat]=(byCat[x.cat]||0)+a;exTotal+=a}});
+  const sal=salCents==null?null:r2(salCents/100);
+  const s=salesCalc(cfg,cl,month),cost=sal==null?null:r2(exTotal+sal);
   const profit=(s.v==null||cost==null)?null:r2(s.v-cost);
   return {sales:s.v,salesSrc:s.src,byCat,draws:r2(draws),exTotal:r2(exTotal),sal,cost,profit};
 }
+function pnl(){return pnlCalc(A.ex,A.cfg,A.cl,A.month,A.sal&&A.sal.month===A.month&&A.sal.res?A.sal.res.cents:null)}
 function loadSal(){
   const P=window.ThrillsPay;if(!P||!P.salaryCost)return;
   if(A.sal&&A.sal.month===A.month&&Date.now()-A.sal.ts<20000)return;
@@ -257,5 +261,5 @@ document.addEventListener('change',async e=>{
   if(await wr(()=>S.db.doc('acfg/main').set(doc,{merge:true})))toast('اتحفظ');
 });
 
-window.ThrillsAcct={tab,clear,_t:{r2,pnl,salesOf,accData}};
+window.ThrillsAcct={tab,clear,monthPnl:pnlCalc,_t:{r2,pnl,salesOf,accData}};
 })();

@@ -77,6 +77,21 @@ function summary(){
 /* للرئيسية: عدد اللي محتاج انتباه (الباتشات المنتهية وتحت الحد الأدنى) */
 function attention(){const s=summary();return {low:s.low,soon:s.soon,expired:s.expired,total:s.low+s.soon+s.expired}}
 
+/* للرئيسية: قيمة الدفعات المنتهية واللي قربت تنتهي بالجنيه (كمية الدفعة × سعر شراء الخامة، نفس تسعير تقرير الهدر) */
+function homeVals(){
+  let expN=0,expVal=0,soonN=0,soonVal=0;const miss=new Set();
+  openB().forEach(b=>{if(!b.exp)return;const d=daysTo(b.exp),p=perBase(b.ingId),v=n(b.qtyLeft)*p;
+    if(d<0){expN++;expVal+=v}else if(d<=alertDays(b.ingId)){soonN++;soonVal+=v}else return;
+    if(p<=0)miss.add(b.ingId)});
+  return {expN,expVal,soonN,soonVal,noPrice:miss.size};
+}
+/* قيمة حركات الهدر (qty × سعر الخامة). الخامة من غير سعر قيمتها صفر وبتتعدّ في noPrice */
+function wasteValue(rows){
+  let v=0,c=0;const miss=new Set();
+  (rows||[]).forEach(x=>{const p=perBase(x.ingId);if(p<=0)miss.add(x.ingId);v+=n(x.qty)*p;c++});
+  return {v,c,noPrice:miss.size};
+}
+
 /* ---------- بيانات المدير ---------- */
 function sub(){
   const t=T(),S=t.S;const u=S.fbUser&&S.fbUser.uid;if(!S.db||!u||K.subUid===u)return;
@@ -1068,5 +1083,5 @@ function exPanel(){
     '<small class="muted">"وفّرنا" بيتحسب لما الموظف يدوس "استخدمتها" على دفعة قربت تنتهي من التابلت. القيم بسعر الشراء المسجّل في الخامة.</small></section>';
 }
 function whoOpenK(){window.ThrillsX&&window.ThrillsX.whoOpen('inv')}
-window.ThrillsStock={haveOf:id=>{try{return onHand(id)}catch(e){return 0}},importStockFile:readStockXlsx,tab,clear,sub,ensure,attention,summary,kioskOpen:(id,m)=>{const pm=K.preMode;K.preMode=null;kOpen(id,m||pm)},banner:exBanner,watch:kSub,exList,lowItems,hasItems:()=>itemsPub().length>0,_t:{plan,state,K,KS,onHand,itemsPub}};
+window.ThrillsStock={homeVals,wasteValue,haveOf:id=>{try{return onHand(id)}catch(e){return 0}},importStockFile:readStockXlsx,tab,clear,sub,ensure,attention,summary,kioskOpen:(id,m)=>{const pm=K.preMode;K.preMode=null;kOpen(id,m||pm)},banner:exBanner,watch:kSub,exList,lowItems,hasItems:()=>itemsPub().length>0,_t:{plan,state,K,KS,onHand,itemsPub}};
 })();

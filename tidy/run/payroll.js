@@ -439,6 +439,12 @@ function suggest(){
   return rows().filter(r=>r.cnt&&!r.cnt.late&&!r.cnt.absent&&!r.cnt.forgot&&!r.pen&&(r.days||[]).some(d=>d.status==='present'))
     .map(r=>({id:r.id,name:r.name,present:(r.days||[]).filter(d=>d.status==='present').length,bonus:(r.bonus||0)/100})).sort((a,b)=>b.present-a.present||b.bonus-a.bonus);
 }
+/* للرئيسية: كشف شهر معيّن من غير ما نغيّر P.month ولا P.recs. fresh=true بيتجاهل لقطة الشهر المقفول (عشان نجيب أيام الحضور) */
+function monthRows(month,recs,fresh){
+  const snap=P.months[month];
+  if(!fresh&&snap&&snap.locked&&snap.rows)return snap.rows.map(r=>Object.assign({snap:true},r));
+  const e=env();return staffFor(recs,month).map(s=>compute(s,P.pay[s.id],recs,P.items,P.cfg,month,e));
+}
 let lastPub=0;function autoPub(){if(Date.now()-lastPub<180000)return;lastPub=Date.now();publish().catch(()=>{})}
-window.ThrillsPay={autoPub,ensure:ready2,publish,suggest,month:()=>P.month,items:()=>P.items,defMonth:()=>defMonth(),shiftM,payCfg:()=>P.cfg,addItem,salaryCost,isLocked,tab(name){return name==='payset'?tabSet():tabPayroll()},clear,_t:{compute,DEF,c100}};
+window.ThrillsPay={autoPub,ensure:ready2,monthRows,ready,publish,suggest,month:()=>P.month,items:()=>P.items,defMonth:()=>defMonth(),shiftM,payCfg:()=>P.cfg,addItem,salaryCost,isLocked,tab(name){return name==='payset'?tabSet():tabPayroll()},clear,_t:{compute,DEF,c100}};
 })();

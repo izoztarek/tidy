@@ -595,7 +595,7 @@ function enterAdmin(restore){S.view='admin';S.tab='home';
   try{if(S.adm.keep){localStorage.setItem('tidyrun.admView','1');const x=localStorage.getItem('tidyrun.admTab');if(restore&&x&&SECT_().some(s=>s[2].indexOf(x)>=0))S.tab=x}}catch(e){}
   S.adm.until=Date.now()+5*60000;S.adm.date=S.today;S.adm.branch='all';render()}
 function logout(){
-  S.view='kiosk';S.draft=null;S.isAdmin=false;closeModal();if(window.ThrillsCost)window.ThrillsCost.clear();if(window.ThrillsStock)window.ThrillsStock.clear();if(window.ThrillsPay)window.ThrillsPay.clear();if(window.ThrillsAcct)window.ThrillsAcct.clear();
+  S.view='kiosk';S.draft=null;S.isAdmin=false;closeModal();if(window.ThrillsCost)window.ThrillsCost.clear();if(window.ThrillsStock)window.ThrillsStock.clear();if(window.ThrillsPay)window.ThrillsPay.clear();if(window.ThrillsAcct)window.ThrillsAcct.clear();if(window.ThrillsDash)window.ThrillsDash.clear();
   try{localStorage.removeItem('tidyrun.keep');localStorage.removeItem('tidyrun.admView');localStorage.removeItem('tidyrun.admTab')}catch(e){}
   if(S.auth){const paired=!!devCreds();S.auth.signOut().catch(()=>{}).then(()=>{if(paired)location.reload()})}
   render();
@@ -804,13 +804,15 @@ function fixForgot(r){
     '<button class="btn" data-act="ff-go" data-id="'+esc(r.id)+'" data-m="forgot">اقفلها واحسبها عليه نسيان انصراف</button>'+
     '<button class="btn" data-act="close">إلغاء</button></div><small class="muted">"نسيان انصراف" بيتسجل على الموظف وبيظهر في التقارير وفي سجلّه.</small>');
 }
+/* حضور أقدم من إمبارح (الرئيسية بتعرض نسيان الانصراف لأي يوم في الشهر) */
+const olderRec=id=>{const D=window.ThrillsDash;return D&&D.rec?D.rec(id):null};
 async function fixForgotGo(id,mode){
-  const r=(S.att.concat(recordsFor(S.adm.date))).find(x=>x.id===id);if(!r)return;
+  const r=(S.att.concat(recordsFor(S.adm.date))).find(x=>x.id===id)||olderRec(id);if(!r)return;
   const ti=($('#ff-t')||{}).value;if(!ti){$('#ff-err').textContent='اكتب وقت الانصراف';return}
   let outAt=atTime(r.date,ti);while(outAt<=r.inAt)outAt+=864e5;
   const upd={outAt,manual:true,fixed:true};if(mode==='forgot')upd.forgotOut=true;
   if(!(await wr(()=>S.db.doc('attendance/'+r.id).update(upd))))return;
-  auditLog('fix-forgot',r,snap(r),{inAt:r.inAt,outAt,forgotOut:mode==='forgot'});S.dayCache={};closeModal();adminBody();toast(mode==='forgot'?'اتقفل واتحسب نسيان انصراف':'اتقفل عند '+fmtT(outAt));
+  auditLog('fix-forgot',r,snap(r),{inAt:r.inAt,outAt,forgotOut:mode==='forgot'});S.dayCache={};if(window.ThrillsDash)window.ThrillsDash.invalidate(r.id);closeModal();adminBody();toast(mode==='forgot'?'اتقفل واتحسب نسيان انصراف':'اتقفل عند '+fmtT(outAt));
 }
 const permDays=()=>{const v=Number(window.ThrillsPay&&ThrillsPay.payCfg&&ThrillsPay.payCfg().permDecideDays);return v>=0&&isFinite(v)?v:2};
 function permLeft(r){const d=permDays();if(!(d>0))return '';const left=Math.ceil((r.outAt+d*864e5-Date.now())/864e5);return left>0?' · باقي '+left+(left===1?' يوم':' أيام')+' على المهلة':' · المهلة عدّت'}
@@ -1430,7 +1432,7 @@ document.addEventListener('click',async e=>{
     case 'ff-go':await fixForgotGo(t.dataset.id,t.dataset.m);break;
     case 'perm-ok':await permDecide(t.dataset.id,'ok');break;
     case 'perm-no':await permDecide(t.dataset.id,'no');break;
-    case 'rec-fix':{const r=(S.att.concat(recordsFor(S.adm.date))).find(x=>x.id===t.dataset.id);if(r)await fixForgot(r)}break;
+    case 'rec-fix':{const r=(S.att.concat(recordsFor(S.adm.date))).find(x=>x.id===t.dataset.id)||olderRec(t.dataset.id);if(r)await fixForgot(r)}break;
     case 'rec-edit':{const r=recordsFor(S.adm.date).find(x=>x.id===t.dataset.id);if(r)recModal(r)}break;
     case 'preset':{const p=preset(t.dataset.p);S.rep.from=p[0];S.rep.to=p[1];runReport()}break;
     case 'rep-run':S.rep.from=$('#rfrom').value;S.rep.to=$('#rto').value;runReport();break;
@@ -1539,7 +1541,7 @@ async function boot(){
     if(adm||devOk)startData();
     S.authReady=true;
     if(adm)subAlerts();
-    else{if(window.ThrillsCost)window.ThrillsCost.clear();if(window.ThrillsStock)window.ThrillsStock.clear();if(window.ThrillsPay)window.ThrillsPay.clear();if(window.ThrillsAcct)window.ThrillsAcct.clear();if(unsubAlerts){unsubAlerts();unsubAlerts=null}S.alerts=[];if(S.view==='admin')S.view='kiosk'}
+    else{if(window.ThrillsCost)window.ThrillsCost.clear();if(window.ThrillsStock)window.ThrillsStock.clear();if(window.ThrillsPay)window.ThrillsPay.clear();if(window.ThrillsAcct)window.ThrillsAcct.clear();if(window.ThrillsDash)window.ThrillsDash.clear();if(unsubAlerts){unsubAlerts();unsubAlerts=null}S.alerts=[];if(S.view==='admin')S.view='kiosk'}
     if(adm&&keep&&S.view!=='admin'){let was=false;try{was=localStorage.getItem('tidyrun.admView')==='1'}catch(e){}if(was){if(document.querySelector('#modal .sheet'))closeModal();enterAdmin(true);return}}
     if(!(S.view==='admin'&&adm&&S.tab==='settings'&&$('#abody')))render();
   });
