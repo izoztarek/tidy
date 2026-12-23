@@ -31,7 +31,7 @@ function aggOf(list){
   const agg={};
   list.forEach(o=>(o.items||[]).forEach(i=>{const c=i.c||ICE,k=c+'|'+i.f;const a=agg[k]||(agg[k]={n:i.n,c,p:{}});const l=lblOf(i.s)||'الكمية';a.p[l]=(a.p[l]||0)+i.q}));
   const tot=a=>Object.keys(a.p).reduce((x,k)=>x+a.p[k],0);
-  return Object.keys(agg).map(k=>agg[k]).sort((a,b)=>(a.c===ICE?0:1)-(b.c===ICE?0:1)||a.c.localeCompare(b.c,'ar')||tot(b)-tot(a));
+  return Object.keys(agg).map(k=>agg[k]).sort((a,b)=>(a.c===ICE?0:1)-(b.c===ICE?0:1)||a.c.localeCompare(b.c,'ar',{numeric:true})||tot(b)-tot(a));
 }
 function aggRowHTML(a){
   const {esc}=T();
@@ -122,7 +122,7 @@ function orderHTML(){
   const who=O.who&&S.staff.find(s=>s.id===O.who);
   if(!who){
     O.who=null;O.by='';
-    const list=S.staff.filter(s=>s.active!==false&&s.branch===S.branch).sort((x,y)=>x.name.localeCompare(y.name,'ar'));
+    const list=S.staff.filter(s=>s.active!==false&&s.branch===S.branch).sort((x,y)=>x.name.localeCompare(y.name,'ar',{numeric:true}));
     return h+bar+'<main class="panel"><section class="sec"><h3>مين بيطلب؟</h3><div class="muted" style="font-size:.9rem">اختار اسمك وبعدين اكتب رقمك السري.</div>'+
       (list.length?'<div class="grid" style="grid-template-columns:1fr 1fr">'+list.map(s=>'<button class="tile" data-oa="owho" data-id="'+esc(s.id)+'">'+window.TidyAv.h(s)+'<span class="tname">'+esc(s.name)+'</span></button>').join('')+'</div>':'<div class="empty">مفيش موظفين على الفرع ده.</div>')+'</section>'+
       '<section class="sec"><h3>طلبات الفرع (آخر يوم ونص)</h3><div id="o-mine">'+mineHTML()+'</div></section></main>'+foot;
@@ -282,6 +282,7 @@ function tabOrders(){
   return '<div class="tiles"><div class="stat"><b>'+today.length+'</b><span>طلبات النهارده</span></div><div class="stat warn"><b>'+today.filter(o=>o.status==='new'||o.status==='prep').length+'</b><span>لسه مفتوحة</span></div>'+
     '<div class="stat ok"><b>'+(avg==null?'—':fmtDur(avg))+'</b><span>متوسط وقت لحد ما اتبعت</span></div></div>'+
     (rows.length?'<section class="sec"><h3>اللي اتطلب النهارده</h3>'+rows.map(aggRowHTML).join('')+'</section>':'')+
+    '<section class="sec"><div class="line"><span>تجهيز الطلبات وتغيير حالتها (بدأ، اتبعت، إلغاء) بيتم من شاشة المصنع.</span><a class="btn sm" href="#factory" target="_blank" rel="noopener">افتح شاشة المصنع</a></div></section>'+
     '<h3>آخر الطلبات</h3>'+(O.orders.length?O.orders.slice(0,60).map(o=>'<article class="oc'+(o.urgent?' urgent':'')+'"><div class="oh"><b>'+esc(o.branchName||'')+'</b>'+pillOf(o.status)+(o.urgent?'<span class="pill bad">مستعجل</span>':'')+'<small>'+esc(o.by||'')+' · '+esc(new Date(o.at).toLocaleDateString(window.TLOC,{day:'numeric',month:'short'}))+' '+fmtT(o.at)+'</small></div>'+
       '<ul class="oi">'+(o.items||[]).map(i=>'<li>'+esc(itemTxt(i))+'</li>').join('')+'</ul>'+(o.fnote?'<small>رسالة المصنع: '+esc(o.fnote)+'</small>':'')+
       (o.sentAt?'<small>اتبعت بعد '+fmtDur((o.sentAt-o.at)/60000)+(o.doneAt?' · اتسلّم بعد '+fmtDur((o.doneAt-o.at)/60000):'')+'</small>':'')+'</article>').join(''):'<div class="empty">لسه مفيش طلبات.</div>');

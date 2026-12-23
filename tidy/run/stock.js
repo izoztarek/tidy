@@ -97,7 +97,7 @@ function sub(){
   const t=T(),S=t.S;const u=S.fbUser&&S.fbUser.uid;if(!S.db||!u||K.subUid===u)return;
   K.unsubs.forEach(f=>{try{f()}catch(e){}});K.unsubs=[];K.subUid=u;K.ok={i:false,b:false};
   const fail=()=>{if(K.failShown)return;K.failShown=true;t.toast('مقدرتش أحمّل المخزون. جرّب تاني')};
-  K.unsubs.push(S.db.collection('ingredients').onSnapshot(q=>{K.ings=t.mapDocs(q).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar'));K.ok.i=true;syncItems();refresh()},()=>{K.ok.i=true;fail();refresh()}));
+  K.unsubs.push(S.db.collection('ingredients').onSnapshot(q=>{K.ings=t.mapDocs(q).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar',{numeric:true}));K.ok.i=true;syncItems();refresh()},()=>{K.ok.i=true;fail();refresh()}));
   K.unsubs.push(S.db.collection('inv_batches').where('open','==',true).onSnapshot(q=>{K.batches=t.mapDocs(q);K.ok.b=true;refresh()},()=>{K.ok.b=true;fail();refresh()}));
   K.unsubs.push(S.db.doc('inv_cfg/main').onSnapshot(s=>{const d=s.exists?s.data():{};K.cfg={min:d.min||{},alert:d.alert||{},pack:d.pack||{},sup:d.sup||{},set:d.set||{},rate:d.rate||{}};syncItems();refresh()},()=>{}));
 }
@@ -129,11 +129,13 @@ function fill(){
 }
 function ensure(){sub();return K.ok.i&&K.ok.b}
 
+/* رقم كبير في خانة ضيقة: نصغّر الخط بدل ما الرقم يتقص */
+const fitSt=t=>{const l=String(t).length;return l>=11?' style="font-size:.7rem"':l>=10?' style="font-size:.8rem"':l>=8?' style="font-size:.95rem"':l>=6?' style="font-size:1.15rem"':l>=5?' style="font-size:1.5rem"':''};
 /* ---------- شاشات المدير ---------- */
 function top(){
   const s=summary();
   const tl=(cls,f,n,txt)=>'<button type="button" class="stat '+cls+'" data-sk="f" data-f="'+f+'" aria-pressed="'+(K.f===f&&f!=='all')+'"><b class="num">'+n+'</b><span>'+txt+'</span></button>';
-  return (window.TidyChart?TidyChart.btn('stk'):'')+'<div class="tiles">'+tl('','all',s.counted,'خامة في المخزون')+tl(s.low?'warn':'ok','low',s.low,'تحت الحد الأدنى')+tl(s.soon?'warn':'ok','exp',s.soon,'قربت تنتهي')+tl(s.expired?'bad':'ok','exp',s.expired,'منتهية')+'</div>'+
+  return (window.TidyChart?TidyChart.btn('stk'):'')+'<div class="tiles">'+tl('','have',s.counted,'خامة موجودة في المخزون')+tl(s.low?'warn':'ok','low',s.low,'تحت الحد الأدنى')+tl(s.soon?'warn':'ok','exp',s.soon,'قربت تنتهي')+tl(s.expired?'bad':'ok','exp',s.expired,'منتهية')+'</div>'+
     priceNote(items().filter(g=>onHand(g.id)>0).map(g=>g.id),'الهدر والجرد وأوامر الشراء');
 }
 function expPill(s){
@@ -435,7 +437,7 @@ function ctReview(){
   if(!c.lines.length){toast('اكتب كمية فعلية لخامة واحدة على الأقل');return}
   const bad=c.lines.filter(l=>l.diff!==0);
   openModal('<h2>مراجعة الجرد</h2><div class="tiles"><div class="stat"><b class="num">'+c.lines.length+'</b><span>خامة اتعدّت</span></div><div class="stat '+(bad.length?'warn':'ok')+'"><b class="num">'+bad.length+'</b><span>فيها فرق</span></div>'+
-    '<div class="stat '+(c.varVal<0?'bad':c.varVal>0?'warn':'ok')+'"><b class="num">'+nf(Math.round(c.varVal))+'</b><span>قيمة الفرق (ج)</span></div></div>'+
+    '<div class="stat '+(c.varVal<0?'bad':c.varVal>0?'warn':'ok')+'"><b class="num"'+fitSt(nf(Math.round(c.varVal)))+'>'+nf(Math.round(c.varVal))+'</b><span>قيمة الفرق (ج)</span></div></div>'+
     '<div class="list">'+(bad.map(l=>'<div class="item"><div class="who"><div><b>'+esc(l.name)+'</b><small class="muted">نظام '+fmtQty(l.sys,l.kind)+' · فعلي '+fmtQty(l.cnt,l.kind)+'</small></div></div><div class="st"><span class="pill '+(l.diff<0?'bad':'warn')+'">'+(l.diff<0?'ناقص ':'زيادة ')+fmtQty(Math.abs(l.diff),l.kind)+'</span></div></div>').join('')||'<div class="empty">كل الخامات اللي عدّيتها مظبوطة</div>')+'</div>'+
     priceNote(bad.map(l=>l.id),'قيمة الفرق')+
     '<small class="muted">الاعتماد هيصحّح الرصيد في المخزون (الناقص بيتخصم من الأقدم صلاحية، والزيادة بتتسجّل كدفعة من غير صلاحية) والجرد بيتحفظ في السجل.</small>'+
@@ -479,7 +481,7 @@ async function updateRates(prev,lines){
 }
 function ctView(id){
   const {openModal,esc,fmtDate}=T();const c=(CT.counts||[]).find(x=>x.id===id);if(!c)return;
-  openModal('<h2>جرد '+esc(fmtDate(c.date))+'</h2><div class="tiles"><div class="stat"><b class="num">'+nf(c.n||0,0)+'</b><span>خامة</span></div><div class="stat '+(n(c.varVal)<0?'bad':n(c.varVal)>0?'warn':'ok')+'"><b class="num">'+nf(Math.round(n(c.varVal)))+'</b><span>قيمة الفرق (ج)</span></div></div>'+
+  openModal('<h2>جرد '+esc(fmtDate(c.date))+'</h2><div class="tiles"><div class="stat"><b class="num">'+nf(c.n||0,0)+'</b><span>خامة</span></div><div class="stat '+(n(c.varVal)<0?'bad':n(c.varVal)>0?'warn':'ok')+'"><b class="num"'+fitSt(nf(Math.round(n(c.varVal))))+'>'+nf(Math.round(n(c.varVal)))+'</b><span>قيمة الفرق (ج)</span></div></div>'+
     '<div class="list">'+(c.lines||[]).map(l=>'<div class="item"><div class="who"><div><b>'+esc(l.name)+'</b><small class="muted">نظام '+fmtQty(l.sys,l.kind)+' · فعلي '+fmtQty(l.cnt,l.kind)+'</small></div></div><div class="st"><span class="pill '+(l.diff<0?'bad':l.diff>0?'warn':'ok')+'">'+(l.diff===0?'مظبوط':(l.diff<0?'ناقص ':'زيادة ')+fmtQty(Math.abs(l.diff),l.kind))+'</span></div></div>').join('')+'</div><div class="actions"><button class="btn" data-act="close">قفل</button></div>');
 }
 
@@ -901,7 +903,7 @@ async function newSave(){
 }
 function manageModal(){
   const {openModal,esc}=T();
-  const rows=K.ings.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar'));
+  const rows=K.ings.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar',{numeric:true}));
   openModal('<h2>اختار خامات المخزون</h2><p class="muted" style="margin:0">علّم على الخامات اللي عايز تتابع رصيدها وصلاحيتها. اللي مش معلّم بيفضل في الوصفات بس. الرصيد والحركات القديمة ما بتتمسحش لو شلت خامة.</p>'+
     '<label class="search" style="max-width:none"><input id="sm-q" class="inp" type="search" autocomplete="off" placeholder="دوّر"></label>'+
     '<div class="list" id="sm-list" style="max-height:48vh;overflow-y:auto">'+(rows.length?rows.map(g=>'<label class="item" data-smn="'+esc(nmz(g.name))+'" style="cursor:pointer"><div class="who"><input type="checkbox" data-smid="'+esc(g.id)+'" data-was="'+(tracked(g)?1:0)+'" style="width:22px;height:22px"'+(tracked(g)?' checked':'')+'><div><b>'+esc(g.name)+'</b></div></div></label>').join(''):'<div class="empty">مفيش خامات لسه.</div>')+'</div>'+

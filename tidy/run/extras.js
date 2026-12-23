@@ -20,7 +20,7 @@ function swapDraw(){
   const me=S.staff.find(x=>x.id===w.a);if(!me)return;
   const days=[];for(let i=0;i<=SWD;i++)days.push(addDays(S.today,i));
   const busy=(st,k)=>!!t.swapOf(st,k);
-  const others=S.staff.filter(s=>s.active!==false&&s.id!==me.id).sort((x,y)=>x.name.localeCompare(y.name,'ar'));
+  const others=S.staff.filter(s=>s.active!==false&&s.id!==me.id).sort((x,y)=>x.name.localeCompare(y.name,'ar',{numeric:true}));
   const opts='<option value="">اختار زميلك</option>'+others.map(s=>'<option value="'+esc(s.id)+'"'+(s.id===w.b?' selected':'')+(busy(s,w.d)?' disabled':'')+'>'+esc(s.name)+' - '+esc(t.swTxt(s,w.d))+(busy(s,w.d)?' · عليه تبديل':'')+'</option>').join('');
   const B=S.staff.find(x=>x.id===w.b);
   const prev=B?'<div class="sec" style="padding:12px"><div><b>إنت</b>: '+esc(t.swTxt(me,w.d))+' ← <b>'+esc(t.swTxt(B,w.d))+'</b></div><div><b>'+esc(B.name)+'</b>: '+esc(t.swTxt(B,w.d))+' ← <b>'+esc(t.swTxt(me,w.d))+'</b></div></div>':'<small>اختار اليوم وزميلك.</small>';
@@ -117,7 +117,7 @@ async function finOpen(preStaff){
 }
 function finDraw(){
   const t=T(),{S,esc,openModal,dkey}=t,f=state.fin;if(!f)return;
-  const act=S.staff.filter(s=>s.active!==false).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
+  const act=S.staff.filter(s=>s.active!==false).sort((a,b)=>a.name.localeCompare(b.name,'ar',{numeric:true}));
   const today=dkey(Date.now());
   const types=['advance','bonus','penalty','leave','absent_ok','shortage'];
   const needDate=f.type==='leave'||f.type==='absent_ok'||f.type==='shortage';
@@ -179,7 +179,7 @@ function tabLedger(){
 function bestBox(){
   const t=T(),{S,esc}=t,P=window.ThrillsPay;
   const best=S.pub&&S.pub._best,sg=P&&P.suggest?P.suggest():[];
-  const act=S.staff.filter(s=>s.active!==false).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
+  const act=S.staff.filter(s=>s.active!==false).sort((a,b)=>a.name.localeCompare(b.name,'ar',{numeric:true}));
   try{window.ThrillsPay.autoPub()}catch(e){}
   const idl='<details class="sgrp" style="margin-top:12px"><summary>الموظف المثالي وسجل الموظفين</summary><div class="sgb">'+(best?'<div class="best"><span class="star">★</span><div><b>الحالي: '+esc(best.name)+'</b><span>'+esc(best.label||'')+(best.note?' — '+esc(best.note):'')+'</span></div></div>':'')+
     (sg.length?'<small>مرشحين تلقائي (من غير تأخير ولا غياب ولا جزاءات): '+sg.slice(0,5).map(x=>'<b>'+esc(x.name)+'</b>').join('، ')+'</small>':'<small class="muted">لسه مفيش مرشح تلقائي للشهر ده.</small>')+
@@ -314,7 +314,7 @@ function themeBox(){
 /* ---------- من شاشة الكاشير: اختار اسمك + الرقم السري ---------- */
 function whoOpen(kind){
   const t=T(),{S,esc,openModal}=t;
-  const list=S.staff.filter(s=>s.active!==false&&(S.branch==='all'||s.branch===S.branch)).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
+  const list=S.staff.filter(s=>s.active!==false&&(S.branch==='all'||s.branch===S.branch)).sort((a,b)=>a.name.localeCompare(b.name,'ar',{numeric:true}));
   const WT={swap:'تبديل شيفت',rec:'سجلي',inv:'استلام خامات',leave:'طلب إجازة',credit:'أجل (مشتريات)'};
   openModal('<h2>'+(WT[kind]||'سجلي')+'</h2><small>اختار اسمك وبعدين اكتب رقمك السري.</small><div class="grid" style="grid-template-columns:1fr 1fr">'+
     (list.length?list.map(s=>'<button class="tile" data-xa="who-pick" data-kind="'+kind+'" data-id="'+esc(s.id)+'">'+window.TidyAv.h(s)+'<span class="tname">'+esc(s.name)+'</span></button>').join(''):'<div class="empty">مفيش موظفين.</div>')+

@@ -11,7 +11,7 @@ const atTime=(k,t)=>{const p=k.split('-').map(Number),q=t.split(':').map(Number)
 const fmtT=ms=>{const d=new Date(ms);let h=d.getHours();const ap=window.__lang==='en'?(h<12?'AM':'PM'):(h<12?'ص':'م');h=h%12||12;return h+':'+pad(d.getMinutes())+' '+ap};
 const fmtHM=s=>{const p=s.split(':').map(Number);return ((p[0]%12)||12)+':'+pad(p[1])+' '+(p[0]<12?'ص':'م')};
 const hm=ms=>{const d=new Date(ms);return pad(d.getHours())+':'+pad(d.getMinutes())};
-const fmtDur=min=>{min=Math.round(min);const h=Math.floor(min/60),m=min%60,H=window.__lang==='en'?'h':'س',M=window.__lang==='en'?'m':'د';if(!h)return m+' '+M;return h+' '+H+(m?' '+m+' '+M:'')};
+const fmtDur=min=>{min=Math.round(min);const h=Math.floor(min/60),m=min%60,H=window.__lang==='en'?'h':'س',M=window.__lang==='en'?'m':'د';if(!h)return m+' '+M;return (h>=1000?h.toLocaleString('en-US'):h)+' '+H+(m?' '+m+' '+M:'')};
 const fmtDate=k=>{try{return fromKey(k).toLocaleDateString(window.TLOC,{weekday:'long',day:'numeric',month:'long'})}catch(e){return k}};
 const fmtDateY=k=>{try{return fromKey(k).toLocaleDateString(window.TLOC,{day:'numeric',month:'short',year:'numeric'})}catch(e){return k}};
 const norm=s=>String(s||'').toLowerCase().replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/[ً-ْ]/g,'').trim();
@@ -275,7 +275,7 @@ function meRender(){
 }
 function meFill(){
   const g=$('#melist');if(!g)return;const q=norm(S.meSearch);
-  const list=S.staff.filter(s=>s.active!==false&&(!q||norm(s.name).includes(q))).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
+  const list=S.staff.filter(s=>s.active!==false&&(!q||norm(s.name).includes(q))).sort((a,b)=>a.name.localeCompare(b.name,'ar',{numeric:true}));
   g.innerHTML=list.length?list.map(s=>'<button class="tile" data-act="me-pick" data-id="'+esc(s.id)+'">'+window.TidyAv.h(s)+'<span class="tname">'+esc(s.name)+'</span><span class="tst">'+esc(brName(s.branch))+'</span></button>').join(''):
     '<div class="empty">'+(S.staff.length?'مفيش حد بالاسم ده.':'المدير لسه ماضافش موظفين.')+'</div>';
 }
@@ -304,7 +304,7 @@ function fillGrid(){
   const g=$('#grid');if(!g||!S.cfg)return;
   const q=norm(S.search),b=S.branch;
   const inBr=s=>b==='all'||s.branch===b;
-  const list=S.staff.filter(s=>s.active!==false&&inBr(s)&&(!q||norm(s.name).includes(q))).sort((x,y)=>x.name.localeCompare(y.name,'ar'));
+  const list=S.staff.filter(s=>s.active!==false&&inBr(s)&&(!q||norm(s.name).includes(q))).sort((x,y)=>x.name.localeCompare(y.name,'ar',{numeric:true}));
   const n=S.staff.filter(s=>s.active!==false&&inBr(s)&&openRec(s.id)).length;
   const p=$('#presence');if(p)p.textContent=n?('حاضرين دلوقتي: '+n):'';
   g.innerHTML=list.length?list.map(s=>{
@@ -831,7 +831,7 @@ async function permDecide(id,v){
 const forgotList=()=>S.att.filter(r=>!r.outAt&&Date.now()-r.inAt>=OPEN_MAX).sort((a,b)=>b.inAt-a.inAt);
 function dayRows(k,branch){
   const recs=recordsFor(k);
-  const staff=S.staff.filter(s=>s.active!==false&&(branch==='all'||s.branch===branch)).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
+  const staff=S.staff.filter(s=>s.active!==false&&(branch==='all'||s.branch===branch)).sort((a,b)=>a.name.localeCompare(b.name,'ar',{numeric:true}));
   const rows=staff.map(st=>{const rs=recs.filter(r=>r.staffId===st.id).sort((a,b)=>a.inAt-b.inAt);let status=dayStatus(st,rs,k),carry=null;
     if(k===S.today&&status!=='in'){carry=S.att.find(r=>r.staffId===st.id&&!r.outAt&&r.date<k&&Date.now()-r.inAt<OPEN_MAX)||null;if(carry)status='in'}   // شيفت عدّى منتصف الليل: لسه جوه من إمبارح
     return{st,rs,status,carry}});
@@ -910,7 +910,7 @@ function recModal(rec,staffId){
   const isNew=!rec;
   const st=rec?(S.staff.find(x=>x.id===rec.staffId)||{id:rec.staffId,name:rec.name}):S.staff.find(x=>x.id===staffId);
   const date=rec?rec.date:S.adm.date;
-  const active=S.staff.filter(s=>s.active!==false).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
+  const active=S.staff.filter(s=>s.active!==false).sort((a,b)=>a.name.localeCompare(b.name,'ar',{numeric:true}));
   if(isNew&&!active.length){toast('ضيف موظفين الأول من تبويب "الموظفين"');return}
   openModal('<h2>'+(isNew?'تسجيل يدوي':'تعديل التسجيل')+'</h2>'+
     (isNew?'<label class="f">الموظف<select id="r-st" class="inp">'+active.map(s=>'<option value="'+esc(s.id)+'"'+(st&&st.id===s.id?' selected':'')+'>'+esc(s.name)+'</option>').join('')+'</select></label>':
@@ -984,10 +984,10 @@ function reportRows(){
   const list=S.staff.filter(s=>(s.active!==false||recs.some(r=>r.staffId===s.id))&&(R.branch==='all'||s.branch===R.branch)&&(R.emp==='all'||s.id===R.emp));
   const ids=new Set(S.staff.map(s=>s.id));
   recs.forEach(r=>{if(!ids.has(r.staffId)&&(R.branch==='all'||r.branch===R.branch)&&(R.emp==='all'||r.staffId===R.emp)&&!list.some(x=>x.id===r.staffId))list.push({id:r.staffId,name:r.name,branch:r.branch,orphan:true})});
-  return list.sort((a,b)=>a.name.localeCompare(b.name,'ar')).map(st=>({st,c:calc(st,recs,R.from,R.to)}));
+  return list.sort((a,b)=>a.name.localeCompare(b.name,'ar',{numeric:true})).map(st=>({st,c:calc(st,recs,R.from,R.to)}));
 }
 function empPick(R){
-  const list=S.staff.filter(s=>s.active!==false&&(R.branch==='all'||s.branch===R.branch)).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
+  const list=S.staff.filter(s=>s.active!==false&&(R.branch==='all'||s.branch===R.branch)).sort((a,b)=>a.name.localeCompare(b.name,'ar',{numeric:true}));
   if(list.length<2&&R.emp==='all')return '';
   return '<label class="f rep-emp">الموظف<select id="r-emp" class="inp"><option value="all">كل الموظفين</option>'+list.map(s=>'<option value="'+esc(s.id)+'"'+(R.emp===s.id?' selected':'')+'>'+esc(s.name)+'</option>').join('')+'</select></label>';
 }
@@ -1092,7 +1092,7 @@ function tabStaff(){
     esc([brName(s.branch),window.TidyAv.roleLabel(s.role),sh?sh.name:'',s.dayOff>=0?'إجازة '+DAYS[s.dayOff]:''].filter(Boolean).join(' · '))+'</small></div></div>'+(s.active!==false&&!window.TidyAv.roleLabel(s.role)?'<div class="st"><span class="pill warn">حدد الوظيفة</span></div>':'')+(s.active!==false&&tp[td[s.id]]?'<div class="st">'+tp[td[s.id]]+'</div>':'')+'<button class="btn sm" data-act="staff-edit" data-id="'+esc(s.id)+'">تعديل</button></article>'}
   const over=inTenant()&&S.staff.length>staffLimit()?'<div class="best" style="background:var(--warn-bg,#F3E6C3);color:inherit;display:block"><b>عندك '+S.staff.length+' موظف وحد باقتك '+staffLimit()+'</b><small class="muted" style="display:block">محدش اتحذف ولا اتأثر، بس مش هتقدر تضيف موظف جديد غير لما ترقّي الباقة أو تحذف موظف مبقاش شغال.</small><div class="actions"><a class="btn sm pri" href="../app/?tab=bill">ترقية الباقة</a></div></div>':'';
   return over+'<div class="ctrl"><button class="btn pri" data-act="staff-new">+ موظف جديد</button><button class="btn" data-act="staff-bulk">إضافة كذا موظف مرة واحدة</button></div>'+
-    (window.ThrillsX&&S.staff.some(s=>s.active!==false)?window.ThrillsX.bestBox():'')+((S.cfg.branches||[]).length>1?branchChips(fb,'s-chip'):'')+'<div class="list">'+(act.length?act.sort((a,b)=>a.name.localeCompare(b.name,'ar')).map(item).join(''):'<div class="empty">لسه مفيش موظفين. ضيف أول موظف.</div>')+'</div>'+
+    (window.ThrillsX&&S.staff.some(s=>s.active!==false)?window.ThrillsX.bestBox():'')+((S.cfg.branches||[]).length>1?branchChips(fb,'s-chip'):'')+'<div class="list">'+(act.length?act.sort((a,b)=>a.name.localeCompare(b.name,'ar',{numeric:true})).map(item).join(''):'<div class="empty">لسه مفيش موظفين. ضيف أول موظف.</div>')+'</div>'+
     (off.length?'<h3>موقوفين</h3><div class="list">'+off.map(item).join('')+'</div>':'');
 }
 const dayOpts=sel=>'<option value="-1">مفيش</option>'+DAYS.map((d,i)=>'<option value="'+i+'"'+(sel===i?' selected':'')+'>'+d+'</option>').join('');
@@ -1188,7 +1188,7 @@ function swapPairs(){
 }
 function soloList(){
   const out=[];S.staff.forEach(s=>Object.keys(s.swaps||{}).forEach(k=>{if(k>=S.today&&s.swaps[k].solo)out.push({k,id:s.id,n:s.name,w:s.swaps[k]})}));
-  return out.sort((x,y)=>x.k<y.k?-1:x.k>y.k?1:x.n.localeCompare(y.n,'ar'));
+  return out.sort((x,y)=>x.k<y.k?-1:x.k>y.k?1:x.n.localeCompare(y.n,'ar',{numeric:true}));
 }
 const soloTargets=()=>(S.cfg.shifts||[]).map(s=>({v:s.id,t:'شيفت '+s.name+' من '+fmtHM(s.start)})).concat([{v:'off',t:'إجازة (مش هييجي)'}]);
 function soloPreview(){
@@ -1205,7 +1205,7 @@ function soloDays(){
 function swapModal(keep){
   if(!keep){SW.d=S.adm.date<S.today?S.today:S.adm.date;SW.a='';SW.b='';SW.to='';SW.d2=''}
   if(SW.mode==='solo')return soloModal();
-  const act=S.staff.filter(s=>s.active!==false).sort((x,y)=>x.name.localeCompare(y.name,'ar'));
+  const act=S.staff.filter(s=>s.active!==false).sort((x,y)=>x.name.localeCompare(y.name,'ar',{numeric:true}));
   const opts=sel=>'<option value="">اختار موظف</option>'+act.map(s=>'<option value="'+esc(s.id)+'"'+(s.id===sel?' selected':'')+(swapOf(s,SW.d)?' disabled':'')+'>'+esc(s.name)+(brName(s.branch)?' ('+esc(brName(s.branch))+')':'')+' - '+esc(swTxt(s,SW.d))+(swapOf(s,SW.d)?' · متبدّل':'')+'</option>').join('');
   const pairs=swapPairs();
   openModal('<h2>تبديل شيفت</h2>'+swapModeChips()+'<label class="f">اليوم<input id="sw-d" class="inp" type="date" min="'+S.today+'" value="'+esc(SW.d)+'"></label>'+
@@ -1231,7 +1231,7 @@ function swapModeChips(){
   return '<div class="chips"><button class="chip" data-act="sw-mode" data-m="pair" aria-pressed="'+(SW.mode==='pair')+'">تبديل مع زميل</button><button class="chip" data-act="sw-mode" data-m="solo" aria-pressed="'+(SW.mode==='solo')+'">تغيير شيفت موظف واحد</button></div>';
 }
 function soloModal(){
-  const act=S.staff.filter(s=>s.active!==false).sort((x,y)=>x.name.localeCompare(y.name,'ar'));
+  const act=S.staff.filter(s=>s.active!==false).sort((x,y)=>x.name.localeCompare(y.name,'ar',{numeric:true}));
   const sel=act.map(s=>'<option value="'+esc(s.id)+'"'+(s.id===SW.a?' selected':'')+'>'+esc(s.name)+(brName(s.branch)?' ('+esc(brName(s.branch))+')':'')+' - '+esc(swTxt(s,SW.d))+(swapOf(s,SW.d)?' · عليه تغيير':'')+'</option>').join('');
   const lst=soloList();
   openModal('<h2>تغيير شيفت</h2>'+swapModeChips()+

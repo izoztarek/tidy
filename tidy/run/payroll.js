@@ -134,7 +134,7 @@ async function loadRecs(){
   P.loading=false;refresh();
 }
 function activeStaff(){
-  const {S}=T();return S.staff.filter(s=>s.active!==false||(P.recs||[]).some(r=>r.staffId===s.id)).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
+  const {S}=T();return S.staff.filter(s=>s.active!==false||(P.recs||[]).some(r=>r.staffId===s.id)).sort((a,b)=>a.name.localeCompare(b.name,'ar',{numeric:true}));
 }
 /* موظفين الكشف: الشغالين + اللي اتشالوا وليهم حضور + اللي اتحذفوا وليهم حضور أو بنود في الشهر (عشان مرتبهم وسلفهم مايختفوش) */
 function staffFor(recs,month){
@@ -143,7 +143,7 @@ function staffFor(recs,month){
   const add=(id,name,branch)=>{if(!id||ids.has(id)||seen.has(id))return;seen.add(id);out.push({id,name:(name||'موظف')+' (اتحذف)',branch,orphan:true,active:false})};
   recs.forEach(r=>add(r.staffId,r.name,r.branch));
   (P.items||[]).forEach(i=>{if(i.month===month)add(i.staffId,i.staffName||i.name)});
-  return out.sort((a,b)=>a.name.localeCompare(b.name,'ar'));
+  return out.sort((a,b)=>a.name.localeCompare(b.name,'ar',{numeric:true}));
 }
 function rows(){
   const snap=P.months[P.month];
@@ -182,7 +182,7 @@ function tabPayroll(){
   const tiles='<div class="tiles"><div class="stat"><b>'+nf(tot(r=>r.base)/100,0)+'</b><span>إجمالي المرتبات</span></div><div class="stat bad"><b>'+nf(Math.abs(ded)/100,0)+'</b><span>خصومات</span></div><div class="stat ok"><b>'+nf(add/100,0)+'</b><span>إضافي ومكافآت</span></div><div class="stat"><b>'+nf(tot(r=>r.salary>0?r.net:0)/100,0)+'</b><span>صافي المطلوب دفعه</span></div></div>';
   const paid=(snap&&snap.paid)||{};
   const card=r=>'<article class="item rc" data-pa="det" data-id="'+esc(r.id)+'" role="button" tabindex="0"><div class="who">'+window.TidyAv.row(r)+'<div><b>'+esc(r.name)+'</b><small>'+esc((r.branch?T().brName(r.branch):'')+(r.salary>0?' · مرتب '+nf(r.salary,0):''))+'</small></div></div>'+
-    '<div class="st">'+(r.salary>0?'':'<span class="pill warn">حدد المرتب</span>')+(r.cnt&&r.cnt.late?'<span class="pill warn">تأخير '+r.cnt.late+'</span>':'')+(r.cnt&&r.cnt.warn?'<span class="pill">تأخير من غير خصم '+r.cnt.warn+'</span>':'')+(r.cnt&&r.cnt.absent?'<span class="pill bad">غياب '+r.cnt.absent+'</span>':'')+(r.cnt&&r.cnt.forgot?'<span class="pill">نسيان '+r.cnt.forgot+'</span>':'')+((r.warns||[]).length?'<span class="pill warn">⚠</span>':'')+
+    '<div class="st">'+(r.salary>0?'':'<span class="pill warn">حدد المرتب</span>')+(r.cnt&&r.cnt.late?'<span class="pill warn">تأخير '+r.cnt.late+'</span>':'')+(r.cnt&&r.cnt.warn?'<span class="pill">تأخير من غير خصم '+r.cnt.warn+'</span>':'')+(r.cnt&&r.cnt.absent?'<span class="pill bad">غياب '+r.cnt.absent+'</span>':'')+(r.cnt&&r.cnt.forgot?'<span class="pill">نسيان '+r.cnt.forgot+'</span>':'')+((r.warns||[]).length?'<span class="pill warn">⚠ راجع</span>':'')+
     (paid[r.id]?'<span class="pill ok">اتدفع</span>':'')+(r.salary>0?'<b class="num" style="font-family:var(--f-display);font-size:1.15rem">'+money(r.net)+'</b>':'')+'</div></article>';
   return head+(window.TidyChart&&rs.length?TidyChart.btn('pay'):'')+tiles+
     '<div class="ctrl"><button class="btn" data-pa="csv">تصدير Excel (ملخص)</button><button class="btn" data-pa="csvd">تصدير Excel (التفاصيل)</button>'+
@@ -306,7 +306,7 @@ function tabSet(){
   sub();if(!ready())return '<div class="empty cloading">جاري التحميل...</div>';
   const {esc,S}=T();const c=P.cfg;
   const f=(k,label,hint,step)=>'<label class="f">'+label+'<input class="inp num" type="number" inputmode="decimal" min="0" step="'+(step||'any')+'" data-pc="'+k+'" value="'+esc(c[k])+'">'+(hint?'<small>'+hint+'</small>':'')+'</label>';
-  const list=S.staff.filter(s=>s.active!==false).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
+  const list=S.staff.filter(s=>s.active!==false).sort((a,b)=>a.name.localeCompare(b.name,'ar',{numeric:true}));
   return '<h2 style="font-size:1.3rem">المرتبات والقواعد</h2>'+
     '<section class="sec"><h3>مرتب كل موظف (شهري)</h3><small class="muted">المرتبات دي ما بتظهرش غير ليك.</small><div class="list">'+
     (list.length?list.map(s=>'<div class="item"><div class="who">'+window.TidyAv.h(s)+'<div><b>'+esc(s.name)+'</b><small>'+esc(T().brName(s.branch))+'</small></div></div>'+
@@ -372,9 +372,13 @@ document.addEventListener('click',async e=>{
       await addItem(doc);break;
     }
     case 'otall':{
+      if(P.otBusy)break;
       const r=rowOf(P.openId);if(!r||!r.days)break;const ex=new Set(P.items.filter(i=>i.staffId===P.openId&&i.type==='ot').map(i=>i.date));
       const ds=r.days.filter(d=>d.ot&&!d.otOk&&!ex.has(d.k));
-      for(const d of ds){await addItem({staffId:P.openId,month:d.k.slice(0,7),type:'ot',date:d.k,mins:d.ot})}
+      /* منع الضغط المزدوج: الزرار بيقفل ويقول جاري الاعتماد لحد ما كل الأيام تتسجل */
+      P.otBusy=true;if(el){el.disabled=true;el.textContent='جاري الاعتماد...'}
+      try{for(const d of ds){await addItem({staffId:P.openId,month:d.k.slice(0,7),type:'ot',date:d.k,mins:d.ot})}}
+      finally{P.otBusy=false}
       toast('اتعمد الإضافي لـ '+ds.length+' أيام');
     }break;
     case 'delitem':{const di=el.dataset.id;await wr(()=>S.db.doc(di.indexOf('cr:')===0?'credits/'+di.slice(3):'payitems/'+di).delete());break}

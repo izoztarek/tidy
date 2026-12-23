@@ -23,7 +23,8 @@ function items(){
   const out=[],D=dash(),st=window.ThrillsStock&&window.ThrillsStock.ensure()?window.ThrillsStock.attention():null,stk=window.ThrillsStock;
   /* نسيان انصراف: أي يوم في الشهر لو الأرقام اتحمّلت، وإلا إمبارح والنهارده من الحضور الحي */
   const fl=(D&&D.forgot(H.b))||((t.forgotList?t.forgotList():[]).filter(r=>inBr(r.branch)));
-  if(fl.length)out.push({ic:'clock',bg:'m',lvl:'bad',title:fl.length+' موظف حضوره متسجّل من غير انصراف',
+  const flN=new Set(fl.map(r=>r.staffId||r.name)).size;
+  if(fl.length)out.push({ic:'clock',bg:'m',lvl:'bad',title:(flN===fl.length?fl.length+' موظف حضوره متسجّل من غير انصراف':fl.length+' تسجيل حضور من غير انصراف (لـ '+flN+' موظف)'),
     note:fl.slice(0,4).map(r=>esc(r.name)+' ('+esc(fmtDate(r.date))+')').join('، '),
     acts:fl.slice(0,3).map(r=>'<button class="btn sm" data-act="rec-fix" data-id="'+esc(r.id)+'">اقفل '+esc(r.name.split(' ')[0])+'</button>').join('')});
   /* استئذانات مستنية قرارك */
