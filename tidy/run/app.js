@@ -264,7 +264,7 @@ function meRender(){
   }
   const o=openRec(st.id),sh=shiftOn(st,S.today),first=st.name.split(' ')[0];
   const todays=S.att.filter(a=>a.staffId===st.id&&a.date===S.today).sort((a,b)=>a.inAt-b.inAt);
-  setApp(head()+'<main class="me"><div class="mehello"><span class="av">'+esc(Array.from(st.name)[0]||'؟')+'</span><div><h2>'+(new Date().getHours()<12?'صباح الخير':'مساء الخير')+' يا '+esc(first)+'</h2><small>'+
+  setApp(head()+'<main class="me"><div class="mehello">'+window.TidyAv.h(st)+'<div><h2>'+(new Date().getHours()<12?'صباح الخير':'مساء الخير')+' يا '+esc(first)+'</h2><small>'+
     esc([brName(st.branch),isOffOn(st,S.today)&&swapOf(st,S.today)?'إجازة النهارده (تبديل)':(sh?'شيفت '+sh.name+' من '+fmtHM(sh.start)+(swapOf(st,S.today)?' (تبديل)':''):'')].filter(Boolean).join(' · '))+'</small></div></div>'+
     (window.ThrillsX?window.ThrillsX.bestBanner():'')+'<button class="bigbtn'+(o?' out':'')+'" data-act="me-go"><span class="bt">'+(o?'انصرفني':'حضّرني')+'</span><span class="bs" id="me-sub"></span></button>'+
     '<div class="dock-row"><button class="dk" data-xa="swap-me">'+svgI('swap')+'<span>بدّل شيفت</span></button><button class="dk" data-xa="my-rec">'+svgI('rec')+'<span>سجلي</span></button><button class="dk" data-xa="leave-me">'+svgI('rec')+'<span>اطلب إجازة</span></button></div>'+
@@ -276,7 +276,7 @@ function meRender(){
 function meFill(){
   const g=$('#melist');if(!g)return;const q=norm(S.meSearch);
   const list=S.staff.filter(s=>s.active!==false&&(!q||norm(s.name).includes(q))).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
-  g.innerHTML=list.length?list.map(s=>'<button class="tile" data-act="me-pick" data-id="'+esc(s.id)+'"><span class="av">'+esc(Array.from(s.name)[0]||'؟')+'</span><span class="tname">'+esc(s.name)+'</span><span class="tst">'+esc(brName(s.branch))+'</span></button>').join(''):
+  g.innerHTML=list.length?list.map(s=>'<button class="tile" data-act="me-pick" data-id="'+esc(s.id)+'">'+window.TidyAv.h(s)+'<span class="tname">'+esc(s.name)+'</span><span class="tst">'+esc(brName(s.branch))+'</span></button>').join(''):
     '<div class="empty">'+(S.staff.length?'مفيش حد بالاسم ده.':'المدير لسه ماضافش موظفين.')+'</div>';
 }
 function meLive(){
@@ -310,7 +310,7 @@ function fillGrid(){
   g.innerHTML=list.length?list.map(s=>{
     const o=openRec(s.id),l=lastClosedToday(s.id);let cls='',txt='لسه ماسجلش حضور';
     if(o){cls='in';txt='حاضر من '+fmtT(o.inAt)}else if(l){txt=(l.earlyLeave&&l.earlyLeave.perm?'استأذن ':'انصرف ')+fmtT(l.outAt)}
-    return '<button class="tile '+cls+'" data-act="pick" data-id="'+esc(s.id)+'"><span class="av">'+esc(Array.from(s.name)[0]||'؟')+'</span><span class="tname">'+esc(s.name)+'</span><span class="tst num">'+txt+'</span></button>';
+    return '<button class="tile '+cls+'" data-act="pick" data-id="'+esc(s.id)+'">'+window.TidyAv.h(s)+'<span class="tname">'+esc(s.name)+'</span>'+(window.TidyAv.roleLabel(s.role)?'<span class="trole">'+esc(window.TidyAv.roleLabel(s.role))+'</span>':'')+'<span class="tst num">'+txt+'</span></button>';
   }).join(''):'<div class="empty">'+(S.staff.length?'مفيش حد بالاسم ده.':'لسه مفيش موظفين. المدير يضيفهم من لوحته.')+'</div>';
 }
 
@@ -325,7 +325,7 @@ const fails={};
 function openPin(o){
   let pin='',busy=false;
   const key=o.key||'x';
-  openModal('<div class="pinhead">'+(o.name?'<span class="av">'+esc(Array.from(o.name)[0])+'</span><b style="font-size:1.2rem">'+esc(o.name)+'</b>':'')+
+  openModal('<div class="pinhead">'+(o.name?window.TidyAv.h(S.staff.find(x=>x.id===o.key)||{name:o.name})+'<b style="font-size:1.2rem">'+esc(o.name)+'</b>':'')+
     '<h2>'+esc(o.title)+'</h2><small>'+esc(o.hint||'اكتب رقمك السري')+'</small></div><div class="dots" id="dots"></div><div class="err" id="perr"></div>'+
     '<div class="pad">'+[1,2,3,4,5,6,7,8,9].map(n=>'<button class="key" data-k="'+n+'">'+n+'</button>').join('')+
     '<button class="key sm" data-act="close">إلغاء</button><button class="key" data-k="0">0</button><button class="key sm" data-k="del" aria-label="مسح رقم">مسح</button></div>');
@@ -853,7 +853,7 @@ function tabMirror(){
     else if(x.status==='absent')pill='<span class="pill bad">غايب</span>';
     else if(x.status==='off')pill='<span class="pill">إجازة</span>';
     const br=brs.length>1&&st.branch?'<small class="muted">'+esc(brName(st.branch))+'</small>':'';
-    return '<div class="tile mir '+cls+'"><span class="av">'+esc(Array.from(st.name)[0]||'؟')+'</span><span class="tname">'+esc(st.name)+'</span><span class="tst num">'+txt+'</span>'+br+pill+'</div>';
+    return '<div class="tile mir '+cls+'">'+window.TidyAv.h(st)+'<span class="tname">'+esc(st.name)+'</span><span class="tst num">'+txt+'</span>'+br+pill+'</div>';
   }).join('');
   return '<section class="sec"><h3>اللي بيشوفه الموظفين على شاشة الحضور</h3><small class="muted">نفس الشاشة الرئيسية للموظفين (للعرض بس): مين جوه ومين خلّص ومين لسه. بتتحدّث لوحدها.</small>'+
     '<div class="mirbar"><span class="pill ok">جوه '+c.in+'</span><span class="pill">خلصوا '+c.done+'</span><span class="pill warn">متأخرين '+c.late+'</span><span class="pill bad">غايبين '+c.absent+'</span></div></section>'+
@@ -891,7 +891,7 @@ function tabToday(){
       tilesHtml(c,k,S.adm.branch)+'</section>'})()+
     '<div class="list">'+(rows.length?(S.adm.flt&&S.adm.flt!=='all'?rows.filter(TFLT[S.adm.flt]):rows).map(x=>{
       const st=x.st,rr=x.rs[0],sh=(rr&&shiftAt(rr.shiftId,k))||shiftOn(st,k),swNote=rr&&rr.shiftId&&rr.shiftId!==shiftIdOn(st,k)?'بدّل الشيفت':'';
-      return '<article class="item"><div class="who"><span class="av">'+esc(Array.from(st.name)[0]||'؟')+'</span><div><b>'+esc(st.name)+'</b><small>'+
+      return '<article class="item"><div class="who">'+window.TidyAv.h(st)+'<div><b>'+esc(st.name)+'</b><small>'+
         esc([brName(st.branch),sh?sh.name+' '+fmtHM(sh.start):'',swapOf(st,k)?(swapOf(st,k).solo?'شيفت متغيّر لليوم':'تبديل مع '+swapOf(st,k).with):'',swNote].filter(Boolean).join(' · '))+'</small></div></div><div class="st">'+pill(x)+'</div><div class="tm">'+
         (x.carry?'<div><span>'+fmtT(x.carry.inAt)+' ← <span class="pill ok">لسه جوه (من إمبارح)</span></span></div>':'')+(x.rs.length?x.rs.map(r=>'<div><span>'+fmtT(r.inAt)+' ← '+(r.outAt?fmtT(r.outAt):(Date.now()-r.inAt>=OPEN_MAX?'<span class="pill bad">نسي الانصراف</span> <button class="btn sm" data-act="rec-fix" data-id="'+esc(r.id)+'">اقفله</button>':'لسه'))+'</span>'+(r.forgotOut?'<span class="pill warn">نسي الانصراف</span>':'')+
           (r.outAt?'<small>'+fmtDur((r.outAt-r.inAt)/60000)+'</small>':'')+(r.lateMin>0?'<span class="pill warn">متأخر '+fmtDur(r.lateMin)+'</span>':'')+
@@ -1088,8 +1088,8 @@ function tabStaff(){
   const act=S.staff.filter(s=>s.active!==false&&inB(s)),off=S.staff.filter(s=>s.active===false&&inB(s));
   let td={};try{dayRows(S.today,'all').rows.forEach(x=>{td[x.st.id]=x.status})}catch(e){}
   const tp={in:'<span class="pill ok">جوه دلوقتي</span>',done:'<span class="pill">خلّص النهارده</span>',absent:'<span class="pill bad">غايب النهارده</span>',off:'<span class="pill">إجازة النهارده</span>'};
-  const item=s=>{const sh=shiftOf(s.shift);return '<article class="item"><div class="who"><span class="av">'+esc(Array.from(s.name)[0]||'؟')+'</span><div><b>'+esc(s.name)+'</b><small>'+
-    esc([brName(s.branch),sh?sh.name:'',s.dayOff>=0?'إجازة '+DAYS[s.dayOff]:''].filter(Boolean).join(' · '))+'</small></div></div>'+(s.active!==false&&tp[td[s.id]]?'<div class="st">'+tp[td[s.id]]+'</div>':'')+'<button class="btn sm" data-act="staff-edit" data-id="'+esc(s.id)+'">تعديل</button></article>'}
+  const item=s=>{const sh=shiftOf(s.shift);return '<article class="item"><div class="who">'+window.TidyAv.h(s)+'<div><b>'+esc(s.name)+'</b><small>'+
+    esc([brName(s.branch),window.TidyAv.roleLabel(s.role),sh?sh.name:'',s.dayOff>=0?'إجازة '+DAYS[s.dayOff]:''].filter(Boolean).join(' · '))+'</small></div></div>'+(s.active!==false&&!window.TidyAv.roleLabel(s.role)?'<div class="st"><span class="pill warn">حدد الوظيفة</span></div>':'')+(s.active!==false&&tp[td[s.id]]?'<div class="st">'+tp[td[s.id]]+'</div>':'')+'<button class="btn sm" data-act="staff-edit" data-id="'+esc(s.id)+'">تعديل</button></article>'}
   const over=inTenant()&&S.staff.length>staffLimit()?'<div class="best" style="background:var(--warn-bg,#F3E6C3);color:inherit;display:block"><b>عندك '+S.staff.length+' موظف وحد باقتك '+staffLimit()+'</b><small class="muted" style="display:block">محدش اتحذف ولا اتأثر، بس مش هتقدر تضيف موظف جديد غير لما ترقّي الباقة أو تحذف موظف مبقاش شغال.</small><div class="actions"><a class="btn sm pri" href="../app/?tab=bill">ترقية الباقة</a></div></div>':'';
   return over+'<div class="ctrl"><button class="btn pri" data-act="staff-new">+ موظف جديد</button><button class="btn" data-act="staff-bulk">إضافة كذا موظف مرة واحدة</button></div>'+
     (window.ThrillsX&&S.staff.some(s=>s.active!==false)?window.ThrillsX.bestBox():'')+((S.cfg.branches||[]).length>1?branchChips(fb,'s-chip'):'')+'<div class="list">'+(act.length?act.sort((a,b)=>a.name.localeCompare(b.name,'ar')).map(item).join(''):'<div class="empty">لسه مفيش موظفين. ضيف أول موظف.</div>')+'</div>'+
@@ -1113,7 +1113,8 @@ function limitModal(want){
 function staffModal(id){
   const s=id?S.staff.find(x=>x.id===id):null;
   if(!s&&staffRoom()<1){limitModal(1);return}
-  openModal('<h2>'+(s?'تعديل موظف':'موظف جديد')+'</h2><label class="f">الاسم<input id="s-name" class="inp" value="'+esc(s?s.name:'')+'" autocomplete="off"></label>'+
+  const avp=window.TidyAv.picker(s);
+  openModal('<h2>'+(s?'تعديل موظف':'موظف جديد')+'</h2><label class="f">الاسم<input id="s-name" class="inp" value="'+esc(s?s.name:'')+'" autocomplete="off"></label>'+avp.html+
     '<div class="row2"><label class="f">الفرع<select id="s-br" class="inp">'+brOpts(s?s.branch:S.branch)+'</select></label><label class="f">الشيفت<select id="s-sh" class="inp">'+shOpts(s?s.shift:'')+'</select></label></div>'+
     '<div class="row2"><label class="f">يوم الإجازة الأسبوعي<select id="s-off" class="inp">'+dayOpts(s?s.dayOff:-1)+'</select></label>'+
     '<label class="f">الرقم السري (4 أرقام)<input id="s-pin" class="inp num" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="'+(s?'سيبه فاضي لو مش هتغيره':'مثلاً 4821')+'"></label></div>'+
@@ -1121,14 +1122,16 @@ function staffModal(id){
     (s?'<label class="f" style="flex-direction:row;align-items:center;gap:10px"><input id="s-act" type="checkbox"'+(s.active!==false?' checked':'')+' style="width:24px;height:24px"> شغّال دلوقتي</label>':'')+
     '<div class="err" id="s-err"></div><div class="actions"><button class="btn pri" id="s-save">حفظ</button><button class="btn" data-act="close">إلغاء</button>'+
     (s?'<button class="btn bad" id="s-del" style="margin-inline-start:auto">حذف</button>':'')+'</div>');
+  avp.mount($('#modal'));
   $('#s-rand').onclick=()=>{$('#s-pin').value=randPin()};
   $('#s-save').onclick=async()=>{
     const name=$('#s-name').value.trim(),pin=$('#s-pin').value.trim();
     if(!name){$('#s-err').textContent='اكتب الاسم';return}
+    const rv=avp.value();if(!rv){$('#s-err').textContent='اختار وظيفة الموظف';return}
     if(!s&&!/^\d{4}$/.test(pin)){$('#s-err').textContent='الرقم السري لازم يكون 4 أرقام';return}
     if(pin&&!/^\d{4}$/.test(pin)){$('#s-err').textContent='الرقم السري لازم يكون 4 أرقام';return}
     const sid=s?s.id:uid('s');
-    const data={name,branch:$('#s-br').value,shift:$('#s-sh').value||null,dayOff:Number($('#s-off').value),active:s?$('#s-act').checked:true,
+    const data={name,branch:$('#s-br').value,shift:$('#s-sh').value||null,dayOff:Number($('#s-off').value),active:s?$('#s-act').checked:true,role:rv.role,av:rv.av,
       pinHash:pin?await hashPin(sid,pin):s.pinHash,createdAt:s?(s.createdAt||Date.now()):Date.now()};
     if(s){const br=(s.breaks||[]).map(x=>Object.assign({},x));   // تاريخ الإيقاف والرجوع: عشان أيام الإيقاف ماتتحسبش غياب
       if(s.active!==false&&!data.active)br.push({a:S.today,b:null});

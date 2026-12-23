@@ -317,7 +317,7 @@ function whoOpen(kind){
   const list=S.staff.filter(s=>s.active!==false&&(S.branch==='all'||s.branch===S.branch)).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
   const WT={swap:'تبديل شيفت',rec:'سجلي',inv:'استلام خامات',leave:'طلب إجازة',credit:'أجل (مشتريات)'};
   openModal('<h2>'+(WT[kind]||'سجلي')+'</h2><small>اختار اسمك وبعدين اكتب رقمك السري.</small><div class="grid" style="grid-template-columns:1fr 1fr">'+
-    (list.length?list.map(s=>'<button class="tile" data-xa="who-pick" data-kind="'+kind+'" data-id="'+esc(s.id)+'"><span class="av">'+esc(Array.from(s.name)[0]||'؟')+'</span><span class="tname">'+esc(s.name)+'</span></button>').join(''):'<div class="empty">مفيش موظفين.</div>')+
+    (list.length?list.map(s=>'<button class="tile" data-xa="who-pick" data-kind="'+kind+'" data-id="'+esc(s.id)+'">'+window.TidyAv.h(s)+'<span class="tname">'+esc(s.name)+'</span></button>').join(''):'<div class="empty">مفيش موظفين.</div>')+
     '</div><div class="actions"><button class="btn" data-act="close">إلغاء</button></div>','wide');
 }
 function whoPick(kind,id){

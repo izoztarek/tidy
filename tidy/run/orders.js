@@ -124,7 +124,7 @@ function orderHTML(){
     O.who=null;O.by='';
     const list=S.staff.filter(s=>s.active!==false&&s.branch===S.branch).sort((x,y)=>x.name.localeCompare(y.name,'ar'));
     return h+bar+'<main class="panel"><section class="sec"><h3>مين بيطلب؟</h3><div class="muted" style="font-size:.9rem">اختار اسمك وبعدين اكتب رقمك السري.</div>'+
-      (list.length?'<div class="grid" style="grid-template-columns:1fr 1fr">'+list.map(s=>'<button class="tile" data-oa="owho" data-id="'+esc(s.id)+'"><span class="av">'+esc(Array.from(s.name)[0]||'؟')+'</span><span class="tname">'+esc(s.name)+'</span></button>').join('')+'</div>':'<div class="empty">مفيش موظفين على الفرع ده.</div>')+'</section>'+
+      (list.length?'<div class="grid" style="grid-template-columns:1fr 1fr">'+list.map(s=>'<button class="tile" data-oa="owho" data-id="'+esc(s.id)+'">'+window.TidyAv.h(s)+'<span class="tname">'+esc(s.name)+'</span></button>').join('')+'</div>':'<div class="empty">مفيش موظفين على الفرع ده.</div>')+'</section>'+
       '<section class="sec"><h3>طلبات الفرع (آخر يوم ونص)</h3><div id="o-mine">'+mineHTML()+'</div></section></main>'+foot;
   }
   O.by=who.name;
