@@ -1350,3 +1350,12 @@ label.f:has(>input[type=checkbox]){min-height:44px}
 }
 .stk-eh .chip{min-height:34px;padding:.15rem .9rem;font-size:.85rem}
 @media (max-width:899px){.stk-exp{display:none}}
+
+/* v148 calm content (manager app): no decorative markers, quieter chips and empty states. The side nav keeps its coloured icons (as in the approved design). */
+.content .sec h3::before,.content label.f>span:first-child::before{display:none}
+.content .ph small{color:var(--muted)}
+.content .chip:not([aria-pressed="true"]){box-shadow:none}
+.content .empty{border:2px solid var(--line);background:transparent;font-weight:500;padding:20px 16px;gap:0}
+.content .empty::before{display:none}
+.content .empty.cloading::before{display:block}
+.content .empty:not(.cloading){min-height:0}
