@@ -123,7 +123,7 @@ function refresh(){
 }
 function fill(){
   const {S,$}=T();
-  if(S.tab==='stock'){const el=$('#stk-list');if(el)el.innerHTML=list();const tp=$('#stk-top');if(tp)tp.innerHTML=top()}
+  if(S.tab==='stock'){const el=$('#stk-list');if(el)el.innerHTML=list();const tp=$('#stk-top');if(tp)tp.innerHTML=top();const as=$('#stk-aside');if(as)as.innerHTML=asideHtml()}
   else if(S.tab==='expiry'){const el=$('#abody');if(el&&!document.querySelector('#modal .sheet'))el.innerHTML=tabExpiry()}
   else if(S.tab==='home'&&window.ThrillsHome)window.ThrillsHome.refresh()
 }
@@ -144,6 +144,23 @@ function expPill(s){
   if(s.soon)return '<span class="pill warn">تنتهي '+(s.d===0?'النهارده':'بعد '+nf(s.d,0)+' يوم')+'</span>';
   return '<span class="pill">أقرب صلاحية '+esc(s.nb.exp)+'</span>';
 }
+function lvl(s){
+  if(!(s.min>0))return '';
+  const p=Math.max(0,Math.min(100,Math.round(s.have/(s.min*2)*100))),c=s.low?'bad':(s.have<s.min*1.25?'warn':'ok');
+  return '<div class="lvl" aria-hidden="true"><i class="'+c+'" style="width:'+p+'%"></i></div>';
+}
+/* العمود الجانبي في تبويب المخزون: محتاجة طلبية + أقرب صلاحيات */
+function asideHtml(){
+  const {esc}=T();
+  const low=items().map(g=>({g,s:state(g.id)})).filter(x=>x.s.low).sort((a,b)=>(b.s.min-b.s.have)-(a.s.min-a.s.have));
+  const ex=items().map(g=>({g,s:state(g.id)})).filter(x=>x.s.nb&&(x.s.soon||x.s.expired)).sort((a,b)=>a.s.d-b.s.d);
+  let h='';
+  if(low.length)h+='<section class="stk-ord"><h3>محتاجة طلبية</h3>'+low.slice(0,4).map(x=>'<div class="stk-r"><span>'+esc(x.g.name)+'</span><b>'+fmtQty(x.s.min-x.s.have,x.g.kind)+' ناقص</b></div>').join('')+
+    (low.length>4?'<small>و '+(low.length-4)+' خامة كمان</small>':'')+'<button class="btn" data-sk="po-from-stock">اعمل أمر شراء</button></section>';
+  if(ex.length)h+='<section class="stk-exp"><div class="stk-eh"><h3>الصلاحية</h3><button class="chip" data-sk="goexp">الكل</button></div>'+
+    ex.slice(0,4).map(x=>'<div class="stk-r"><b>'+esc(x.g.name)+'</b>'+expPill(x.s)+'</div>').join('')+'</section>';
+  return h;
+}
 function list(){
   const {esc}=T();const q=T().norm(K.q);
   const rows=items().filter(g=>(!q||T().norm(g.name).includes(q))).map(g=>({g,s:state(g.id)}))
@@ -151,7 +168,7 @@ function list(){
   if(!rows.length)return '<div class="empty">'+(items().length?'مفيش خامة بالشكل ده':'لسه مفيش خامات في المخزون. ضيف خامة جديدة، أو املا ملف Excel بالخامات من زرار "ملفات Excel جاهزة" فوق، أو اختار من خامات الوصفات.')+'</div>';
   if(K.sel)window.__stkRows=rows.map(x=>x.g.id);
   return rows.map(({g,s})=>'<article class="item'+(K.sel&&K.sel.has(g.id)?' on':'')+'" data-sk="'+(K.sel?'spick':'open')+'" data-id="'+esc(g.id)+'" role="button" tabindex="0"'+(K.sel?' aria-pressed="'+K.sel.has(g.id)+'"':'')+'><div class="who">'+(K.sel?'<span class="av" aria-hidden="true">'+(K.sel.has(g.id)?'✓':'○')+'</span>':'')+'<span class="av">'+esc(Array.from(g.name)[0]||'؟')+'</span><div><b>'+esc(g.name)+'</b>'+
-    '<small>'+(s.min>0?'الحد الأدنى '+fmtQty(s.min,g.kind):'من غير حد أدنى')+'</small></div></div>'+
+    '<small>'+(s.min>0?'الحد الأدنى '+fmtQty(s.min,g.kind):'من غير حد أدنى')+'</small>'+lvl(s)+'</div></div>'+
     '<div class="st"><b class="num">'+fmtQty(s.have,g.kind)+'</b>'+(s.low?'<span class="pill warn">ناقص</span>':'')+(s.have<=0&&!s.low?'<span class="pill">فاضي</span>':'')+expPill(s)+'</div></article>').join('');
 }
 function tab(name){
@@ -160,13 +177,13 @@ function tab(name){
 }
 function tabStock(){
   const {esc}=T();
-  return '<div id="stk-top">'+top()+'</div>'+
+  return '<div class="stk-g"><div id="stk-top">'+top()+'</div><div id="stk-aside">'+asideHtml()+'</div>'+
     '<details class="tip"><summary>معلومة عن الصفحة</summary><p>قايمة المخزون منفصلة عن مكونات الوصفات: الخامة بتظهر هنا لما تضيفها أو تعلّم عليها. التسجيل بيعمله الموظف من التابلت (زرار "استلام خامات"). هنا بتتابع الرصيد والحركات وتصحّح لو حصلت غلطة.</p></details>'+
     setupCard()+
     stkTools()+'<div id="stk-sel">'+selBar()+'</div>'+
     '<label class="search" style="max-width:none"><input id="stk-q" class="inp" type="search" autocomplete="off" placeholder="دوّر على خامة" value="'+esc(K.q)+'"></label>'+
     '<div class="chips">'+[['all','الكل'],['have','الموجود'],['low','ناقص'],['exp','صلاحية']].map(c=>'<button class="chip" data-sk="f" data-f="'+c[0]+'" aria-pressed="'+(K.f===c[0])+'">'+c[1]+'</button>').join('')+'</div>'+
-    '<div class="list" id="stk-list">'+list()+'</div>';
+    '<div class="list" id="stk-list">'+list()+'</div></div>';
 }
 function tabExpiry(){
   const {esc}=T();
@@ -470,7 +487,7 @@ async function poAuto(){
   const groups={};low.forEach(g=>{const s=supplierOf(g.id);(groups[s]=groups[s]||[]).push({ingId:g.id,name:g.name,kind:g.kind||'p',qty:suggestQty(g.id)})});
   const b=S.db.batch(),sup=K.cfg.sup||{};
   Object.keys(groups).forEach(s=>b.set(S.db.doc('purchase_orders/'+uid('po')),{supplier:s,phone:(sup[s]&&sup[s].phone)||'',status:'draft',lines:groups[s],note:'',date:todayK(),created:Date.now()}));
-  if(await wr(()=>b.commit())){PO.list=null;toast('اتجهّز '+Object.keys(groups).length+' أمر شراء');redrawTab('po')}
+  if(await wr(()=>b.commit())){PO.list=null;toast('اتجهّز '+Object.keys(groups).length+' أمر شراء');redrawTab('po');return true}
 }
 function poNew(){PO.d={id:null,supplier:'',phone:'',status:'draft',lines:[],note:'',date:todayK(),created:Date.now()};poModal()}
 function poOpen(id){const p=(PO.list||[]).find(x=>x.id===id);if(!p)return;PO.d=JSON.parse(JSON.stringify(p));poModal()}
@@ -972,6 +989,8 @@ document.addEventListener('click',async e=>{
     case 'wm-next':{const m=shiftMonth(CT.wm||curMonth(),1);if(m<=curMonth()){CT.wm=m;redrawTab('count')}}break;
     case 'wm-pick':T().pickMonth(CT.wm||curMonth(),m=>{CT.wm=m;redrawTab('count')});break;
     case 'po-auto':await poAuto();break;
+    case 'po-from-stock':if(await poAuto())goTab('po');break;
+    case 'goexp':goTab('expiry');break;
     case 'po-new':poNew();break;
     case 'po-open':poOpen(el.dataset.id);break;
     case 'po-del':poRead();PO.d.lines.splice(Number(el.dataset.i),1);poModal();break;

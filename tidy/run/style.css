@@ -1325,3 +1325,28 @@ label.f:has(>input[type=checkbox]){min-height:44px}
 .dh-note{color:var(--k-mut);font-size:.85rem;margin:-4px 2px 0}
 .dh .fnote{border:2px dashed var(--k-ink);border-radius:12px;padding:8px 12px;font-size:.85rem}
 @media (prefers-reduced-motion:reduce){.dh-k{transition:none}}
+
+/* v147 المخزون: شريط مستوى، كارت "محتاجة طلبية"، الصلاحية، وتخطيط عمودين على الشاشات العريضة */
+.stk-g{display:flex;flex-direction:column;gap:16px;min-width:0}
+.stk-g>*{min-width:0}
+#stk-aside:empty{display:none}
+#stk-aside{display:flex;flex-direction:column;gap:16px}
+.stk-ord,.stk-exp{border:2.5px solid var(--bd,#1B1416);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.stk-ord{background:var(--lav,#B9B4F5);color:#1B1416}
+.stk-exp{background:var(--surface,#FFFDF8)}
+.stk-ord h3,.stk-exp h3{margin:0;font-family:var(--f-display);font-size:1.25rem}
+.stk-r{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:2px dashed color-mix(in srgb,var(--bd,#1B1416) 25%,transparent)}
+.stk-r:last-of-type{border-bottom:0}
+.stk-ord .btn{align-self:flex-start;background:#1B1416;color:#FBF3E4;box-shadow:3px 3px 0 #FFC93C}
+.stk-eh{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.lvl{height:10px;border:2px solid var(--bd,#1B1416);border-radius:999px;background:var(--surface,#FFFDF8);overflow:hidden;margin-top:6px;min-width:110px;max-width:220px}
+.lvl i{display:block;height:100%;border-inline-end:2px solid var(--bd,#1B1416)}
+.lvl i.bad{background:#F28C82}.lvl i.warn{background:#FFC93C}.lvl i.ok{background:#8FD6B5}
+.lvl i[style*="width:0%"]{border:0}
+@media (min-width:1360px){
+  .stk-g{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);column-gap:24px;row-gap:16px;align-items:start}
+  .stk-g>*{grid-column:1}
+  .stk-g>#stk-aside{grid-column:2;grid-row:1/span 8}
+}
+.stk-eh .chip{min-height:34px;padding:.15rem .9rem;font-size:.85rem}
+@media (max-width:899px){.stk-exp{display:none}}
