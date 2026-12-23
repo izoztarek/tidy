@@ -1359,3 +1359,11 @@ label.f:has(>input[type=checkbox]){min-height:44px}
 .content .empty::before{display:none}
 .content .empty.cloading::before{display:block}
 .content .empty:not(.cloading){min-height:0}
+/* v148 settings: calm accordions - neutral header, colour only when open */
+.sgrp>summary{background:var(--surface,#FFFDF8)}
+.sgrp>summary:hover{background:var(--surface2,#F3E8D2)}
+.sgrp>summary:active{background:var(--surface2,#F3E8D2)}
+.sgrp[open]>summary{background:var(--mint,#8FD6B5)}
+.sgrp[open]>summary:hover{background:color-mix(in srgb,var(--mint,#8FD6B5) 82%,#fff)}
+.sgrp .sg-s{color:var(--muted)}
+.sgrp[open] .sg-s{color:var(--ink)}
