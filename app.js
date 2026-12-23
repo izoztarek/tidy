@@ -1,7 +1,7 @@
 (function(){
 'use strict';
 // رقم واتساب خدمة العملاء بصيغة دولية من غير +. display = الشكل المعروض.
-var CONFIG={whatsapp:'201033612556',display:'01033612556',ntfyTopic:'thrills-7wzsw6ci5db7'};
+var CONFIG={whatsapp:'201033612556',display:'01033612556'};
 function $(s,r){return (r||document).querySelector(s)}
 function $$(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))}
 function wa(msg){return 'https://wa.me/'+CONFIG.whatsapp+'?text='+encodeURIComponent(msg)}
@@ -9,7 +9,7 @@ function validPhone(v){return /^(\+?20|0)?1[0125]\d{8}$/.test(String(v||'').repl
 function normPhone(v){var d=String(v||'').replace(/\D/g,'');if(d.indexOf('20')===0)d='0'+d.slice(2);if(d.length===10&&d[0]==='1')d='0'+d;return d}
 var wnum=$('#wnum');if(wnum)wnum.textContent=CONFIG.display;
 
-/* ===== حفظ الطلب في Firestore (قواعد create بس) + تنبيه ntfy للمدير ===== */
+/* ===== حفظ الطلب في Firestore (قواعد create بس) + تنبيه Push للمالك عن طريق الدالة notifyLead ===== */
 var db=null;
 function getDb(){
   if(db)return db;
@@ -21,17 +21,17 @@ function getDb(){
 }
 function recently(){try{var t=Number(localStorage.getItem('tidy_lead_ts')||0);return Date.now()-t<45000}catch(e){return false}}
 function mark(){try{localStorage.setItem('tidy_lead_ts',String(Date.now()))}catch(e){}}
-function notify(title,msg){
-  var t=CONFIG.ntfyTopic;if(!t)return;
-  fetch('https://ntfy.sh/',{method:'POST',body:JSON.stringify({topic:t,title:title,message:msg,priority:4,tags:['bell']})}).catch(function(){});
+function notify(id){
+  /* السيرفر بيتأكد من الطلب وبيبعت Push للمالك. أي فشل هنا ما بيوقفش حفظ الطلب */
+  try{fetch('https://europe-west1-tidy-platform.cloudfunctions.net/notifyLead',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:{id:id}}),keepalive:true}).catch(function(){})}catch(e){}
 }
 function saveLead(data){
   var d=getDb();
   if(!d)return Promise.reject(new Error('nodb'));
   if(recently())return Promise.reject(new Error('rate'));
   var doc=Object.assign({status:'new',createdAt:firebase.firestore.FieldValue.serverTimestamp()},data);
-  return d.collection('leads').add(doc).then(function(){mark();
-    notify('Tidy - '+(data.kind==='trial'?'طلب تجربة جديد':'رسالة جديدة'),(data.shop?data.shop+' - ':'')+(data.name||'')+' '+(data.phone||''));
+  return d.collection('leads').add(doc).then(function(ref){mark();
+    notify(ref.id);
   });
 }
 

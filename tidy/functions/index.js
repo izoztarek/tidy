@@ -2,7 +2,7 @@
    كل الدوال في europe-west1 (me-central2 مش مدعومة للدوال في المشروع). */
 const { setGlobalOptions } = require('firebase-functions/v2');
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
-const { defineSecret } = require('firebase-functions/params');
+const { defineSecret, defineString } = require('firebase-functions/params');
 const admin = require('firebase-admin');
 const crypto = require('crypto');
 
@@ -112,6 +112,39 @@ exports.sendPush = onCall({ maxInstances: 10 }, async (req) => {
     tokens,
     data: { title: String(d.title || 'Tidy').slice(0, 80), body: String(d.msg || '').slice(0, 300), link, tag: String(d.kind || 'tidy').slice(0, 30) },
     webpush: { headers: { Urgency: 'high', TTL: '3600' } }
+  });
+  const dead = [];
+  res.responses.forEach((r, i) => { if (!r.success && r.error && /registration-token-not-registered|invalid-argument|invalid-registration/.test(r.error.code || '')) dead.push(tk.docs[i].ref.delete()); });
+  await Promise.all(dead);
+  return { sent: res.successCount };
+});
+
+/* ===== 4) تنبيه طلب جديد من موقع Tidy =====
+   الموقع بيسجّل الطلب في leads (قواعد create بس) وبعدين بينادي الدالة دي بالـ id بتاعه. الدالة بتتأكد إن الطلب حقيقي وجديد وما اتبعتش قبل كده،
+   وبتبعت Push لأجهزة المدير المسجّلة في محل المالك (LEAD_TENANT). مفيش بيانات بتتبعت من العميل غير الـ id. */
+const LEAD_TENANT = defineString('LEAD_TENANT');
+exports.notifyLead = onCall({ cors: true, maxInstances: 5 }, async (req) => {
+  const id = String((req.data || {}).id || '');
+  if (!/^[A-Za-z0-9]{16,30}$/.test(id)) throw new HttpsError('invalid-argument', 'طلب غير صحيح');
+  const tid = String(LEAD_TENANT.value() || '');
+  if (!/^[A-Za-z0-9_-]{3,60}$/.test(tid)) return { sent: 0 };
+  const snap = await db.doc('leads/' + id).get();
+  if (!snap.exists) return { sent: 0 };
+  const l = snap.data();
+  const created = l.createdAt && l.createdAt.toMillis ? l.createdAt.toMillis() : 0;
+  if (l.status !== 'new' || !created || Date.now() - created > 5 * 60 * 1000) return { sent: 0 };
+  try { await db.doc('leadNotified/' + id).create({ ts: admin.firestore.FieldValue.serverTimestamp() }); }
+  catch (e) { return { sent: 0 }; }   // اتبعت قبل كده
+  const tk = await db.collection('tenants/' + tid + '/pushTokens').where('to', '==', 'manager').get();
+  if (tk.empty) return { sent: 0 };
+  const tokens = tk.docs.map(x => x.data().token).filter(Boolean);
+  const clip = (v, n) => String(v || '').replace(/[\r\n]+/g, ' ').slice(0, n);
+  const title = l.kind === 'trial' ? 'طلب تجربة جديد' : 'رسالة جديدة من الموقع';
+  const body = [clip(l.shop, 60), clip(l.name, 60), clip(l.phone, 20)].filter(Boolean).join(' - ');
+  const res = await admin.messaging().sendEachForMulticast({
+    tokens,
+    data: { title: 'Tidy - ' + title, body, link: '/tidy/admin/', tag: 'lead' },
+    webpush: { headers: { Urgency: 'high', TTL: '86400' } }
   });
   const dead = [];
   res.responses.forEach((r, i) => { if (!r.success && r.error && /registration-token-not-registered|invalid-argument|invalid-registration/.test(r.error.code || '')) dead.push(tk.docs[i].ref.delete()); });
