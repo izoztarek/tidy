@@ -135,6 +135,17 @@ exports.notifyLead = onCall({ cors: true, maxInstances: 5 }, async (req) => {
   if (l.status !== 'new' || !created || Date.now() - created > 5 * 60 * 1000) return { sent: 0 };
   try { await db.doc('leadNotified/' + id).create({ ts: admin.firestore.FieldValue.serverTimestamp() }); }
   catch (e) { return { sent: 0 }; }   // اتبعت قبل كده
+  // حد أقصى للإشعارات: 5 في الدقيقة و30 في الساعة، عشان لو حد غرّق الطلبات موبايل المالك ما يتملاش إشعارات. الطلب نفسه بيتسجّل عادي وبيظهر في لوحة الإدارة.
+  const nowMs = Date.now(), minKey = 'm' + Math.floor(nowMs / 60000), hrKey = 'h' + Math.floor(nowMs / 3600000);
+  const allowed = await db.runTransaction(async (t) => {
+    const mr = db.doc('leadRate/' + minKey), hr = db.doc('leadRate/' + hrKey);
+    const [ms, hs] = await Promise.all([t.get(mr), t.get(hr)]);
+    const mc = ms.exists ? (ms.data().n || 0) : 0, hc = hs.exists ? (hs.data().n || 0) : 0;
+    if (mc >= 5 || hc >= 30) return false;
+    t.set(mr, { n: mc + 1, ts: nowMs }); t.set(hr, { n: hc + 1, ts: nowMs });
+    return true;
+  });
+  if (!allowed) return { sent: 0, throttled: true };
   const tk = await db.collection('tenants/' + tid + '/pushTokens').where('to', '==', 'manager').get();
   if (tk.empty) return { sent: 0 };
   const tokens = tk.docs.map(x => x.data().token).filter(Boolean);
