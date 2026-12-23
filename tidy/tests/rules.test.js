@@ -601,3 +601,68 @@ describe('إشعارات Push (notify / pushTokens)', () => {
     await ok(user('ownerA').doc('tenants/A/pushTokens/t1').delete());
   });
 });
+
+describe('8) صاحب المحل يعدّل بياناته الشخصية', () => {
+  const PH = '01012345690';
+  const mk = async (uid = 'me1') => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await db.doc(`tenants/${uid}`).set({ name: 'كافيه الأمل', plan: 'Starter', status: 'trial', ownerName: 'أحمد علي', ownerEmail: uid + '@x.com', ownerUid: uid, phone: PH, phoneKey: PH, bizType: 'كافيه', notes: '', trialStart: firebase.firestore.Timestamp.now(), nextBilling: null, paidTotal: 0, self: true });
+      await db.doc(`tenants/${uid}/members/${uid}`).set({ role: 'owner', email: uid + '@x.com' });
+      await db.doc(`tenants/${uid}/members/mgr1`).set({ role: 'manager', email: 'mgr1@x.com' });
+      await db.doc(`phones/${PH}`).set({ tid: uid, createdAt: firebase.firestore.Timestamp.now() });
+    });
+  };
+  const upd = (db, over, uid = 'me1') => db.doc(`tenants/${uid}`).update(over);
+  const phoneChange = (db, key, uid = 'me1', over = {}) => {
+    const b = db.batch();
+    b.set(db.doc(`phones/${key}`), { tid: uid, createdAt: TS() });
+    b.update(db.doc(`tenants/${uid}`), { phone: key, phoneKey: key, ...over });
+    return b.commit();
+  };
+  test('المالك يغيّر اسم المحل واسمه ونوع النشاط', async () => {
+    await mk();
+    await ok(upd(user('me1'), { name: 'كافيه النور', ownerName: 'أحمد محمد', bizType: 'مطعم' }));
+  });
+  test('المالك يغيّر الموبايل مع حجز الرقم الجديد في نفس الـ batch', async () => {
+    await mk();
+    await ok(phoneChange(user('me1'), '01123456789'));
+  });
+  test('تغيير الموبايل من غير حجز phones مرفوض', async () => {
+    await mk();
+    await no(upd(user('me1'), { phone: '01123456789', phoneKey: '01123456789' }));
+  });
+  test('رقم مسجل على حساب تاني مرفوض', async () => {
+    await mk();
+    // 01012345678 متسجل على المحل A في الـ seed
+    await no(phoneChange(user('me1'), '01012345678'));
+  });
+  test('رقم مش مصري أو phone غير phoneKey مرفوض', async () => {
+    await mk();
+    await no(upd(user('me1'), { phone: '0212345678', phoneKey: '0212345678' }));
+    await no(upd(user('me1'), { phone: '+201123456789', phoneKey: '01123456789' }));
+  });
+  test('مايقدرش يغيّر الإيميل ولا الباقة ولا الحالة ولا الدفع', async () => {
+    await mk();
+    for (const over of [{ ownerEmail: 'z@x.com' }, { plan: 'Business' }, { status: 'active' }, { paidTotal: 5000 }, { nextBilling: firebase.firestore.Timestamp.now() }, { notes: 'x' }, { ownerUid: 'zzz' }, { self: false }]) {
+      await no(upd(user('me1'), over));
+    }
+  });
+  test('اسم قصير أو طويل أو نوع نشاط فاضي مرفوض', async () => {
+    await mk();
+    await no(upd(user('me1'), { name: 'ا' }));
+    await no(upd(user('me1'), { ownerName: 'أ'.repeat(81) }));
+    await no(upd(user('me1'), { bizType: '' }));
+  });
+  test('المدير (مش المالك) ومالك محل تاني وإيميل مش متأكد وزائر مرفوضين', async () => {
+    await mk();
+    await no(upd(user('mgr1'), { name: 'محل جديد' }));
+    await no(upd(user('ownerB'), { name: 'محل جديد' }));
+    await no(upd(unver('me1'), { name: 'محل جديد' }));
+    await no(upd(anon(), { name: 'محل جديد' }));
+  });
+  test('المالك مايحذفش مستند المحل', async () => {
+    await mk();
+    await no(user('me1').doc('tenants/me1').delete());
+  });
+});

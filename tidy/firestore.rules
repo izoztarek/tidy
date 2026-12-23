@@ -55,11 +55,31 @@ service cloud.firestore {
         && existsAfter(/databases/$(database)/documents/userTenants/$(tid));
     }
 
+    // مالك المحل يعدّل بياناته الشخصية بس (الاسم، اسم المالك، الموبايل، نوع النشاط). مش الإيميل ولا الباقة ولا الحالة ولا الدفع.
+    // تغيير الموبايل لازم يتعمل في نفس الـ batch مع إنشاء phones/{الرقم الجديد} (بيتمنع لو الرقم مسجل على حساب تاني). الرقم القديم بيفضل محجوز عشان مايتكررش التجربة المجانية.
+    function ownerEdit(tid) {
+      let d = request.resource.data;
+      let o = resource.data;
+      return verified() && isOwner(tid)
+        && d.diff(o).affectedKeys().hasOnly(['name','ownerName','phone','phoneKey','bizType'])
+        && d.name is string && d.name.size() >= 2 && d.name.size() <= 80
+        && d.ownerName is string && d.ownerName.size() >= 2 && d.ownerName.size() <= 80
+        && d.phone is string && d.phone.size() >= 10 && d.phone.size() <= 14
+        && d.phoneKey is string && d.phoneKey.matches('^01[0125][0-9]{8}$') && d.phone == d.phoneKey
+        && d.bizType is string && d.bizType.size() >= 1 && d.bizType.size() <= 40
+        && (d.phoneKey == o.get('phoneKey', null)
+            || (request.auth.uid == tid
+                && !exists(/databases/$(database)/documents/phones/$(d.phoneKey))
+                && existsAfter(/databases/$(database)/documents/phones/$(d.phoneKey))
+                && getAfter(/databases/$(database)/documents/phones/$(d.phoneKey)).data.tid == tid));
+    }
+
     // العميل (المحل): مالك المنصة يقرا ويكتب كله، وأعضاء المحل يقروا بس
     match /tenants/{tid} {
       allow read: if isPlatform() || isMember(tid);
       allow create: if isPlatform() || selfTenant(tid);
-      allow update, delete: if isPlatform();
+      allow update: if isPlatform() || ownerEdit(tid);
+      allow delete: if isPlatform();
 
       match /members/{uid} {
         allow read: if isPlatform() || (signedIn() && request.auth.uid == uid) || isOwner(tid);

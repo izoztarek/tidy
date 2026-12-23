@@ -89,7 +89,7 @@ TD.start=function(realDb){
   TD.unsub=realDb.doc('tenants/'+tid).onSnapshot(function(d){
     TD.tenant=d.exists?d.data():null;bar();
     TD.sync(realDb);
-    var bx=document.getElementById('tidy-acctbox');if(bx&&!(bx.querySelector('#tpf')&&bx.contains(document.activeElement)))bx.innerHTML=TD.acctTab();
+    var bx=document.getElementById('tidy-acctbox');if(bx&&!((bx.querySelector('#tpf')||bx.querySelector('#tdf'))&&bx.contains(document.activeElement)))bx.innerHTML=TD.acctTab();
     if(TD.onChange)TD.onChange();
   },function(){});
 };
@@ -105,13 +105,14 @@ TD.acctTab=function(){
   var endLbl=sg.k==='trial'?'نهاية التجربة':sg.k==='active'?'موعد التجديد':'انتهى في';
   var left=sg.left!=null&&(sg.k==='trial'||sg.k==='active'||sg.k==='grace')?sg.left+' يوم':'—';
   var ver=u.emailVerified;
-  return '<section class="sec"><h3>حسابي</h3>'+dl+
+  var mine=TD.ed.open&&TD.isOwner?TD.editForm(t,u,esc):'<section class="sec"><h3>حسابي</h3>'+dl+
     row('الاسم',esc(t.ownerName||'—'))+
     row('الإيميل','<span dir="ltr">'+esc(u.email||t.ownerEmail||'—')+'</span> <small class="muted">'+(ver?'(متأكد ✓)':'(مش متأكد)')+'</small>')+
     (t.phone?row('الموبايل','<span dir="ltr">'+esc(t.phone)+'</span>'):'')+
     row('المحل',esc(t.name))+
     (t.bizType?row('نوع النشاط',esc(t.bizType)):'')+
-    (ms(t.createdAt)?row('تاريخ الانضمام',fd(ms(t.createdAt))):'')+'</dl></section>'+
+    (ms(t.createdAt)?row('تاريخ الانضمام',fd(ms(t.createdAt))):'')+'</dl>'+(TD.isOwner?'<div class="actions"><button class="btn sm" data-te="open">تعديل بياناتي</button>'+(TD.ed.done?' <span class="pill ok">اتحفظ</span>':'')+'</div>':'')+'</section>';
+  return mine+
     '<section class="sec"><h3>الاشتراك</h3>'+dl+
     row('الباقة',esc(t.plan)+' · '+(PRICE[t.plan]||'—')+' ج/شهر')+
     row('الحالة','<b>'+esc(LB[sg.k]||sg.k)+'</b>')+
@@ -124,6 +125,57 @@ TD.acctTab=function(){
 /* الدفع جوه قسم حسابي: مقفول وراء زرار طول ما الاشتراك شغال، ومفتوح لو في فترة سماح أو مقفول */
 var PAY_ADDR='zyadtarek12@instapay',PAY_LINK='https://ipn.eg/S/zyadtarek12/instapay/5jLAWq',METHODS=['InstaPay','نقدي','تحويل بنكي','أخرى'],PLP={Starter:299,Pro:599,Business:1199};
 TD.refresh=function(){var b=document.getElementById('tidy-acctbox');if(b){b.innerHTML=TD.acctTab()}else if(TD.onChange)TD.onChange()};
+/* تعديل بيانات المالك (الاسم، المحل، الموبايل، نوع النشاط). الإيميل والباقة والحالة مش بتتعدّل من هنا */
+var BIZ=['كافيه','مطعم','آيس كريم / حلويات','مخبز','محل تجزئة','أخرى'];
+function normPhone(v){var d=String(v||'').replace(/[٠-٩]/g,function(c){return '٠١٢٣٤٥٦٧٨٩'.indexOf(c)}).replace(/[۰-۹]/g,function(c){return '۰۱۲۳۴۵۶۷۸۹'.indexOf(c)}).replace(/\D/g,'');if(d.indexOf('0020')===0)d=d.slice(3);else if(d.indexOf('20')===0&&d.length===12)d='0'+d.slice(2);else if(d.length===10&&d[0]==='1')d='0'+d;return d}
+TD.ed={open:false,busy:false,err:'',v:null,done:0};
+TD.editForm=function(t,u,esc){
+  var E=TD.ed;if(!E.v)E.v={shop:t.name||'',name:t.ownerName||'',phone:t.phone||'',biz:t.bizType||''};
+  var list=BIZ.slice();if(E.v.biz&&list.indexOf(E.v.biz)<0)list.push(E.v.biz);
+  var canPhone=!!(u&&u.uid&&u.uid===tid);
+  return '<section class="sec"><h3>تعديل بياناتي</h3><form id="tdf" novalidate style="display:grid;gap:10px">'+
+    '<label class="f">اسم المحل في حسابك<input id="td_shop" class="inp" maxlength="80" autocomplete="off" value="'+esc(E.v.shop)+'"></label>'+
+    '<small class="muted" style="margin-top:-4px">اسم المحل اللي بيظهر في الشاشات والتقارير بيتغيّر من الإعدادات الأساسية.</small>'+
+    '<label class="f">اسمك<input id="td_name" class="inp" maxlength="80" autocomplete="off" value="'+esc(E.v.name)+'"></label>'+
+    (canPhone?'<label class="f">رقم الموبايل<input id="td_phone" class="inp num" type="tel" inputmode="numeric" dir="ltr" maxlength="14" autocomplete="off" value="'+esc(E.v.phone)+'"></label>'
+      :'<div class="f"><span>رقم الموبايل</span><b dir="ltr">'+esc(t.phone||'—')+'</b><small class="muted">لتغييره كلّمنا على واتساب.</small></div>')+
+    '<div><div style="font-weight:600;margin-bottom:6px">نوع النشاط</div><div class="chips" role="group" aria-label="نوع النشاط">'+
+      list.map(function(b){return '<button type="button" class="chip" data-te-biz="'+esc(b)+'" aria-pressed="'+(E.v.biz===b)+'">'+esc(b)+'</button>'}).join('')+'</div></div>'+
+    '<div class="f"><span>الإيميل</span><b dir="ltr">'+esc((u&&u.email)||t.ownerEmail||'—')+'</b><small class="muted">الإيميل مش بيتعدّل من هنا. الباقة والاشتراك من القسم اللي تحت.</small></div>'+
+    '<div class="err" id="td_err" role="alert">'+esc(E.err)+'</div>'+
+    '<div class="actions"><button class="btn pri" type="submit"'+(E.busy?' disabled':'')+'>حفظ</button><button class="btn" type="button" data-te="cancel">إلغاء</button></div></form></section>';
+};
+document.addEventListener('click',function(e){
+  var b=e.target.closest&&e.target.closest('[data-te],[data-te-biz]');if(!b||!TD.isOwner)return;
+  var E=TD.ed;
+  if(b.dataset.te==='open'){E.open=true;E.err='';E.v=null;E.done=0;TD.refresh();return}
+  if(b.dataset.te==='cancel'){E.open=false;E.err='';E.v=null;TD.refresh();return}
+  if(b.dataset.teBiz&&E.v){E.v.biz=b.dataset.teBiz;E.err='';TD.refresh()}
+});
+document.addEventListener('input',function(e){
+  var i=e.target,E=TD.ed;if(!i||!E.v||!E.open)return;
+  if(i.id==='td_shop')E.v.shop=i.value;else if(i.id==='td_name')E.v.name=i.value;else if(i.id==='td_phone')E.v.phone=i.value;
+});
+document.addEventListener('submit',function(e){
+  if(!e.target||e.target.id!=='tdf')return;e.preventDefault();
+  var E=TD.ed,t=TD.tenant,u=(window.firebase&&firebase.auth().currentUser)||{};if(!t||E.busy||!TD.rdb||!E.v)return;
+  var shop=(E.v.shop||'').trim(),name=(E.v.name||'').trim(),biz=E.v.biz,canPhone=u.uid===tid,ph=canPhone?normPhone(E.v.phone):(t.phoneKey||t.phone||'');
+  var er=function(m){E.err=m;TD.refresh()};
+  if(shop.length<2)return er('اكتب اسم المحل (حرفين على الأقل).');
+  if(name.length<2)return er('اكتب اسمك (حرفين على الأقل).');
+  if(!biz)return er('اختار نوع النشاط.');
+  if(canPhone&&!/^01[0125]\d{8}$/.test(ph))return er('رقم الموبايل لازم يبدأ بـ 010 أو 011 أو 012 أو 015 وطوله 11 رقم.');
+  var same=shop===t.name&&name===t.ownerName&&biz===t.bizType&&(!canPhone||ph===(t.phoneKey||t.phone));
+  if(same){E.open=false;E.v=null;E.err='';TD.refresh();return}
+  E.busy=true;E.err='';TD.refresh();
+  var ref=TD.rdb.doc('tenants/'+tid),b=TD.rdb.batch(),upd={name:shop,ownerName:name,bizType:biz},phoneChanged=canPhone&&ph!==(t.phoneKey||t.phone);
+  if(phoneChanged){upd.phone=ph;upd.phoneKey=ph;b.set(TD.rdb.doc('phones/'+ph),{tid:tid,createdAt:firebase.firestore.FieldValue.serverTimestamp()})}
+  b.update(ref,upd);
+  b.commit().then(function(){E.busy=false;E.open=false;E.v=null;E.err='';E.done=1;TD.refresh();setTimeout(function(){E.done=0;if(!E.open)TD.refresh()},4000)})
+  .catch(function(x){E.busy=false;
+    E.err=(x&&x.code==='permission-denied')?(phoneChanged?'مقدرناش نحفظ. الرقم ده غالبًا مسجّل على حساب تاني. جرّب رقم تاني أو كلّمنا على واتساب.':'مقدرناش نحفظ التعديل. كلّمنا على واتساب.'):'مفيش اتصال دلوقتي. جرّب تاني.';
+    TD.refresh()});
+});
 TD.pay={open:false,plan:null,mo:1,busy:false,err:'',reqs:[]};
 TD.payBox=function(t,sg,esc,fd){
   var P=TD.pay,RS={pending:'بانتظار التأكيد',confirmed:'اتأكد ✓',rejected:'مرفوض'};

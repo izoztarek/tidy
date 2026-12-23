@@ -1418,3 +1418,7 @@ button.stat[aria-pressed="true"]{outline:3px solid var(--bd,#1B1416);outline-off
 .avpick .av{width:60px;height:60px}
 .avpick[aria-pressed=true]{border-color:#1B1416;box-shadow:3px 3px 0 #1B1416;background:#FFE08A}
 @media (max-width:420px){.avpick .av{width:52px;height:52px}.avpick{min-height:68px}}
+
+/* v153: تعديل بياناتي. مسافة تحت الأزرار عشان شريط "حفظ الإعدادات" الثابت في الموبايل ما يغطيهاش */
+#tdf .actions{margin-bottom:72px}
+#tdf .f small{display:block}
