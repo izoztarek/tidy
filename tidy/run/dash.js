@@ -15,17 +15,23 @@ const inv=()=>!window.TIDY||window.TIDY.modOk('inv');
 async function run(key){
   const t=T(),S=t.S,Pay=window.ThrillsPay,today=S.today,month=today.slice(0,7),[ms,me]=rangeOf(month),pm=shiftM(month,-1),[pms]=rangeOf(pm);
   const w0=t.addDays(today,-14),from=w0<ms?w0:ms,nextTo=t.addDays(today,7);
+  /* من السيرفر بس: لو رجعت من الكاش المحلي (حضور اليومين اللي الشاشة سامعاهم بس) الأرقام الشهرية بتطلع متضخمة.
+     لو فشل الجلب بنعيد المحاولة، ولو فشل في الآخر بنعرض "مقدرتش أحمّل" بدل رقم غلط. */
   const ok=p=>p.then(x=>x,()=>null);
   const col=c=>S.db.collection(c);
-  const [att,ex,cl,cfg,lv,mv,payOk]=await Promise.all([
-    ok(col('attendance').where('date','>=',from).get()),
-    ok(col('expenses').where('date','>=',pms).where('date','<=',me).get()),
-    ok(col('closings').where('date','>=',ms).where('date','<=',me).get()),
-    ok(S.db.doc('acfg/main').get()),
-    ok(col('leavereqs').where('date','>',today).where('date','<=',nextTo).get()),
-    inv()?ok(col('inv_moves').where('date','>=',pms).where('date','<=',me).get()):Promise.resolve(null),
+  const srv=q=>ok(q.get({source:'server'}));
+  const fetchAll=()=>Promise.all([
+    srv(col('attendance').where('date','>=',from)),
+    srv(col('expenses').where('date','>=',pms).where('date','<=',me)),
+    srv(col('closings').where('date','>=',ms).where('date','<=',me)),
+    srv(S.db.doc('acfg/main')),
+    srv(col('leavereqs').where('date','>',today).where('date','<=',nextTo)),
+    inv()?srv(col('inv_moves').where('date','>=',pms).where('date','<=',me)):Promise.resolve(null),
     Pay?ok(Pay.ensure()):Promise.resolve(false)
   ]);
+  let res=await fetchAll();
+  for(let i=0;i<2&&!res[0];i++){await new Promise(r=>setTimeout(r,1500*(i+1)));if(keyNow()!==key)return;res=await fetchAll()}
+  const [att,ex,cl,cfg,lv,mv,payOk]=res;
   if(keyNow()!==key)return;   // اتغيّر اليوزر أو اليوم وإحنا بنحمّل
   D.base={month,pm,pms,from,
     recs:att?t.mapDocs(att):null,

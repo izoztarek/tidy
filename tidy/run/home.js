@@ -122,7 +122,7 @@ function monthSec(M,D){
   else if(PN&&PN.sales==null)cards.push('<div class="dh-c dh-cta"><b>صافي الربح</b><span class="lb">دخّل مبيعات الشهر عشان تشوف الربح الحقيقي.</span><button type="button" class="btn sm pri" data-act="tab" data-t="pnl">دخّل المبيعات</button></div>');
   else cards.push(loadKc('صافي الربح'));
   return '<section class="dh-s"><h3 class="dh-h">الشهر لحد دلوقتي</h3>'+hero+'<div class="dh-g dh-gm">'+cards.join('')+'</div>'+
-    (st.err&&!M?'<div class="fnote">مقدرتش أحمّل أرقام الشهر. <button class="btn sm" data-hm="retry">جرّب تاني</button></div>':'')+
+    (st.err&&!(M&&M.pay)?'<div class="fnote">مقدرتش أحمّل أرقام الشهر. <button class="btn sm" data-hm="retry">جرّب تاني</button></div>':'')+
     (M&&P&&P.noSalary?'<div class="dh-note">'+P.noSalary+' موظف من غير مرتب مسجّل: مش داخلين في الأرقام دي. حدد مرتبهم من إعدادات المرتبات.</div>':'')+
     (H.b!=='all'?'<div class="dh-note">الفلتر على فرع واحد: المرتبات والمصروفات والحضور للفرع ده بس. الربح والمخزون للمحل كله.</div>':'')+'</section>';
 }
