@@ -133,7 +133,7 @@ function ensure(){sub();return K.ok.i&&K.ok.b}
 function top(){
   const s=summary();
   const tl=(cls,f,n,txt)=>'<button type="button" class="stat '+cls+'" data-sk="f" data-f="'+f+'" aria-pressed="'+(K.f===f&&f!=='all')+'"><b class="num">'+n+'</b><span>'+txt+'</span></button>';
-  return '<div class="tiles">'+tl('','all',s.counted,'خامة في المخزون')+tl(s.low?'warn':'ok','low',s.low,'تحت الحد الأدنى')+tl(s.soon?'warn':'ok','exp',s.soon,'قربت تنتهي')+tl(s.expired?'bad':'ok','exp',s.expired,'منتهية')+'</div>'+
+  return (window.TidyChart?TidyChart.btn('stk'):'')+'<div class="tiles">'+tl('','all',s.counted,'خامة في المخزون')+tl(s.low?'warn':'ok','low',s.low,'تحت الحد الأدنى')+tl(s.soon?'warn':'ok','exp',s.soon,'قربت تنتهي')+tl(s.expired?'bad':'ok','exp',s.expired,'منتهية')+'</div>'+
     priceNote(items().filter(g=>onHand(g.id)>0).map(g=>g.id),'الهدر والجرد وأوامر الشراء');
 }
 function expPill(s){
@@ -322,10 +322,43 @@ function wasteReport(){
   const rs=Object.keys(byR).sort((a,b)=>byR[b].v-byR[a].v),is=Object.keys(byI).sort((a,b)=>byI[b].v-byI[a].v).slice(0,6);
   const row=(l,v)=>'<div class="sr"><span>'+l+'</span><b class="num">'+v+'</b></div>';
   return '<section class="sec"><h3>تقرير الهدر</h3>'+head+
-    '<div class="tiles"><div class="stat '+(tot>0?'bad':'ok')+'"><b class="num">'+nf(Math.round(tot))+'</b><span>قيمة الهدر (ج)</span></div><div class="stat"><b class="num">'+rows.length+'</b><span>عدد مرات الهدر</span></div></div>'+
+    (window.TidyChart&&rows.length?TidyChart.btn('waste'):'')+'<div class="tiles"><div class="stat '+(tot>0?'bad':'ok')+'"><b class="num">'+nf(Math.round(tot))+'</b><span>قيمة الهدر (ج)</span></div><div class="stat"><b class="num">'+rows.length+'</b><span>عدد مرات الهدر</span></div></div>'+
     (rows.length?'<h4 style="margin:10px 0 4px">حسب السبب</h4>'+rs.map(r=>row(esc(r)+' <small class="muted">('+byR[r].c+')</small>',egp(byR[r].v))).join('')+
       '<h4 style="margin:10px 0 4px">أكتر خامات اتهدرت</h4>'+is.map(k=>row(esc(byI[k].name)+' <small class="muted">'+fmtQty(byI[k].q,byI[k].kind)+'</small>',egp(byI[k].v))).join('')+
       '<small class="muted">القيمة = الكمية × سعر شراء الخامة المسجّل في "الخامات".</small>'+priceNote(Object.keys(byI),'تقرير الهدر'):'<div class="muted">مفيش هدر متسجّل في الشهر ده.</div>')+'</section>';
+}
+/* رسوم بيانية للمخزون والهدر والاستخدام (قابلة للتنزيل كصورة) */
+if(window.TidyChart){
+  const shop=()=>(T().S.cfg&&T().S.cfg.shopName)||'';
+  TidyChart.reg('stk',function(){
+    const PL=TidyChart.B,s=summary(),its=items();if(!its.length)return null;
+    const ok=Math.max(0,s.counted-s.low);
+    const lowL=its.map(g=>({g,s:state(g.id)})).filter(x=>x.s.low&&x.s.min>0).map(x=>({l:nmOf(x.g.id,x.g.name),v:Math.round(x.s.have/x.s.min*100),c:PL.coral})).sort((a,b)=>a.v-b.v).slice(0,12);
+    return {title:'حالة المخزون',sub:s.counted+' خامة في المخزون',shop:shop(),file:'stock',kinds:[
+      {id:'status',label:'حالة الخامات',type:'donut',total:String(s.counted),totalLabel:'خامة في المخزون',data:[{l:'تمام',v:ok,c:PL.mint},{l:'تحت الحد الأدنى',v:s.low,c:PL.coral}],fmt:v=>String(Math.round(v))},
+      {id:'attn',label:'محتاج انتباه',type:'hbar',data:[{l:'تحت الحد الأدنى',v:s.low,c:PL.coral},{l:'قربت تنتهي',v:s.soon,c:PL.yellow},{l:'منتهية',v:s.expired,c:PL.lav}],fmt:v=>String(Math.round(v))},
+      {id:'low',label:'الأقل من الحد',type:'hbar',data:lowL,fmt:v=>v+'٪',note:'الموجود كنسبة من الحد الأدنى (كل ما قلّت النسبة، الخامة أقرب تخلص).'}
+    ]};
+  });
+  TidyChart.reg('waste',function(){
+    const PL=TidyChart.B;if(!CT.waste||!CT.waste.rows)return null;const m=CT.wm||curMonth();
+    const byR={},byI={};let tot=0;
+    CT.waste.rows.forEach(x=>{const v=n(x.qty)*perBase(x.ingId);tot+=v;const r=x.reason||'أخرى';byR[r]=(byR[r]||0)+v;const k=x.ingId;(byI[k]=byI[k]||{l:x.name||'?',v:0}).v+=v});
+    const fm=v=>nf(Math.round(v))+' ج';
+    return {title:'الهدر · '+monthLabel(m),sub:'قيمة الهدر '+egp(tot),shop:shop(),file:'waste-'+m,kinds:[
+      {id:'reason',label:'حسب السبب',type:'donut',total:nf(Math.round(tot)),totalLabel:'جنيه هدر',data:Object.keys(byR).sort((a,b)=>byR[b]-byR[a]).slice(0,8).map(r=>({l:r,v:byR[r]})),fmt:fm},
+      {id:'items',label:'أكتر خامات اتهدرت',type:'hbar',data:Object.keys(byI).map(k=>({l:nmOf(k,byI[k].l),v:byI[k].v,c:PL.coral})).sort((a,b)=>b.v-a.v).slice(0,12),fmt:fm,note:'القيمة = الكمية × سعر شراء الخامة المسجّل.'}
+    ]};
+  });
+  TidyChart.reg('usage',function(){
+    const cs=ctSorted(),U2=CT.usage;if(cs.length<2||!U2||U2.key!==cs[1].id+'>'+cs[0].id)return null;
+    const am={};(U2.A.lines||[]).forEach(l=>am[l.id]=l);const out=[];
+    (U2.B.lines||[]).forEach(l=>{const a=am[l.id];if(!a)return;const recv=U2.rows.filter(m=>m.ingId===l.id&&m.type==='recv').reduce((x,m)=>x+n(m.qty),0);const use=r3(n(a.cnt)+recv-n(l.cnt)),pb=perBase(l.id);out.push({l:nmOf(l.id,l.name),v:use*pb})});
+    const fm=v=>nf(Math.round(v))+' ج',tot=out.reduce((a,o)=>a+o.v,0);
+    return {title:'الاستخدام الفعلي بين جردين',sub:'قيمة المستخدم '+fm(tot),shop:shop(),file:'usage',kinds:[
+      {id:'items',label:'أعلى الخامات استخدامًا',type:'hbar',data:out.filter(o=>o.v>0).sort((a,b)=>b.v-a.v).slice(0,12),fmt:fm,note:'جرد قبل + استلام − جرد بعد، بسعر شراء الخامة.'}
+    ]};
+  });
 }
 /* ---- الاستخدام الفعلي بين جردين: جرد قبل + استلام - جرد بعد (وفيه كام منه هدر متسجّل) ---- */
 const ms=x=>x&&x.toMillis?x.toMillis():(x&&x.seconds?x.seconds*1000:0);
@@ -356,7 +389,7 @@ function usageReport(){
   if(!out.length)return '<section class="sec">'+head+'<div class="empty">مفيش خامات اتعدّت في الجردين مع بعض.</div></section>';
   out.sort((x,y)=>y.v-x.v||y.use-x.use);
   const r=o=>'<div class="item"><div class="who"><div><b>'+esc(o.name)+'</b><small class="muted">جرد قبل '+fmtQty(o.a,o.kind)+' + استلام '+fmtQty(o.recv,o.kind)+' − جرد بعد '+fmtQty(o.b,o.kind)+(o.waste>0?' · منه هدر '+fmtQty(o.waste,o.kind):'')+'</small></div></div><div class="st"><span class="pill '+(o.use<0?'bad':'')+'">'+(o.use<0?'مش منطقي ':'')+fmtQty(o.use,o.kind)+'</span>'+(o.v>0?'<small class="muted">'+egp(o.v)+'</small>':'')+'</div></div>';
-  return '<section class="sec">'+head+'<div class="tiles"><div class="stat"><b class="num">'+nf(Math.round(tot))+'</b><span>قيمة المستخدم (ج)</span></div><div class="stat"><b class="num">'+out.length+'</b><span>خامة اتقارنت</span></div></div>'+
+  return '<section class="sec">'+head+(window.TidyChart&&out.length?TidyChart.btn('usage'):'')+'<div class="tiles"><div class="stat"><b class="num">'+nf(Math.round(tot))+'</b><span>قيمة المستخدم (ج)</span></div><div class="stat"><b class="num">'+out.length+'</b><span>خامة اتقارنت</span></div></div>'+
     '<div class="list">'+out.map(r).join('')+'</div>'+
     '<small class="muted">الاستخدام = جرد قبل + اللي اتستلم - جرد بعد. بيشمل الهدر وأي حاجة نزلت من الرف. لو طلع بالسالب يبقى في استلام ما اتسجّلش أو جرد غلط.</small>'+(miss?'<div class="fnote">'+miss+' خامة من غير سعر فقيمتها صفر. سعّرها من "الخامات".</div>':'')+'</section>';
 }

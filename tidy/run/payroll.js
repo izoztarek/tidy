@@ -184,7 +184,7 @@ function tabPayroll(){
   const card=r=>'<article class="item rc" data-pa="det" data-id="'+esc(r.id)+'" role="button" tabindex="0"><div class="who"><span class="av">'+esc(Array.from(r.name)[0]||'؟')+'</span><div><b>'+esc(r.name)+'</b><small>'+esc((r.branch?T().brName(r.branch):'')+(r.salary>0?' · مرتب '+nf(r.salary,0):''))+'</small></div></div>'+
     '<div class="st">'+(r.salary>0?'':'<span class="pill warn">حدد المرتب</span>')+(r.cnt&&r.cnt.late?'<span class="pill warn">تأخير '+r.cnt.late+'</span>':'')+(r.cnt&&r.cnt.warn?'<span class="pill">تأخير من غير خصم '+r.cnt.warn+'</span>':'')+(r.cnt&&r.cnt.absent?'<span class="pill bad">غياب '+r.cnt.absent+'</span>':'')+(r.cnt&&r.cnt.forgot?'<span class="pill">نسيان '+r.cnt.forgot+'</span>':'')+((r.warns||[]).length?'<span class="pill warn">⚠</span>':'')+
     (paid[r.id]?'<span class="pill ok">اتدفع</span>':'')+(r.salary>0?'<b class="num" style="font-family:var(--f-display);font-size:1.15rem">'+money(r.net)+'</b>':'')+'</div></article>';
-  return head+tiles+
+  return head+(window.TidyChart&&rs.length?TidyChart.btn('pay'):'')+tiles+
     '<div class="ctrl"><button class="btn" data-pa="csv">تصدير Excel (ملخص)</button><button class="btn" data-pa="csvd">تصدير Excel (التفاصيل)</button>'+
     (locked?'<button class="btn bad sm" data-pa="unlock">إعادة فتح الشهر</button>':'<button class="btn pri" data-pa="lock">اقفل الشهر</button>')+'</div>'+
     (locked?'<div class="fnote" style="background:var(--ok-bg);color:var(--ok)">الشهر مقفول، الأرقام ثابتة ومش هتتأثر بأي تعديل بعد كده. لو محتاج تعدّل افتحه الأول.</div>':'<div class="muted" style="font-size:.9rem">الأرقام مبدئية لحد ما تراجعها وتقفل الشهر. اضغط على أي موظف تشوف التفاصيل وتعدّل.</div>')+
@@ -192,6 +192,21 @@ function tabPayroll(){
 }
 
 /* ---------- detail ---------- */
+/* رسم بياني للمرتبات (قابل للتنزيل كصورة) */
+if(window.TidyChart)TidyChart.reg('pay',function(){
+  if(!ready()||!P.month)return null;
+  const rs=rows();if(!rs.length)return null;const TC=TidyChart,PL=TC.B,tot=a=>rs.reduce((x,r)=>x+(a(r)||0),0);
+  const dedOf=r=>Math.abs(r.late+r.absent+r.forgot+r.adv+r.short+r.pen+Math.min(0,r.cover))/100;
+  const sal=rs.filter(r=>r.salary>0);
+  const ded=Math.abs(tot(r=>r.late+r.absent+r.forgot+r.adv+r.short+r.pen+Math.min(0,r.cover)))/100,add=tot(r=>r.ot+r.bonus+Math.max(0,r.cover))/100,base=tot(r=>r.base)/100;
+  const fm=v=>nf(Math.round(v),0)+' ج';
+  const locked=!!(P.months[P.month]&&P.months[P.month].locked);
+  return {title:'مرتبات '+fmtMonth(P.month),sub:(locked?'الشهر مقفول':'الشهر مفتوح')+' · يُصرف '+payDateTxt(P.month),shop:(T().S.cfg&&T().S.cfg.shopName)||'',file:'payroll-'+P.month,kinds:[
+    {id:'net',label:'صافي كل موظف',type:'hbar',data:sal.map(r=>({l:r.name,v:r.net/100})).filter(d=>d.v>0).sort((a,b)=>b.v-a.v).slice(0,12),fmt:fm,note:'الصافي بعد الخصومات والإضافي.'},
+    {id:'ded',label:'الخصومات',type:'hbar',data:rs.map(r=>({l:r.name,v:dedOf(r),c:PL.coral})).filter(d=>d.v>0).sort((a,b)=>b.v-a.v).slice(0,12),fmt:fm,note:'تأخير وغياب ونسيان وسلف وعجز وجزاءات.'},
+    {id:'mix',label:'المرتبات والخصومات',type:'donut',total:fm(tot(r=>r.salary>0?r.net:0)/100),totalLabel:'صافي المطلوب دفعه',data:[{l:'إجمالي المرتبات',v:base,c:PL.sky},{l:'خصومات',v:ded,c:PL.coral},{l:'إضافي ومكافآت',v:add,c:PL.mint}],fmt:fm}
+  ]};
+});
 function rowOf(id){return rows().find(r=>r.id===id)}
 function openDetail(id){
   const t=T(),{esc,openModal,fmtDateY}=t;const r=rowOf(id);if(!r)return;P.openId=id;

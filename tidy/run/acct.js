@@ -64,11 +64,41 @@ function tabExps(){
     '<label class="f">المبلغ (ج)<input class="inp num" id="xq-amt" type="number" inputmode="decimal" min="0" step="any" placeholder="200" enterkeyhint="done"></label>'+
     '<label class="f">النوع<select class="inp" id="xq-cat">'+CATS.concat([DRAW]).map(c=>'<option'+(A.lastCat===c?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select></label>'+
     brSel('xq-br',A.lastBr||(brs()[0]||{}).id)+'<button type="submit" class="btn pri" data-aa="xquick">+ سجّل</button><div class="err" id="xq-err"></div></form>';
-  return monthBar()+quick+
+  return monthBar()+quick+(window.TidyChart&&list.length?TidyChart.btn('exps'):'')+
     '<div class="tiles"><div class="stat"><b class="num">'+nf(total)+'</b><span>إجمالي '+(A.cat==='all'?'المصروفات':esc(A.cat))+'</span></div><div class="stat"><b class="num">'+list.length+'</b><span>عدد البنود</span></div></div>'+
     '<div class="chips">'+['all'].concat(cats).map(c=>'<button class="chip" data-aa="xcat" data-c="'+esc(c)+'" aria-pressed="'+(A.cat===c)+'">'+(c==='all'?'الكل':esc(c))+'</button>').join('')+'</div>'+
     '<div class="list">'+(list.map(x=>'<article class="item rc" data-aa="xedit" data-id="'+esc(x.id)+'" role="button" tabindex="0"><div class="who"><div><b>'+esc(titleOf(x))+'</b><small class="muted">'+esc(dayTxt(x.date))+(x.note?' · '+esc(x.cat):'')+(x.supplier?' · '+esc(x.supplier):'')+'</small></div></div>'+
       '<div class="st"><b class="num">'+money(n(x.amount))+'</b>'+(x.from&&x.from!=='drawer'?'<span class="pill">'+esc(FROM[x.from]||x.from)+'</span>':'')+'</div></article>').join('')||'<div class="empty">مفيش مصروفات. اكتب أول مصروف فوق.</div>')+'</div>';
+}
+/* رسوم بيانية للمصروفات والأرباح (قابلة للتنزيل كصورة) */
+if(window.TidyChart){
+  TidyChart.reg('exps',function(){
+    const PL=TidyChart.B,ex=A.ex.filter(x=>x.cat!==DRAW);if(!ex.length)return null;
+    const byC={},byD={};ex.forEach(x=>{const v=n(x.amount);byC[x.cat]=(byC[x.cat]||0)+v;const d=String(x.date||'').slice(8,10);byD[d]=(byD[d]||0)+v});
+    const cs=Object.keys(byC).sort((a,b)=>byC[b]-byC[a]);const tot=cs.reduce((a,c)=>a+byC[c],0);
+    const dm=dim(A.month),days=[];for(let i=1;i<=dm;i++){const k=(i<10?'0':'')+i;days.push({l:String(i),v:Math.round((byD[k]||0)*100)/100})}
+    const fm=v=>nf(Math.round(v))+' ج';
+    return {title:'مصروفات '+fmtMonth(A.month),sub:'إجمالي '+money(Math.round(tot*100)/100)+' · '+ex.length+' بند',shop:(T().S.cfg&&T().S.cfg.shopName)||'',file:'expenses-'+A.month,kinds:[
+      {id:'cats',label:'حسب النوع',type:'donut',total:nf(Math.round(tot)),totalLabel:'جنيه',data:cs.slice(0,8).map(c=>({l:c,v:byC[c]})),fmt:fm},
+      {id:'bars',label:'ترتيب الأنواع',type:'hbar',data:cs.slice(0,12).map(c=>({l:c,v:byC[c]})),fmt:fm},
+      {id:'daily',label:'يوم بيوم',type:'col',data:days,fmt:v=>nf(Math.round(v)),note:'إجمالي المصروفات في كل يوم من الشهر.'}
+    ]};
+  });
+  TidyChart.reg('pnl',function(){
+    const PL=TidyChart.B,p=pnl();
+    const cats=Object.keys(p.byCat).sort((a,b)=>p.byCat[b]-p.byCat[a]);
+    const fm=v=>nf(Math.round(v))+' ج';
+    const flow=[];
+    if(p.sales!=null)flow.push({l:'المبيعات',v:p.sales,c:PL.mint});
+    flow.push({l:'المصروفات',v:p.exTotal,c:PL.coral});
+    if(p.sal!=null)flow.push({l:'مرتبات الموظفين',v:p.sal,c:PL.lav});
+    if(p.profit!=null)flow.push({l:p.profit<0?'خسارة':'صافي الربح',v:Math.abs(p.profit),c:p.profit<0?PL.coral:PL.yellow});
+    const cost=cats.map(c=>({l:c,v:p.byCat[c]}));if(p.sal)cost.push({l:'مرتبات الموظفين',v:p.sal});
+    return {title:'الأرباح · '+fmtMonth(A.month),sub:p.profit==null?'اكتب مبيعات الشهر عشان يتحسب الربح':(p.profit<0?'الشهر ده خسارة '+money(Math.abs(p.profit)):'صافي الربح '+money(p.profit)),shop:(T().S.cfg&&T().S.cfg.shopName)||'',file:'pnl-'+A.month,kinds:[
+      {id:'flow',label:'المبيعات والتكلفة',type:'hbar',data:flow,fmt:fm,note:'الشرايط كلها بالقيمة المطلقة.'},
+      {id:'cost',label:'التكلفة بالتفصيل',type:'donut',total:fm(p.cost!=null?p.cost:p.exTotal),totalLabel:'إجمالي التكلفة',data:cost.slice(0,8),fmt:fm}
+    ]};
+  });
 }
 function xForm(id){
   const t=T(),{S,esc,openModal}=t;const x=id?A.ex.find(e=>e.id===id):null;
@@ -152,7 +182,7 @@ function tabPnl(){
   const share=p.profit==null?null:r2(p.profit/k);
   const pc=v=>p.sales?' <small class="muted">'+Math.round(v/p.sales*100)+'٪</small>':'';
   const salesVal=A.cfg.sales&&A.cfg.sales[A.month]!=null?A.cfg.sales[A.month]:'';
-  return monthBar()+
+  return monthBar()+(window.TidyChart&&(p.exTotal>0||p.sales>0)?TidyChart.btn('pnl'):'')+
     '<section class="sum"><h3>المبيعات</h3><label class="f">مبيعات الشهر (ج)<input class="inp num" type="number" inputmode="decimal" min="0" step="any" data-acfg="sales" value="'+esc(salesVal)+'" placeholder="'+(p.salesSrc==='closings'?esc(String(p.sales)):'اكتب إجمالي مبيعات الشهر')+'"><small>'+(p.salesSrc==='branches'?'الرقم ده مجموع مبيعات الفروع من تبويب تقرير المحاسب.':p.salesSrc==='closings'?'الرقم ده جاي من التقفيلات القديمة. اكتب رقم عشان يحل مكانها.':'من تقرير الكاشير. بيتسجّل مرة واحدة في الشهر.')+'</small></label></section>'+
     '<section class="sum"><h3>المصروفات</h3>'+(cats.map(c=>row(esc(c),money(p.byCat[c])+pc(p.byCat[c]))).join('')||'<div class="muted">مفيش مصروفات متسجّلة</div>')+
     row('إجمالي المصروفات',money(p.exTotal),'big')+row('مرتبات الموظفين'+(A.sal&&A.sal.res&&A.sal.res.locked?'':' <small class="muted">(تقديري لحد ما الشهر يتقفل)</small>'),p.sal==null?'...':money(p.sal)+pc(p.sal))+

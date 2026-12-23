@@ -1007,7 +1007,7 @@ function tabReport(){
     const tot=pct(T.present,T.exp),ontime=pct(T.present-T.lateN,T.present);
     const top=(f,txt)=>{const m=rows.slice().sort((x,y)=>f(y)-f(x))[0];return m&&f(m)>0?'<li>'+txt+': <b>'+esc(m.st.name)+'</b> <span class="muted">('+f(m)+')</span></li>':''};
     const ins=top(r=>r.c.abs,'الأكتر غيابًا (يوم)')+top(r=>r.c.lateN,'الأكتر تأخيرًا (مرة)')+top(r=>Math.round(r.c.mins/60),'الأكتر ساعات (ساعة)')+top(r=>Math.round(r.c.over/60),'الأكتر ساعات إضافية (ساعة)')+top(r=>r.c.forgot,'الأكتر نسيانًا للانصراف (مرة)');
-    const kpis=rows.length?'<div class="tiles rep-kpi">'+kp('ok',pp(tot).replace(/<[^>]+>/g,''),'نسبة الحضور')+kp('',fmtDur(T.mins),'إجمالي ساعات العمل')+kp(T.over>0?'ok':'',fmtDur(T.over),'ساعات إضافية')+kp(T.lateN?'warn':'',T.lateN+' <small>('+fmtDur(T.lateM)+')</small>','مرات التأخير')+kp(T.abs?'bad':'',T.abs,'أيام غياب')+kp(T.forgot?'warn':'',T.forgot,'نسي الانصراف')+'</div>'+
+    const kpis=rows.length?(window.TidyChart?TidyChart.btn('rep'):'')+'<div class="tiles rep-kpi">'+kp('ok',pp(tot).replace(/<[^>]+>/g,''),'نسبة الحضور')+kp('',fmtDur(T.mins),'إجمالي ساعات العمل')+kp(T.over>0?'ok':'',fmtDur(T.over),'ساعات إضافية')+kp(T.lateN?'warn':'',T.lateN+' <small>('+fmtDur(T.lateM)+')</small>','مرات التأخير')+kp(T.abs?'bad':'',T.abs,'أيام غياب')+kp(T.forgot?'warn':'',T.forgot,'نسي الانصراف')+'</div>'+
       (ins?'<section class="sec"><h3>أبرز الملاحظات</h3><ul class="insights">'+ins+'</ul><small class="muted">الالتزام بالمواعيد: '+(ontime==null?'—':ontime+'%')+' من أيام الحضور كان في الميعاد.</small></section>':''):'';
     const chart=rows.length?'<section class="sec chart"><h3>ساعات العمل لكل موظف</h3>'+rows.slice().sort((a,b)=>b.c.mins-a.c.mins).slice(0,12).map(r=>'<div class="bar-r"><span class="bn">'+esc(r.st.name)+'</span><span class="bt"><i style="width:'+Math.round(r.c.mins/mx*100)+'%"></i></span><span class="bv num">'+fmtDur(r.c.mins)+'</span></div>').join('')+'</section>':'';
     table=kpis+chart+'<div class="scroll"><table class="tbl rep-tbl"><thead><tr><th>الموظف</th><th>الفرع</th><th>أيام الحضور</th><th>أيام متوقعة</th><th>نسبة الحضور</th><th>ساعات العمل</th><th>متوسط اليوم</th><th>ساعات إضافية</th><th>مرات التأخير</th><th>دقايق التأخير</th><th>أيام الغياب</th><th>نسي الانصراف</th></tr></thead><tbody>'+
@@ -1022,6 +1022,24 @@ function tabReport(){
     '<button class="btn pri" data-act="rep-run">عرض التقرير</button></div>'+branchChips(R.branch,'r-chip')+empPick(R)+rh+table+
     (R.recs&&!R.loading?'<div class="actions rep-act"><button class="btn pri" data-act="rep-xlsx">'+(R.emp!=='all'?'تحميل تقرير '+esc((S.staff.find(x=>x.id===R.emp)||{}).name||'الموظف')+' (Excel)':'تحميل Excel (ملخص + جدول الأيام + التسجيلات)')+'</button><button class="btn" data-act="rep-print">طباعة / حفظ PDF</button></div>':'');
 }
+/* رسم بياني لتقرير الحضور (قابل للتنزيل كصورة) */
+if(window.TidyChart)TidyChart.reg('rep',function(){
+  const R=S.rep,rows=reportRows();if(!R.recs||!rows.length)return null;
+  const PL=TidyChart.B,top=(f,n)=>rows.map(r=>({l:r.st.name,v:f(r)})).filter(d=>d.v>0).sort((a,b)=>b.v-a.v).slice(0,n||12);
+  const r1=v=>Math.round(v*10)/10;
+  const T={present:0,mins:0,lateN:0,abs:0,forgot:0,exp:0};rows.forEach(r=>{for(const k in T)T[k]+=r.c[k]});
+  const dayMap={};rows.forEach(r=>r.c.days.forEach(d=>{if(d.status==='future'||d.status==='before')return;const o=dayMap[d.k]||(dayMap[d.k]={p:0,late:0});if(d.rs&&d.rs.length){o.p++;if(d.rs.some(x=>x.lateMin>0))o.late++}}));
+  const ks=Object.keys(dayMap).sort().slice(-31);
+  const per=fmtDateY(R.from)+' لحد '+fmtDateY(R.to)+(R.branch!=='all'?' · '+brName(R.branch):'');
+  return {title:'تقرير الحضور',sub:per,shop:shopName(),file:'attendance',kinds:[
+    {id:'hours',label:'ساعات العمل',type:'hbar',data:top(r=>r1(r.c.mins/60)),fmt:v=>r1(v)+' س',note:'إجمالي ساعات العمل لكل موظف في الفترة.'},
+    {id:'att',label:'نسبة الحضور',type:'hbar',data:rows.filter(r=>r.c.exp>0).map(r=>({l:r.st.name,v:Math.round(r.c.present/r.c.exp*100)})).sort((a,b)=>b.v-a.v).slice(0,12),fmt:v=>v+'٪',note:'أيام الحضور على الأيام المتوقعة.'},
+    {id:'late',label:'التأخير',type:'hbar',data:top(r=>Math.round(r.c.lateM)),fmt:v=>v+' د',note:'دقايق التأخير بعد فترة السماح.'},
+    {id:'abs',label:'أيام الغياب',type:'hbar',data:top(r=>r.c.abs),fmt:v=>v+' يوم'},
+    {id:'daily',label:'الحضور يوم بيوم',type:'col',data:ks.map(k=>({l:String(+k.slice(8)),v:dayMap[k].p})),fmt:v=>String(Math.round(v)),note:'عدد الموظفين اللي حضروا كل يوم.'},
+    {id:'mix',label:'توزيع الحضور',type:'donut',total:String(T.exp),totalLabel:'يوم متوقع',data:[{l:'حضور في الميعاد',v:Math.max(0,T.present-T.lateN),c:PL.mint},{l:'حضور متأخر',v:T.lateN,c:PL.yellow},{l:'غياب',v:T.abs,c:PL.coral},{l:'نسي الانصراف',v:T.forgot,c:PL.lav}],fmt:v=>String(Math.round(v))}
+  ]};
+});
 function repDetail(id){
   const row=reportRows().find(r=>r.st.id===id);if(!row)return;
   const lbl={absent:'<span class="pill bad">غايب</span>',off:'<span class="pill">إجازة</span>',wait:'<span class="pill">لسه</span>'};

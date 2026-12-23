@@ -1386,3 +1386,17 @@ button.stat[aria-pressed="true"]{outline:3px solid var(--bd,#1B1416);outline-off
   .stk-g:has(>#stk-aside:empty){grid-template-columns:minmax(0,1fr)}
   .stk-g:has(>#stk-aside:empty)>*{grid-column:1}
 }
+
+/* ===== v151: زرار الرسم البياني + نافذة العرض ===== */
+.chart-row{display:flex;justify-content:flex-start;margin:2px 0 10px}
+.chart-btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:.35rem 1.1rem .35rem .95rem;border:2.5px solid var(--ink);border-radius:999px;background:var(--lime,#EDC45A);color:var(--ink);font:inherit;font-weight:700;cursor:pointer;box-shadow:3px 3px 0 var(--ink);-webkit-tap-highlight-color:transparent}
+.chart-btn svg{flex:none}
+.chart-btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.chart-btn:focus-visible{outline:3px solid var(--accent,#F28C82);outline-offset:2px}
+@media (hover:hover){.chart-btn:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}.chart-btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}}
+.sheet.chart{max-width:760px}
+.sheet.chart .ch-k{margin:10px 0 6px;flex-wrap:wrap}
+.ch-wrap{margin:10px 0 6px;border-radius:16px;overflow:hidden;background:var(--bg)}
+.ch-wrap canvas{display:block;width:100%;height:auto;max-width:100%}
+#ch-note:empty{display:none}
+@media (prefers-reduced-motion:reduce){.chart-btn{transition:none}}
