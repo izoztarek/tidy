@@ -19,7 +19,7 @@ function open(){
   if(!W.shifts.length)W.shifts.push({id:T().uid('sh'),name:'صباحي',start:'09:00',old:false});
   draw();
 }
-function dots(){return '<div class="chips" style="flex-wrap:wrap;overflow:visible;margin:0">'+STEPS.map((s,i)=>'<span class="pill'+(i===W.step?' ok':'')+'">'+(i+1)+'. '+s+'</span>').join('')+'</div>'}
+function dots(){if(window.TidyU2)return '<div class="u2pr"><span>'+STEPS.map((s,i)=>'<i class="'+(i<=W.step?'on':'')+'"></i>').join('')+'</span><small>'+(W.step+1)+' / '+STEPS.length+' · '+STEPS[W.step]+'</small></div>';return '<div class="chips" style="flex-wrap:wrap;overflow:visible;margin:0">'+STEPS.map((s,i)=>'<span class="pill'+(i===W.step?' ok':'')+'">'+(i+1)+'. '+s+'</span>').join('')+'</div>'}
 function body(){
   const {esc}=T();
   if(W.step===0)return '<label class="f">اسم المحل<input id="wz-shop" class="inp" maxlength="60" value="'+esc(W.shopName)+'" placeholder="مثال: اسم محلك" autocomplete="off"></label>'+

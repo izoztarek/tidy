@@ -166,6 +166,7 @@ function tab(){
   const LY=window.ThrillsLayout,tl=k=>'data-act="tl" data-k="'+k+'" data-d="'+LY.esc(S.today)+'" data-b="'+LY.esc(H.b)+'"';
   const u2=!!window.TidyU2,top=LY?(u2?'':LY.sum([{v:dr.c.in,l:'جوه المحل',tone:'ok',attrs:tl('in')},{v:dr.c.late,l:'متأخرين',tone:'warn',attrs:tl('late')},{v:dr.c.absent,l:'غايبين',tone:'bad',attrs:tl('absent')},{v:list.length,l:'محتاج منك',tone:list.length?'warn':''}]))+
     LY.bar('home','<button class="btn pri" data-act="rec-new">+ تسجيل حضور يدوي</button>',[{label:'+ بند مالي (سلفة/مكافأة/خصم)',attrs:'data-xa="fin-open"'},{label:'تقرير الحضور',attrs:'data-act="tab" data-t="report"'},{label:'المخزون',attrs:'data-act="tab" data-t="stock"'}]):'';
+  if(u2)return '<div class="dh">'+chips+window.TidyU2.home(dr,M,D,{invOk:invOk(),lock:invOk()?'':lockCard('الهالك والمنتهي','اعرف الخامة اللي هتبوظ قبل ما تبوظ، وشوف قيمتها بالجنيه.')})+weekSec(M)+trendSec(M)+(window.TIDY?'<details class="sgrp u2pair"><summary><span class="sg-t">ربط تابلت الحضور</span></summary><div class="sg-b">'+window.TIDY.linkCard(S.staff||[])+'</div></details>':'')+'</div>';
   return '<div class="dh">'+chips+top+(u2?(invOk()?'':lockCard('الخامات المنتهية وتحت الحد','اعرف الخامة اللي هتبوظ قبل ما تبوظ، وشوف قيمتها بالجنيه.')):needSec(list))+todaySec(dr,M)+monthSec(M,D)+weekSec(M)+trendSec(M)+
     '<div class="dh-h2">'+(window.TIDY?window.TIDY.linkCard(S.staff||[]):'')+'</div>'+
     (LY?'':'<section class="sec"><h3>بسرعة</h3><div class="actions">'+

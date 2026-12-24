@@ -24,6 +24,9 @@ const RG={'#FFD768':'barista headbarista baristaassist bartender icecream scoope
 Object.keys(RG).forEach(c=>RG[c].split(' ').forEach(r=>{RC[r]=c}));
 const rc=s=>RC[s.role]||'#EADFC8';
 const av=s=>window.TidyAv.h(s);
+/* خلفية الوش بلون مجموعة الوظيفة، في لوحة المدير بس (شاشة الحضور زي ما هي) */
+{const A0=window.TidyAv,h0=A0.h,r0=A0.row,adm=()=>window.__T&&window.__T.S.view==='admin',bg=(h,s)=>adm()&&s&&s.role?h.replace(/--avbg:#[0-9A-Fa-f]{6}/,'--avbg:'+rc(s)):h;
+A0.h=(s,x)=>bg(h0(s,x),s);A0.row=r=>bg(r0(r),window.__T&&window.__T.S.staff.find(x=>x.id===r.id)||r)}
 
 /* ---------- الجملة الكبيرة فوق (من الداتا الموجودة) ---------- */
 const H={
@@ -194,6 +197,114 @@ function redo(){
 document.addEventListener('input',e=>{if(e.target.id!=='u2r')return;V[e.target.dataset.k]=Number(e.target.value);redo()});
 const dr=v=>e=>{if(!v&&U.drag){U.drag=0;later()}else if(v&&e.target.id==='u2r')U.drag=1};
 document.addEventListener('pointerdown',dr(1));['pointerup','pointercancel'].forEach(k=>document.addEventListener(k,dr(0)));
+
+/* ===================== العمق: كل نافذة وفورم وقايمة جوّه الأقسام =====================
+   تحسين فوق نفس الخانات والأزرار الأصلية (نفس الـ ids والـ data-*): مفيش وظيفة اتشالت ولا حساب اتغيّر. */
+const mk=(h)=>{const x=document.createElement('template');x.innerHTML=h;return x.content.firstElementChild};
+const XI='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+const fire=(el,t)=>el.dispatchEvent(new Event(t,{bubbles:true}));
+/* قايمة منسدلة → اختيارات بلمسة، والموظف → وشوش */
+function pick(s){
+  if(s.__u2||s.closest('.cl,.line,.xr,.po-l,.u2pk')||s.multiple||s.querySelector('optgroup')||s.dataset.lu!=null)return;
+  const real=[...s.options].filter(o=>o.value!==''&&!o.disabled),staff=T().S.staff,fc=real.length&&real.every(o=>o.value==='all'||staff.some(x=>x.id===o.value));
+  if(real.length<1||(!fc&&real.length>12))return;
+  s.__u2=1;s.classList.add('u2hs');s.tabIndex=-1;s.setAttribute('aria-hidden','true');
+  const lb=s.closest('label'),nm=lb?(lb.childNodes[0].textContent||'').trim():'',b=mk('<div class="u2pk'+(fc?' fc':'')+'" role="group"></div>');if(nm)b.setAttribute('aria-label',nm);
+  if(lb)lb.after(b);else s.after(b);
+  let q=null;if(fc&&real.length>10){q=mk('<input class="inp u2pq" type="search" autocomplete="off" placeholder="دوّر بالاسم" aria-label="دوّر على موظف">');b.before(q);q.addEventListener('input',()=>{const v=nrm(q.value);b.querySelectorAll('button').forEach(x=>{x.hidden=!!v&&nrm(x.textContent).indexOf(v)<0})})}
+  const draw=()=>{const O=[...s.options].filter(o=>o.value!=='');b.__n=O.map(o=>o.value).join('|');
+    b.innerHTML=O.map(o=>{const st=fc&&staff.find(x=>x.id===o.value);return '<button type="button" data-pv="'+E(o.value)+'">'+(fc?(st?av(st):'<span class="av mr">'+L('الكل','All')+'</span>')+'<span>'+E(st?first(st.name):o.textContent)+'</span>':E(o.textContent))+'</button>'}).join('');mark(1)};
+  const mark=k=>{let on=null;b.querySelectorAll('button').forEach(x=>{const y=x.dataset.pv===s.value;x.setAttribute('aria-pressed',y);if(y)on=x});b.classList.toggle('off',s.disabled);if(k&&on&&b.scrollWidth>b.clientWidth)b.scrollLeft+=on.getBoundingClientRect().left-b.getBoundingClientRect().left-b.clientWidth/2+on.offsetWidth/2};
+  b.addEventListener('click',e=>{const x=e.target.closest('button');if(!x||s.disabled)return;e.preventDefault();s.value=x.dataset.pv;mark();fire(s,'input');fire(s,'change')});
+  s.__sync=()=>{const n=[...s.options].filter(o=>o.value!=='').map(o=>o.value).join('|');if(n!==b.__n)draw();else mark()};s.__show=()=>mark(1);draw();
+}
+/* رقم صغير → زرارين + و − جنب الخانة */
+function step(i){
+  if(i.__u2||i.disabled||i.readOnly||i.closest('.cl,.line,.item,.xr,.po-l,.cnt-in,.psal,.qadd'))return;const v=i.value.trim();if(!/^\d{1,3}$/.test(v)||+v>180||(i.dataset.acfg&&i.dataset.acfg!=='partners'))return;
+  if(/amt|sal|price|qty|pin|cost/i.test(i.id))return;
+  i.__u2=1;const w=mk('<div class="u2st"></div>'),d=+v>=60?15:+v>=20?5:1;i.replaceWith(w);
+  const mkb=(k,l)=>{const b=mk('<button type="button" aria-label="'+l+'">'+(k<0?'−':'+')+'</button>');let tm;b.addEventListener('click',e=>{e.preventDefault();const lo=i.min===''?0:+i.min,hi=i.max===''?9999:+i.max;i.value=clamp((parseFloat(i.value)||0)+k*d,lo,hi);fire(i,'input');clearTimeout(i.__t);i.__t=setTimeout(()=>{if(i.isConnected)fire(i,'change')},900)});return b};
+  w.append(mkb(-1,L('أقل','Less')),i,mkb(1,L('أكتر','More')));
+}
+/* تاريخ → النهارده / إمبارح */
+function dchips(i){
+  if(i.__u2||!/^(r-date|x[a-z]*-date|xf-date|fx-date)$/.test(i.id))return;i.__u2=1;const S=T().S,D=[[S.today,L('النهارده','Today')],[T().addDays(S.today,-1),L('إمبارح','Yesterday')]];
+  const b=mk('<div class="u2pk" role="group">'+D.map(x=>'<button type="button" data-pv="'+x[0]+'">'+x[1]+'</button>').join('')+'</div>'),m=()=>b.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.pv===i.value));
+  (i.closest('label')||i).after(b);b.addEventListener('click',e=>{const x=e.target.closest('button');if(!x)return;e.preventDefault();i.value=x.dataset.pv;fire(i,'input');fire(i,'change');m()});i.addEventListener('change',m);m();
+}
+function forms(root){root.querySelectorAll('select').forEach(pick);root.querySelectorAll('input[type=number]').forEach(step);root.querySelectorAll('input[type=date]').forEach(dchips)}
+/* اللمس على الاختيارات ما يسحبش التركيز من الخانة (الكيبورد كان بيقفل والزرار يتحرك من تحت الصباع) */
+document.addEventListener('mousedown',e=>{if(e.target.closest&&e.target.closest('.u2pk button,.u2st button'))e.preventDefault()});
+const resync=()=>setTimeout(()=>document.querySelectorAll('select.u2hs').forEach(s=>s.__sync&&s.__sync()),0);
+['click','change','input'].forEach(k=>document.addEventListener(k,resync));
+
+/* النوافذ: عنوان كبير بلون القسم + X، وزرار الحفظ ثابت تحت */
+function sheet(sh){
+  if(sh.querySelector('.u2top'))return;
+  if(!sh.__u2){
+    sh.__u2=1;const h=sh.querySelector('h2');
+    if(h&&!h.querySelector('.u2x')){const hd=h.closest('.pdh')||h;hd.classList.add('u2mt');if(!h.children.length||h.textContent.trim())hd.append(mk('<button type="button" class="u2x" data-act="close" aria-label="'+L('قفل','Close')+'">'+XI+'</button>'));sh.classList.add('u2sh')}
+    if(!h)return;
+    const F=[...sh.querySelectorAll('.actions')].filter(a=>a.querySelector('[data-act=close],.pri')&&!a.closest('.pds,.list,.item,.sec,.best')),f=F.filter(a=>a.querySelector('[data-act=close]')).pop()||F.pop();
+    if(f){const c=f.querySelector('[data-act=close]:not([id]):not(.pri)');if(c)c.classList.add('u2gone');
+      const v=[...f.children].filter(x=>!x.classList.contains('u2gone')&&!x.hidden);if(v.length){f.classList.add('u2ft');if(v.length===1)f.classList.add('one')}else f.classList.add('u2gone')}
+    slip(sh);
+  }
+  forms(sh);
+}
+/* تفاصيل المرتب: الشهر كله تقويم، وتدوس على اليوم اللي محتاج قرار */
+function slip(sh){
+  const pd=sh.querySelector('.pd');if(!pd)return;const P=window.ThrillsPay,id=P.openId&&P.openId(),t=T(),s=t.S.staff.find(x=>x.id===id),h=pd.querySelector('.pdh');
+  if(s&&h&&!h.querySelector('.av'))h.prepend(mk('<span class="u2pav">'+av(s)+'</span>'));
+  const dl=pd.querySelector('.dlist'),H1=P.hero&&P.hero(),r=H1&&H1.rows.find(x=>x.id===id);if(!dl||!r||!r.days)return;
+  const m={};dl.querySelectorAll('.dday').forEach(d=>{const k=d.querySelector('.dh b').textContent.trim().split('/');m[H1.month.slice(0,4)+'-'+k[1]+'-'+k[0]]=d});
+  const D=r.days.filter(d=>d.k<=t.S.today),todo=Object.keys(m).filter(k=>m[k].querySelector('.dact .btn')).sort();if(U.pdw!==id+H1.month){U.pdw=id+H1.month;U.pdk=''}
+  const sel=m[U.pdk]?U.pdk:todo[0]||'',lead=(t.fromKey(H1.month+'-01').getDay()+1)%7,W=LTR()?['Sa','Su','Mo','Tu','We','Th','Fr']:['س','ح','ن','ث','ر','خ','ج'];
+  const c=mk('<div class="u2cm">'+W.map(x=>'<span class="h">'+x+'</span>').join('')+'<span></span>'.repeat(lead)+D.map(d=>{const k=kOf(d);return '<button type="button" class="k-'+k+(todo.includes(d.k)?' td':'')+'" data-pdk="'+d.k+'" aria-pressed="'+(d.k===sel)+'" aria-label="'+(+d.k.slice(8))+(KN[k]?'، '+KN[k]:'')+'">'+(+d.k.slice(8))+'</button>'}).join('')+'</div>'),ln=mk('<p class="u2dl"></p>');
+  const show=k=>{U.pdk=k;c.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.pdk===k));Object.keys(m).forEach(q=>m[q].hidden=q!==k);const d=D.find(x=>x.k===k);ln.hidden=!!m[k]||!k;ln.textContent=d?t.fmtDate(k)+': '+({p:L('حضور في الميعاد','On time'),w:L('تأخير ','Late ')+t.fmtDur(d.late||0),o:L('إجازة','Day off'),b:L('غياب','Absent'),t:L('لسه ماسجّلش النهارده','Not clocked in yet')}[kOf(d)]||L('مفيش تسجيل','No record')):''};
+  c.addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.pdk)});
+  const h3=dl.parentNode.querySelector('h3');if(h3)h3.textContent=todo.length?L(cnt(todo.length,'يوم واحد محتاج قرارك','يومين محتاجين قرارك','أيام محتاجة قرارك','يوم محتاج قرارك'),todo.length+' days need your decision'):L('شهره يوم بيوم','Day by day');
+  dl.before(c,ln);dl.classList.add('u2dd');show(sel);
+  c.after(mk('<div class="u2lg">'+['p','w','b','o'].map(k=>'<span><i class="k-'+k+'"'+(k==='p'?' style="background:var(--u-card)"':'')+'></i>'+KN[k]+'</span>').join('')+'</div>'));
+}
+
+/* الصفحات: كل حاجة ثانوية بتتلم في "المزيد" أو بتتقفل، والأساسي يفضل قدامك */
+const fold=(el,k,title,open)=>{if(el.closest('details[data-uf]'))return;const d=mk('<details class="sgrp" data-uf="'+k+'"'+((U.f&&U.f[k]!=null?U.f[k]:open)?' open':'')+'><summary><span class="sg-t">'+title+'</span></summary><div class="sg-b"></div></details>');el.before(d);d.lastElementChild.append(el);{const h=el.querySelector('h3');if(h&&(el.matches('.sec')||el.id==='pushbox'))h.classList.add('u2gone')}d.addEventListener('toggle',()=>{(U.f=U.f||{})[k]=d.open});return d};
+function page(b){
+  const tab=T().S.tab,q=s=>b.querySelector(s);
+  if(tab==='report'){
+    const c=[...b.querySelectorAll('.ctrl')].find(x=>x.querySelector('#rfrom')),pr=q('.chips');
+    if(c&&pr&&!pr.querySelector('.u2cp')){const x=mk('<button type="button" class="chip u2cp" aria-pressed="'+!!U.cp+'">'+L('فترة تانية','Custom')+'</button>');pr.append(x);c.hidden=!U.cp;x.addEventListener('click',()=>{U.cp=!U.cp;c.hidden=!U.cp;x.setAttribute('aria-pressed',U.cp);if(U.cp)U.ps=''});pr.querySelectorAll('[data-act=preset]').forEach(p=>p.setAttribute('aria-pressed',!U.cp&&(U.ps||'week')===p.dataset.p))}
+    const em=q('.rep-emp'),tb=q('.scroll'),ch=q('.sec.chart'),is=q('.insights');
+    if(is&&is.closest('.sec'))is.closest('.sec').hidden=true;
+    if(tb)fold(tb,'rt',L('الجدول كامل','Full table'),false);if(ch)fold(ch,'rh',L('ساعات العمل لكل موظف','Hours per person'),false);if(em)fold(em,'re',L('تقرير موظف واحد','One employee'),T().S.rep.emp!=='all');
+  }
+  if(tab==='payset'){const s=q('[data-psal]');if(s&&s.closest('.sec')){const x=s.closest('.sec'),n=[...x.querySelectorAll('[data-psal]')],m=n.filter(i=>!i.value).length;fold(x,'ps',L('مرتب كل موظف','Salaries')+(m?' <span class="pill warn">'+L(m+' من غير مرتب',m+' missing')+'</span>':''),m>0)}}
+  if(tab==='exps'){const f=q('.qadd');if(f){if(!q('.u2nx')){const x=mk('<button type="button" class="btn pri u2nx">'+L('+ مصروف','+ Expense')+'</button>');f.before(x);x.addEventListener('click',()=>{U.xq=1;f.hidden=false;x.hidden=true;const i=f.querySelector('input');f.querySelectorAll('select.u2hs').forEach(s=>s.__show&&s.__show());i&&i.focus()})}f.hidden=!U.xq;q('.u2nx').hidden=!!U.xq}}
+  if(tab==='ledger'){b.querySelectorAll(':scope>.sec').forEach(s=>{const h=s.querySelector('h3');if(!h||s.closest('details'))return;const x=h.textContent.trim(),k=/سجل تعديلات/.test(x)?'la':/البنود المالية/.test(x)?'lf':/تبديلات/.test(x)?'lw':'';if(k){h.classList.add('u2gone');fold(s,k,E(x),false)}});const pb=b.querySelector('#pushbox');if(pb&&!pb.closest('details')){const h=pb.querySelector('h3');h&&h.classList.add('u2gone');fold(pb,'lp',L('إشعارات الموبايل','Phone notifications'),false)}}
+  if(tab==='count'&&!q('[data-ct]')){[...b.querySelectorAll(':scope>.sec')].slice(1).forEach((s,i)=>{const h=s.querySelector('h3');if(h){h.classList.add('u2gone');fold(s,'c'+i,E(h.textContent.trim()),false)}})}
+  forms(b);
+}
+document.addEventListener('click',e=>{const p=e.target.closest&&e.target.closest('[data-act=preset]');if(p){U.ps=p.dataset.p;U.cp=0}},true);
+/* "المزيد": الرسم البياني وملفات Excel بقوا هنا بدل ما ياخدوا أول الصفحة */
+function more(){
+  const o=[],c=document.querySelectorAll('#abody [data-chart]');if(c.length===1)o.push({label:L('نزّل رسم بياني كصورة','Download a chart image'),attrs:'data-chart="'+E(c[0].dataset.chart)+'"'});
+  if(document.querySelector('.databar'))o.push({label:L('ارفع ملف Excel','Upload an Excel file'),attrs:'data-ca="uimport"'},{label:L('ملفات Excel جاهزة للتعبئة','Ready-made Excel files'),attrs:'data-ca="xmodal"'});return o;
+}
+/* الرئيسية: تحت كروت القرار، كارتين وكارت الفلوس اللي ضاعت، وبعدهم الأرقام سطور */
+function home(dr,M,D,o){
+  const P=M&&M.pay,X=M&&M.exp,W=M&&M.waste,PN=M&&M.pnl,st=D&&D.state?D.state():{},c=v=>Math.round((v||0)/100),la=P?c(P.late):0,ab=P?c(P.absent):0,w=W?Math.round(W.cur.v):0,t=la+ab+w,ld='<b>…</b>';
+  const seg2=(v,k)=>v>0?'<i style="flex:'+Math.max(v,t*.06)+';background:'+k+'"></i>':'',ln=(k,l,v,d)=>v==null?'':'<button type="button" class="u2ln" data-hm="d" data-k="'+d+'"><i style="background:'+k+'"></i><span>'+l+'</span><b>'+eg(v)+'</b></button>';
+  const lost=!P&&!st.err?'<div class="u2ink"><small>'+L('ضاع منك الشهر ده','Lost this month')+'</small><strong>…</strong></div>':P?'<div class="u2ink"><small>'+L('ضاع منك الشهر ده','Lost this month')+'</small><strong>'+eg(t)+'</strong>'+(t?'<div class="u2br">'+seg2(ab,'#F28C82')+seg2(la,'#FFC93C')+seg2(w,'#A9DFC6')+'</div>':'')+ln('#F28C82',L('غياب من غير إذن','Absence'),ab,'lateabs')+ln('#FFC93C',L('تأخير','Lateness'),la,'lateabs')+(W?ln('#A9DFC6',L('هالك ومنتهي','Waste'),w,'waste'):'')+'</div>':'<div class="fnote">'+L('مقدرتش أحمّل أرقام الشهر.','Could not load this month.')+' <button class="btn sm" data-hm="retry">'+L('جرّب تاني','Retry')+'</button></div>';
+  const row=(l,v,d,s)=>'<button type="button" class="u2rw" data-hm="d" data-k="'+d+'"><span>'+l+(s?'<small>'+s+'</small>':'')+'</span><b>'+v+'</b></button>';
+  const R=(P?row(L('مرتبات لحد دلوقتي','Salaries so far'),eg(c(P.net)),'pay')+(P.adv?row(L('سلف','Advances'),eg(c(P.adv)),'adv'):'')+(P.add?row(L('إضافي ومكافآت','Overtime and bonuses'),eg(c(P.add)),'add'):''):'')+(X?row(L('مصروفات الشهر','Expenses this month'),eg(X.month),'exp',L('النهارده ','Today ')+eg(X.today)):'')+
+    (PN&&PN.profit!=null?row(L('صافي الربح','Net profit'),eg(PN.profit),'profit',P&&!P.locked?L('تقديري','Estimate'):''):PN&&PN.sales==null?'<button type="button" class="u2rw" data-act="tab" data-t="pnl"><span>'+L('صافي الربح','Net profit')+'<small>'+L('اكتب مبيعات الشهر عشان يتحسب','Add this month\'s sales first')+'</small></span><b>'+L('اكتبها','Add')+'</b></button>':'');
+  return two(dr,M)+lost+(o.lock||'')+(R?'<section class="dh-s"><h3 class="dh-h">'+L('الشهر لحد دلوقتي','This month so far')+'</h3><div class="u2rs">'+R+'</div>'+(P&&P.noSalary?'<div class="dh-note">'+L(P.noSalary+' موظف من غير مرتب مسجّل، مش داخلين في الأرقام دي.',P.noSalary+' employees have no salary set and are not included.')+'</div>':'')+'</section>':'');
+}
+function deep(){try{const m=document.querySelector('#modal .sheet');if(m&&document.body.classList.contains('adm'))sheet(m);const b=document.getElementById('abody');if(b&&T())page(b)}catch(e){}}
+new MutationObserver(deep).observe(document.getElementById('modal'),{childList:true,subtree:true});
+new MutationObserver(m=>{if(m.some(r=>r.target.closest&&(r.target.id==='app'||r.target.closest('#abody'))))deep()}).observe(document.getElementById('app'),{childList:true,subtree:true});
+
 function sync(){
   const t=T(),el=document.getElementById('u2h');if(!t||!el||U.drag)return;memo={};
   const S=t.S,sh=el.closest('.shell'),tab=S.tab;
@@ -270,5 +381,5 @@ document.addEventListener('pointermove',e=>{if(!g)return;const d=e.clientX-g.x;i
 const end=ok=>{if(!g)return;const {c,d,on:o}=g;g=null;if(!o)return;c.classList.remove('dr');c.style.transform='';if(ok&&Math.abs(d)>70){U.i+=(d>0)!==LTR()?1:-1;sync()}};
 document.addEventListener('pointerup',()=>end(true));document.addEventListener('pointercancel',()=>end(false));
 
-window.TidyU2={sync,card,open,search,two};
+window.TidyU2={sync,card,open,search,two,more,home};
 })();

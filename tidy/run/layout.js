@@ -20,7 +20,7 @@ function bar(key,primary,more,extra){
   return '<div class="lbar">'+primary+(extra||'')+(m.length?'<button type="button" class="btn sq lmore" data-lmore="'+E(key)+'" aria-label="المزيد">⋯</button>':'')+'</div>';
 }
 function openMore(key){
-  const t=T(),m=MORE[key];if(!t||!m)return;
+  const t=T(),ex=window.TidyU2&&window.TidyU2.more?window.TidyU2.more():[],m=(MORE[key]||[]).concat(ex);if(!t||!m.length)return;
   t.openModal('<div class="lmsheet"><h2>المزيد</h2><div class="list lml">'+m.map(x=>x.href?
     '<a class="btn lmi" href="'+E(x.href)+'" target="_blank" rel="noopener">'+E(x.label)+'</a>':
     '<button type="button" class="btn lmi'+(x.tone?' '+x.tone:'')+'" data-lclose="1" '+x.attrs+'>'+E(x.label)+'</button>').join('')+'</div>'+
