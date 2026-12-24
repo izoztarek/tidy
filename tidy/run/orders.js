@@ -279,10 +279,13 @@ function tabOrders(){
   const sentOnes=today.filter(o=>o.sentAt);
   const avg=sentOnes.length?Math.round(sentOnes.reduce((a,o)=>a+(o.sentAt-o.at),0)/sentOnes.length/60000):null;
   const rows=aggOf(today.filter(o=>o.status!=='cancelled'));
-  return '<div class="tiles"><div class="stat"><b>'+today.length+'</b><span>طلبات النهارده</span></div><div class="stat warn"><b>'+today.filter(o=>o.status==='new'||o.status==='prep').length+'</b><span>لسه مفتوحة</span></div>'+
-    '<div class="stat ok"><b>'+(avg==null?'—':fmtDur(avg))+'</b><span>متوسط وقت لحد ما اتبعت</span></div></div>'+
+  const LY=window.ThrillsLayout,open=today.filter(o=>o.status==='new'||o.status==='prep').length;
+  const head=LY?LY.sum([{v:today.length,l:'طلبات النهارده'},{v:open,l:'لسه مفتوحة',tone:open?'warn':''},{v:avg==null?'—':fmtDur(avg),l:'متوسط وقت لحد ما اتبعت',tone:'ok'}])+
+    LY.bar('orders','<a class="btn pri" href="#factory" target="_blank" rel="noopener">افتح شاشة المصنع</a>',[])+'<small class="muted">تجهيز الطلبات وتغيير حالتها (بدأ، اتبعت، إلغاء) بيتم من شاشة المصنع.</small>':
+    '<div class="tiles"><div class="stat"><b>'+today.length+'</b><span>طلبات النهارده</span></div><div class="stat warn"><b>'+open+'</b><span>لسه مفتوحة</span></div><div class="stat ok"><b>'+(avg==null?'—':fmtDur(avg))+'</b><span>متوسط وقت لحد ما اتبعت</span></div></div>'+
+    '<section class="sec"><div class="line"><span>تجهيز الطلبات وتغيير حالتها (بدأ، اتبعت، إلغاء) بيتم من شاشة المصنع.</span><a class="btn sm" href="#factory" target="_blank" rel="noopener">افتح شاشة المصنع</a></div></section>';
+  return head+
     (rows.length?'<section class="sec"><h3>اللي اتطلب النهارده</h3>'+rows.map(aggRowHTML).join('')+'</section>':'')+
-    '<section class="sec"><div class="line"><span>تجهيز الطلبات وتغيير حالتها (بدأ، اتبعت، إلغاء) بيتم من شاشة المصنع.</span><a class="btn sm" href="#factory" target="_blank" rel="noopener">افتح شاشة المصنع</a></div></section>'+
     '<h3>آخر الطلبات</h3>'+(O.orders.length?O.orders.slice(0,60).map(o=>'<article class="oc'+(o.urgent?' urgent':'')+'"><div class="oh"><b>'+esc(o.branchName||'')+'</b>'+pillOf(o.status)+(o.urgent?'<span class="pill bad">مستعجل</span>':'')+'<small>'+esc(o.by||'')+' · '+esc(new Date(o.at).toLocaleDateString(window.TLOC,{day:'numeric',month:'short'}))+' '+fmtT(o.at)+'</small></div>'+
       '<ul class="oi">'+(o.items||[]).map(i=>'<li>'+esc(itemTxt(i))+'</li>').join('')+'</ul>'+(o.fnote?'<small>رسالة المصنع: '+esc(o.fnote)+'</small>':'')+
       (o.sentAt?'<small>اتبعت بعد '+fmtDur((o.sentAt-o.at)/60000)+(o.doneAt?' · اتسلّم بعد '+fmtDur((o.doneAt-o.at)/60000):'')+'</small>':'')+'</article>').join(''):'<div class="empty">لسه مفيش طلبات.</div>');

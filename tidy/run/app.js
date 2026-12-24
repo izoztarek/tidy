@@ -1093,9 +1093,17 @@ function tabStaff(){
   const oldItem=s=>{const sh=shiftOf(s.shift);return '<article class="item"><div class="who">'+window.TidyAv.h(s)+'<div><b>'+esc(s.name)+'</b><small>'+
     esc([brName(s.branch),window.TidyAv.roleLabel(s.role),sh?sh.name:'',s.dayOff>=0?'إجازة '+DAYS[s.dayOff]:''].filter(Boolean).join(' · '))+'</small></div></div>'+(s.active!==false&&!window.TidyAv.roleLabel(s.role)?'<div class="st"><span class="pill warn">حدد الوظيفة</span></div>':'')+(s.active!==false&&tp[td[s.id]]?'<div class="st">'+tp[td[s.id]]+'</div>':'')+'<button class="btn sm" data-act="staff-edit" data-id="'+esc(s.id)+'">تعديل</button></article>'};
   const over=inTenant()&&S.staff.length>staffLimit()?'<div class="best" style="background:var(--warn-bg,#F3E6C3);color:inherit;display:block"><b>عندك '+S.staff.length+' موظف وحد باقتك '+staffLimit()+'</b><small class="muted" style="display:block">محدش اتحذف ولا اتأثر، بس مش هتقدر تضيف موظف جديد غير لما ترقّي الباقة أو تحذف موظف مبقاش شغال.</small><div class="actions"><a class="btn sm pri" href="../app/?tab=bill">ترقية الباقة</a></div></div>':'';
-  return over+'<div class="ctrl"><button class="btn pri" data-act="staff-new">+ موظف جديد</button><button class="btn" data-act="staff-bulk">إضافة كذا موظف مرة واحدة</button></div>'+
-    (window.ThrillsX&&S.staff.some(s=>s.active!==false)?window.ThrillsX.bestBox():'')+((S.cfg.branches||[]).length>1?branchChips(fb,'s-chip'):'')+'<div class="list'+(PF?' pf-grid':'')+'">'+(act.length?act.sort((a,b)=>a.name.localeCompare(b.name,'ar',{numeric:true})).map(item).join(''):'<div class="empty">لسه مفيش موظفين. ضيف أول موظف.</div>')+'</div>'+
-    (off.length?'<h3>موقوفين</h3><div class="list'+(PF?' pf-grid':'')+'">'+off.map(item).join('')+'</div>':'');
+  const LY=window.ThrillsLayout,fl=(S.lf&&S.lf.staff)||'all';
+  const cnt=k=>act.filter(s=>td[s.id]===k).length;
+  const shown=fl==='in'||fl==='absent'||fl==='done'?act.filter(s=>td[s.id]===fl):(fl==='off'?[]:act);
+  const showOff=fl==='all'||fl==='off';
+  const head=LY?LY.sum([{v:cnt('in'),l:'جوه دلوقتي',tone:'ok',lf:'staff:in',on:fl==='in'},{v:cnt('absent'),l:'غايب',tone:'bad',lf:'staff:absent',on:fl==='absent'},{v:cnt('done'),l:'خلّصوا',lf:'staff:done',on:fl==='done'},{v:off.length,l:'موقوف',lf:'staff:off',on:fl==='off'}])+
+    LY.bar('staff','<button class="btn pri" data-act="staff-new">+ موظف جديد</button>',[{label:'إضافة كذا موظف مرة واحدة',attrs:'data-act="staff-bulk"'}]):
+    '<div class="ctrl"><button class="btn pri" data-act="staff-new">+ موظف جديد</button><button class="btn" data-act="staff-bulk">إضافة كذا موظف مرة واحدة</button></div>';
+  const pf=PF?' pf-grid':'';
+  return over+head+((S.cfg.branches||[]).length>1?branchChips(fb,'s-chip'):'')+'<div class="list'+pf+'">'+(shown.length?shown.sort((a,b)=>a.name.localeCompare(b.name,'ar',{numeric:true})).map(item).join(''):(fl==='off'?'':'<div class="empty">'+(act.length?'مفيش حد في الحالة دي.':'لسه مفيش موظفين. ضيف أول موظف.')+'</div>'))+'</div>'+
+    (off.length&&showOff?'<h3>موقوفين</h3><div class="list'+pf+'">'+off.map(item).join('')+'</div>':'')+
+    (window.ThrillsX&&S.staff.some(s=>s.active!==false)?window.ThrillsX.bestBox():'');
 }
 const dayOpts=sel=>'<option value="-1">مفيش</option>'+DAYS.map((d,i)=>'<option value="'+i+'"'+(sel===i?' selected':'')+'>'+d+'</option>').join('');
 const brOpts=sel=>(S.cfg.branches||[]).map(b=>'<option value="'+esc(b.id)+'"'+(sel===b.id?' selected':'')+'>'+esc(b.name)+'</option>').join('');
@@ -1377,7 +1385,7 @@ async function closedSave(next,msg){
   if(await wr(()=>S.db.doc('config/closed').set({days:[...next].sort(),updatedAt:Date.now()}))){S.closed=next;inval('att');const b=$('#closedbox');if(b)b.innerHTML=closedInner();toast(msg)}
 }
 function setupHTML(){return '<main class="panel">'+tidyMark()+'<h2>إعداد أولي</h2><p class="muted" style="margin:0">خطوة واحدة بس. بعدها تضيف الموظفين من لوحة المدير.</p>'+cfgForm(true)+'</main>'}
-function tabSettings(){if(!S.draft)S.draft=newDraft(S.cfg);const acct=(window.TIDY&&window.TIDY.isOwner?'<div id="tidy-acctbox">'+window.TIDY.acctTab()+'</div>':(window.TIDY?'<section class="sec"><h3>الاشتراك</h3><small class="muted">الباقة والدفع وتجديد الاشتراك.</small><div class="actions"><a class="btn" href="../app/?tab=bill">فتح صفحة الاشتراك</a></div></section>':''))+'<section class="sec"><h3>حساب المدير</h3><small>داخل بـ <b dir="ltr">'+esc(S.fbUser&&S.fbUser.email||'')+'</b></small><div class="actions"><button class="btn sm" data-act="reset-pw">ابعتلي لينك تغيير الباسورد</button></div></section>',tools=(window.ThrillsSetup?window.ThrillsSetup.button():'')+(window.ThrillsLeads?window.ThrillsLeads.button():'');return cfgForm(false,acct,tools)}
+function tabSettings(){if(!S.draft)S.draft=newDraft(S.cfg);const acct=(window.TIDY&&window.TIDY.isOwner?'<div id="tidy-acctbox">'+window.TIDY.acctTab()+'</div>':(window.TIDY?'<section class="sec"><h3>الاشتراك</h3><small class="muted">الباقة والدفع وتجديد الاشتراك.</small><div class="actions"><a class="btn" href="../app/?tab=bill">فتح صفحة الاشتراك</a></div></section>':''))+'<section class="sec"><h3>حساب المدير</h3><small>داخل بـ <b dir="ltr">'+esc(S.fbUser&&S.fbUser.email||'')+'</b></small><div class="actions"><button class="btn sm" data-act="reset-pw">ابعتلي لينك تغيير الباسورد</button></div></section>',tools=(window.ThrillsSetup?window.ThrillsSetup.button():'')+(window.ThrillsLeads?window.ThrillsLeads.button():''),LY=window.ThrillsLayout,tn=window.TIDY&&window.TIDY.tenant,lim=staffLimit(),strip=LY&&tn?LY.sum([{v:tn.plan||'Starter',l:'الباقة',tone:'warn'},{v:S.staff.length+(lim===Infinity?'':'/'+lim),l:'الموظفين',tone:lim!==Infinity&&S.staff.length>=lim?'bad':''}]):'';return strip+cfgForm(false,acct,tools)}
 async function saveCfg(setup){
   const d=S.draft,err=m=>{const e=$('#c-err');if(e)e.textContent=m};
   const branches=d.branches.map(b=>({id:b.id,name:b.name.trim(),lat:b.lat==null?null:b.lat,lng:b.lng==null?null:b.lng})).filter(b=>b.name);

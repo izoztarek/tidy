@@ -497,7 +497,7 @@ function tabPO(){
   const rows=(PO.list||[]).map(p=>{const st=POST[p.status]||POST.draft,tot=poTotal(p.lines);
     return '<article class="item rc" data-sk="po-open" data-id="'+esc(p.id)+'" role="button" tabindex="0"><div class="who"><div><b>'+esc(p.supplier||'من غير مورّد')+'</b><small class="muted">'+esc(fmtDate(p.date||dkey(p.created||Date.now())))+' · '+(p.lines||[]).length+' صنف'+(tot>0?' · تقديري '+egp(tot):'')+'</small></div></div><div class="st"><span class="pill '+st[1]+'">'+st[0]+'</span></div></article>'}).join('');
   return '<details class="tip"><summary>معلومة عن الصفحة</summary><p>أوامر الشراء بتتجهّز من الخامات اللي نزلت تحت الحد الأدنى، بتتقسّم على الموردين، وتتبعت واتساب. لما البضاعة توصل علّمها "اتسلّم" وهيتسجّل مصروف.</p></details>'+
-    '<div class="ctrl"><button class="btn pri" data-sk="po-auto">+ أمر من النواقص</button><button class="btn" data-sk="po-new">+ أمر يدوي</button></div>'+
+    (window.ThrillsLayout?window.ThrillsLayout.bar('po','<button class="btn pri" data-sk="po-auto">+ أمر من النواقص</button>',[{label:'+ أمر يدوي',attrs:'data-sk="po-new"'}]):'<div class="ctrl"><button class="btn pri" data-sk="po-auto">+ أمر من النواقص</button><button class="btn" data-sk="po-new">+ أمر يدوي</button></div>')+
     '<div class="list">'+(rows||'<div class="empty">'+(PO.list===null?'بيحمّل…':'مفيش أوامر شراء لسه.')+'</div>')+'</div>';
 }
 function supplierOf(id){const g=ingOf(id);return (g&&g.supplier)||''}
@@ -842,6 +842,8 @@ async function selAct(kind){
 }
 function goTab(t){const b=document.createElement('button');b.dataset.act='tab';b.dataset.t=t;b.hidden=true;document.body.appendChild(b);b.click();b.remove()}
 function stkTools(){
+  const LY=window.ThrillsLayout;
+  if(LY)return LY.bar('stock','<button class="btn pri" data-sk="recv">+ استلام بضاعة</button>',[{label:'تسجيل هدر',attrs:'data-sk="waste"'},{label:'+ خامة',attrs:'data-sk="s-new"'},{label:'المزيد والإعدادات',attrs:'data-sk="more"'}]);
   return '<div class="ctrl"><button class="btn pri" data-sk="recv">+ استلام بضاعة</button><button class="btn" data-sk="waste">تسجيل هدر</button><button class="btn" data-sk="s-new">+ خامة</button><button class="btn" data-sk="more" aria-label="المزيد والإعدادات">⋯ المزيد</button></div>';
 }
 /* خطوات البداية: بتظهر لحد ما القسم يتظبط، وكل خطوة بضغطة واحدة */

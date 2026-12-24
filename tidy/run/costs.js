@@ -331,7 +331,7 @@ function importBtns(){return '<button class="btn" data-ca="import">استيرا�
 function tabIngs(){
   sub();if(!(C.ok.i&&C.ok.r))return '<div class="empty cloading">جاري التحميل...</div>';
   return '<h2 style="font-size:1.3rem">الخامات وأسعارها</h2><div id="ing-stats">'+ingStats()+'</div>'+
-    '<div class="ctrl"><button class="btn pri" data-ca="iadd">+ خامة</button><button class="btn" data-ca="ibulk">إضافة كذا خامة مرة واحدة</button><button class="btn" data-ca="iselmode">تحديد وتعديل وحذف</button></div><div id="ing-sel">'+ingSelBar()+'</div>'+
+    (window.ThrillsLayout?window.ThrillsLayout.bar('ings','<button class="btn pri" data-ca="iadd">+ خامة</button>',[{label:'إضافة كذا خامة مرة واحدة',attrs:'data-ca="ibulk"'},{label:'تحديد وتعديل وحذف',attrs:'data-ca="iselmode"'}]):'<div class="ctrl"><button class="btn pri" data-ca="iadd">+ خامة</button><button class="btn" data-ca="ibulk">إضافة كذا خامة مرة واحدة</button><button class="btn" data-ca="iselmode">تحديد وتعديل وحذف</button></div>')+'<div id="ing-sel">'+ingSelBar()+'</div>'+
     '<div class="bar"><div class="chips">'+[['all','الكل'],['np','من غير سعر']].map(f=>'<button class="chip" data-ca="ifilter" data-f="'+f[0]+'" aria-pressed="'+(C.ifilter===f[0])+'">'+f[1]+'</button>').join('')+'</div>'+
     '<label class="search"><input id="ing-q" class="inp" type="search" autocomplete="off" placeholder="دوّر على خامة" value="'+T().esc(C.iq)+'"></label></div>'+
     '<div class="muted" style="font-size:.9rem">اكتب السعر والكمية اللي بتشتريها (مثلاً 450 ج لكل 1 كيلو) وهيتحفظ لوحده. كل الوصفات بتتحدّث.</div>'+
@@ -548,7 +548,7 @@ function tabRecs(){
   sub();if(!(C.ok.i&&C.ok.r))return '<div class="empty cloading">جاري التحميل...</div>';
   const {esc}=T();const cs=[];C.recs.forEach(r=>{if(r.cat&&cs.indexOf(r.cat)<0)cs.push(r.cat)});
   return '<h2 style="font-size:1.3rem">الوصفات والتسعير</h2><div id="rec-top">'+recsTop(C.recs.map(r=>({r,c:calc(r)})))+'</div>'+
-    '<div class="ctrl"><button class="btn pri" data-ca="rnew">+ وصفة</button><button class="btn" data-ca="rcfg">إعدادات التسعير</button><button class="btn" data-ca="rselmode">تحديد وحذف</button></div><div id="rec-sel">'+selBar()+'</div>'+
+    (window.ThrillsLayout?window.ThrillsLayout.bar('recs','<button class="btn pri" data-ca="rnew">+ وصفة</button>',[{label:'إعدادات التسعير',attrs:'data-ca="rcfg"'},{label:'تحديد وحذف',attrs:'data-ca="rselmode"'}]):'<div class="ctrl"><button class="btn pri" data-ca="rnew">+ وصفة</button><button class="btn" data-ca="rcfg">إعدادات التسعير</button><button class="btn" data-ca="rselmode">تحديد وحذف</button></div>')+'<div id="rec-sel">'+selBar()+'</div>'+
     '<label class="search" style="max-width:none"><input id="rec-q" class="inp" type="search" autocomplete="off" placeholder="دوّر على وصفة" value="'+esc(C.rq)+'"></label>'+
     '<div class="chips">'+['all'].concat(cs).map(c=>'<button class="chip" data-ca="rcat" data-c="'+esc(c)+'" aria-pressed="'+(C.rcat===c)+'">'+(c==='all'?'الكل':esc(c))+'</button>').join('')+'</div>'+
     '<div class="list" id="rec-list">'+recList()+'</div>';

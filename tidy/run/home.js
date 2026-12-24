@@ -163,11 +163,14 @@ function tab(){
   const M=D?D.metrics(H.b):null;
   const brs=brList();if(H.b!=='all'&&!brs.some(b=>b.id===H.b))H.b='all';
   const chips=brs.length>=2?'<div class="chips" role="group" aria-label="الفرع">'+['all'].concat(brs.map(b=>b.id)).map(id=>'<button class="chip" data-hm="br" data-b="'+esc(id)+'" aria-pressed="'+(H.b===id)+'">'+(id==='all'?'كل الفروع':esc(t.brName(id)))+'</button>').join('')+'</div>':'';
-  return '<div class="dh">'+chips+needSec(list)+todaySec(dr,M)+monthSec(M,D)+weekSec(M)+trendSec(M)+
+  const LY=window.ThrillsLayout,tl=k=>'data-act="tl" data-k="'+k+'" data-d="'+LY.esc(S.today)+'" data-b="'+LY.esc(H.b)+'"';
+  const top=LY?LY.sum([{v:dr.c.in,l:'جوه المحل',tone:'ok',attrs:tl('in')},{v:dr.c.late,l:'متأخرين',tone:'warn',attrs:tl('late')},{v:dr.c.absent,l:'غايبين',tone:'bad',attrs:tl('absent')},{v:list.length,l:'محتاج منك',tone:list.length?'warn':''}])+
+    LY.bar('home','<button class="btn pri" data-act="rec-new">+ تسجيل حضور يدوي</button>',[{label:'+ بند مالي (سلفة/مكافأة/خصم)',attrs:'data-xa="fin-open"'},{label:'تقرير الحضور',attrs:'data-act="tab" data-t="report"'},{label:'المخزون',attrs:'data-act="tab" data-t="stock"'}]):'';
+  return '<div class="dh">'+chips+top+needSec(list)+todaySec(dr,M)+monthSec(M,D)+weekSec(M)+trendSec(M)+
     '<div class="dh-h2">'+(window.TIDY?window.TIDY.linkCard(S.staff||[]):'')+'</div>'+
-    '<section class="sec"><h3>بسرعة</h3><div class="actions">'+
+    (LY?'':'<section class="sec"><h3>بسرعة</h3><div class="actions">'+
     '<button class="btn pri" data-act="rec-new">+ تسجيل حضور يدوي</button><button class="btn" data-xa="fin-open">+ بند مالي (سلفة/مكافأة/خصم)</button>'+
-    '<button class="btn" data-act="tab" data-t="report">تقرير الحضور</button><button class="btn" data-act="tab" data-t="stock">المخزون</button></div></section></div>';
+    '<button class="btn" data-act="tab" data-t="report">تقرير الحضور</button><button class="btn" data-act="tab" data-t="stock">المخزون</button></div></section>')+'</div>';
 }
 
 function refresh(){

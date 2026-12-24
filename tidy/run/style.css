@@ -1494,3 +1494,29 @@ button.stat[aria-pressed="true"]{outline:3px solid var(--bd,#1B1416);outline-off
 .pf-close{padding:12px 20px calc(14px + env(safe-area-inset-bottom,0px))}
 @media (max-width:420px){.pf-id .pf-ring{--rs:108px}.pf-wk{padding-top:52px}.pf-body h2{font-size:1.6rem}}
 .panel .list.pf-grid{display:grid;background:none;border:0;border-radius:0;padding:0;box-shadow:none}
+
+/* ===== v158: قالب الصفحة الثابت (ملخص + أدوات) ===== */
+.lsum{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));border:2.5px solid #1B1416;border-radius:16px;overflow:hidden;background:#FFFDF8}
+.lsum .lc{display:flex;flex-direction:column;align-items:center;gap:0;padding:8px 4px;text-align:center;background:#FFFDF8;border:0;min-width:0;font:inherit;color:#1B1416}
+.lsum .lc+.lc{border-inline-start:2.5px solid #1B1416}
+.lsum .lc b{font-family:var(--f-display);font-size:1.45rem;line-height:1.1}
+.lsum .lc small{color:#5A4D51;font-size:.78rem;line-height:1.25}
+.lsum .lc.ok{background:#BFE8D3}.lsum .lc.warn{background:#FFE08A}.lsum .lc.bad{background:#F9B8B0}
+.lsum button.lc{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.lsum button.lc[aria-pressed=true]{box-shadow:inset 0 -5px 0 #1B1416}
+.lsum button.lc:active{filter:brightness(.95)}
+.lbar{display:flex;gap:10px;align-items:center}
+.lbar>.btn.pri,.lbar>a.btn.pri{flex:1;min-height:44px;justify-content:center}
+.lbar .lmore{flex:none;width:46px;min-height:44px;padding:0;font-size:1.3rem;line-height:1}
+.lml{gap:10px;margin:8px 0}
+.lml .lmi{width:100%;justify-content:center;min-height:46px}
+.lbar .btn:not(.pri):not(.sq){flex:none}
+@media (max-width:560px){
+  .pf-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .pfc-main{flex-direction:column;text-align:center;padding:10px 8px 8px;gap:6px}
+  .pfc-main .pf-ring{--rs:68px}
+  .pfc-txt{align-items:center}
+  .pfc-txt b{font-size:1.05rem}
+  .pfc-st b{font-size:1.1rem}
+  .pfc-st small{font-size:.72rem}
+}
