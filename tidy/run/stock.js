@@ -179,7 +179,7 @@ function tabStock(){
   const {esc}=T();
   return '<div class="stk-g"><div id="stk-top">'+top()+'</div><div id="stk-aside">'+asideHtml()+'</div>'+
     '<details class="tip"><summary>معلومة عن الصفحة</summary><p>قايمة المخزون منفصلة عن مكونات الوصفات: الخامة بتظهر هنا لما تضيفها أو تعلّم عليها. التسجيل بيعمله الموظف من التابلت (زرار "استلام خامات"). هنا بتتابع الرصيد والحركات وتصحّح لو حصلت غلطة.</p></details>'+
-    setupCard()+
+    setupCard()+(brsOf().length>1?'<div class="muted" style="font-size:.9rem">الرصيد ده للمحل كله، مش لكل فرع لوحده.</div>':'')+
     stkTools()+'<div id="stk-sel">'+selBar()+'</div>'+
     '<label class="search" style="max-width:none"><input id="stk-q" class="inp" type="search" autocomplete="off" placeholder="دوّر على خامة" value="'+esc(K.q)+'"></label>'+
     '<div class="chips">'+[['all','الكل'],['have','الموجود'],['low','ناقص'],['exp','صلاحية']].map(c=>'<button class="chip" data-sk="f" data-f="'+c[0]+'" aria-pressed="'+(K.f===c[0])+'">'+c[1]+'</button>').join('')+'</div>'+
@@ -541,7 +541,7 @@ function poModal(){
     (ro?'':'<div class="row2"><label class="f">إضافة خامة<select id="po-add" class="inp"><option value="">اختار…</option>'+addOpts+'</select></label></div>')+
     '<label class="f">ملاحظة<input id="po-note" class="inp" maxlength="150" value="'+esc(p.note||'')+'"'+(ro?' disabled':'')+'></label>'+
     '<div class="sr big"><span>التكلفة التقديرية</span><b class="num" id="po-tot">'+egp(poTotal(p.lines))+'</b></div>'+
-    (p.status==='sent'?rvBlock(p):'')+
+    (p.status==='sent'?rvBlock(p)+rvBranch():'')+
     (p.status==='sent'?'<label class="f">المبلغ الفعلي (ج) <small>اللي اتدفع لما البضاعة وصلت</small><input id="po-act" class="inp num" type="number" inputmode="decimal" min="0" step="any" value="'+Math.round(poTotal(p.lines)||0)+'"></label>':'')+
     (p.status==='received'?'<div class="fnote" style="background:var(--ok-bg);color:var(--ok)">اتسلّم'+(p.amount?' بمبلغ '+egp(n(p.amount)):'')+' واتسجّل في المصروفات'+(p.stocked?' واتضاف للمخزون':'')+'.</div>':'')+priceNote((p.lines||[]).map(l=>l.ingId))+
     '<div class="err" id="po-err"></div><div class="actions">'+
@@ -550,6 +550,12 @@ function poModal(){
     '<button class="btn" data-act="close">قفل</button>'+(p.id&&!ro?'<button class="btn bad sm" data-sk="po-rm" style="margin-inline-start:auto">مسح</button>':'')+'</div>');
 }
 /* ---- استلام أمر الشراء: بيدخّل الرصيد، وبيحدّث سعر الخامة (اختياري)، وبيسجّل المصروف في نفس الخطوة ---- */
+/* الفرع اللي المصروف يتسجل عليه. الرصيد نفسه لسه واحد للمحل كله */
+const brsOf=()=>{const c=T().S.cfg;return (c&&c.branches)||[]};
+function rvBranch(){
+  const {esc}=T(),B=brsOf();if(B.length<2)return '';
+  return '<label class="f">البضاعة وصلت لأنهي فرع؟<select id="po-br" class="inp"><option value="">اختار الفرع</option>'+B.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.name)+'</option>').join('')+'</select><small>المصروف هيتسجّل على الفرع ده. الرصيد نفسه للمحل كله.</small></label>';
+}
 function rvBlock(p){
   const {esc}=T();
   const rows=(p.lines||[]).map((l,i)=>{const d=dispU(l.kind);
@@ -578,6 +584,7 @@ async function poReceive(){
     rows.push({l,q,exp,tot});
   });
   if(bad)return err(bad);
+  const be=$('#po-br'),recvBr=be?be.value:(brsOf()[0]||{}).id||'';if(be&&!recvBr)return err('اختار الفرع اللي استلم البضاعة');
   const a=$('#po-act'),amt=a?n(a.value):0;
   if(bt)bt.disabled=true;
   const ts=firebase.firestore.FieldValue.serverTimestamp(),now=Date.now(),today=todayK();
@@ -601,7 +608,7 @@ async function poReceive(){
     });
   };
   const lines=(p.lines||[]).map((l,i)=>Object.assign({},l,{recvQty:rows[i].q,recvExp:rows[i].exp||null}));
-  const ok2=await poSave('received',{amount:amt,recvAt:now,stocked:true,lines,ops});
+  const ok2=await poSave('received',{recvBr,amount:amt,recvAt:now,stocked:true,lines,ops});
   if(ok2){closeModal();toast('اتسجّل الاستلام'+(nb?' واتضاف '+nb+' صنف للمخزون':'')+(amt>0?' والمصروف':'')+(np?' وتحدّث سعر '+np+' خامة':'')+(skipped?'. '+skipped+' صنف مش في المخزون ما اتضافش':''));redrawTab('po')}
   else if(bt)bt.disabled=false;
 }
@@ -623,10 +630,10 @@ async function poSave(status,extra){
   p.lines=(p.lines||[]).filter(l=>n(l.qty)>0);
   if(!p.lines.length)return err('ضيف خامة واحدة على الأقل بكمية');
   const id=p.id||uid('po'),doc={supplier:p.supplier,phone:p.phone,status:status||p.status,lines:p.lines,note:p.note,date:p.date,created:p.created||Date.now()};
-  let xops=null;if(extra){xops=extra.ops;const rest=Object.assign({},extra);delete rest.ops;Object.assign(doc,rest)}
+  let xops=null;if(extra){xops=extra.ops;const rest=Object.assign({},extra);delete rest.ops;delete rest.recvBr;Object.assign(doc,rest)}
   const b=S.db.batch();b.set(S.db.doc('purchase_orders/'+id),doc);if(xops)xops(b,id);
   if(p.supplier&&p.phone){const sup=Object.assign({},K.cfg.sup||{});if(!sup[p.supplier]||sup[p.supplier].phone!==p.phone){sup[p.supplier]={phone:p.phone};b.set(S.db.doc('inv_cfg/main'),{sup},{merge:true});K.cfg.sup=sup}}
-  if(status==='received'&&extra&&n(extra.amount)>0)b.set(S.db.doc('expenses/'+uid('ex')),{date:todayK(),branch:((S.cfg&&S.cfg.branches)||[])[0]?S.cfg.branches[0].id:'',cat:'خامات ومشتريات',amount:r3(n(extra.amount)),supplier:p.supplier||'',note:'أمر شراء',from:'drawer',poId:id,by:(S.fbUser&&S.fbUser.email)||'',ts:firebase.firestore.FieldValue.serverTimestamp()});
+  if(status==='received'&&extra&&n(extra.amount)>0)b.set(S.db.doc('expenses/'+uid('ex')),{date:todayK(),branch:extra.recvBr||'',cat:'خامات ومشتريات',amount:r3(n(extra.amount)),supplier:p.supplier||'',note:'أمر شراء',from:'drawer',poId:id,by:(S.fbUser&&S.fbUser.email)||'',ts:firebase.firestore.FieldValue.serverTimestamp()});
   if(await wr(()=>b.commit())){p.id=id;PO.list=null;return true}
   return false;
 }
