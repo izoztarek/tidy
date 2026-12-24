@@ -466,5 +466,5 @@ function monthRows(month,recs,fresh){
   const e=env();return staffFor(recs,month).map(s=>compute(s,P.pay[s.id],recs,P.items,P.cfg,month,e));
 }
 let lastPub=0;function autoPub(){if(Date.now()-lastPub<180000)return;lastPub=Date.now();publish().catch(()=>{})}
-window.ThrillsPay={autoPub,ensure:ready2,monthRows,ready,publish,suggest,month:()=>P.month,items:()=>P.items,defMonth:()=>defMonth(),shiftM,payCfg:()=>P.cfg,addItem,salaryCost,isLocked,tab(name){return name==='payset'?tabSet():tabPayroll()},clear,_t:{compute,DEF,c100}};
+window.ThrillsPay={hero(){if(!ready()||!P.month)return null;const sn=P.months[P.month],lk=!!(sn&&sn.locked);if(!lk&&(P.recsFor!==P.month||!P.recs))return null;return {month:P.month,rows:rows(),paid:(sn&&sn.paid)||{},due:shiftM(P.month,1)+'-'+pad(P.cfg.payDay)}},autoPub,ensure:ready2,monthRows,ready,publish,suggest,month:()=>P.month,items:()=>P.items,defMonth:()=>defMonth(),shiftM,payCfg:()=>P.cfg,addItem,salaryCost,isLocked,tab(name){return name==='payset'?tabSet():tabPayroll()},clear,_t:{compute,DEF,c100}};
 })();

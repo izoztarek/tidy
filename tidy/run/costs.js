@@ -980,7 +980,7 @@ document.addEventListener('change',e=>{
   if(c==='cat'){st.cat=x.value}
 });
 
-window.ThrillsCost={dataBar,_dl:dlWb,tab(name){return {ings:tabIngs,recs:tabRecs,calc:tabCalc}[name]()},clear,
+window.ThrillsCost={hero:()=>C.ok.i&&C.ok.r?C.recs.map(r=>{const c=calc(r);return {id:r.id,name:r.name,price:c.price,per:c.per,mg:c.mg,unpriced:c.unpriced}}):null,dataBar,_dl:dlWb,tab(name){return {ings:tabIngs,recs:tabRecs,calc:tabCalc}[name]()},clear,
   _t:{calc,parseRecipeText,ingBase,C,bookDoc}};
 if(window.__T)setTimeout(()=>{},0);
 document.addEventListener('DOMContentLoaded',()=>{});

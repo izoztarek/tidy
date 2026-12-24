@@ -97,7 +97,7 @@ function todaySec(dr,M){
   /* نفس عدّادات v90 بنفس data-act="tl" (الضغط بيفتح قايمة الأسماء) */
   const tl=(cls,key,n,l,sub)=>'<button type="button" class="dh-c dh-k '+cls+'" data-act="tl" data-k="'+key+'" data-d="'+E(S.today)+'" data-b="'+E(H.b)+'"><span class="lb">'+l+'</span><b class="n">'+n+'</b>'+(sub?'<span class="sb">'+sub+'</span>':'')+'</button>';
   const permNames=perm.slice(0,2).map(x=>x.st.name.split(' ')[0]).join('، ');
-  return '<section class="dh-s"><h3 class="dh-h">النهارده في المحل</h3>'+
+  return '<section class="dh-s"><h3 class="dh-h">النهارده في المحل</h3>'+(window.TidyU2?window.TidyU2.two(dr,M):'')+
     '<div class="kpis"><div class="kpi-main"><div class="ring" style="--p:'+pc+'"><b class="num">'+pc+'%</b></div><div><b>الحضور النهارده</b><small class="muted">'+pr+' من '+exp+' موظف متوقع</small></div></div></div>'+
     '<div class="dh-g">'+tl('m','in',c.in,'جوه دلوقتي','من '+exp+' متوقع')+tl('y','late',c.late,'متأخرين',lateMin?E(t.fmtDur(lateMin))+' إجمالي':'')+tl('p','absent',c.absent,'غايبين','من غير إذن')+
       tl('w','done',c.done,'خلصوا','')+kc({cls:'l',k:'perm',l:'مستأذنين',v:nf(perm.length),sub:E(permNames)})+'</div>'+

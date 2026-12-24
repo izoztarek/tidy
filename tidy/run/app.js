@@ -161,7 +161,7 @@ function adminShell(sec){
     '<button class="nv out" data-act="logout">'+svgI('out')+'<span>خروج</span></button></div></aside>'+
     '<div class="content"><header class="ph"><div>'+((TABN[S.tab]||sec[1])!==sec[1]?'<small class="muted">'+sec[1]+'</small>':'')+'<h1>'+esc(TABN[S.tab]||sec[1])+'</h1></div>'+
     (S.tab==='home'?'<div class="ph-greet"><small class="muted">'+esc(fmtDate(S.today))+'</small><b>'+(new Date().getHours()<12?'صباح الخير':'مساء الخير')+'</b></div>':'')+
-    '<span class="ph-r">'+langBtn()+'</span><button class="btn sm ph-out" data-act="logout">'+svgI('out',16)+'<span>خروج</span></button></header>'+
+    (window.TidyU2?'<button class="btn u2gear" data-act="tab" data-t="settings" aria-label="الإعدادات"'+(S.tab==='settings'?' aria-current="page"':'')+'>'+svgI('cfg',24)+'</button>':'')+'<span class="ph-r">'+langBtn()+'</span><button class="btn sm ph-out" data-act="logout">'+svgI('out',16)+'<span>خروج</span></button></header>'+
     (sec[2].length>1?subTabs(sec):'')+(window.TidyU2?'<section id="u2h" aria-label="الملخص"></section>':'')+
     (sec[0]==='inv'&&['stock','ings','recs'].indexOf(S.tab)>=0&&window.ThrillsCost&&ThrillsCost.dataBar&&!isLocked(S.tab)?ThrillsCost.dataBar():'')+
     '<main class="panel" id="abody"></main></div></div>';
@@ -1617,7 +1617,7 @@ function startData(){
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 document.addEventListener('click',e=>{const i=e.target;if(i&&i.matches&&i.matches('.stp-date input')&&i.showPicker){try{i.showPicker()}catch(x){}}});
-window.__T={tilesHtml,staffLimit,staffRoom,freeSlots,limitModal,inTenant,monthStepper,pickMonth,dayStatus,dayRows,forgotList,permNeed,permLeft,swapOf,swTxt,shiftIdOn,hoursOf,shiftAt,doAction,isOffOn,openPin,S,$,esc,toast,wr,offsetOf,atTime,addDays,fromKey,OPEN_MAX,DAYS,fmtDateY,shiftOf,fmtHM,hm,push,openModal,closeModal,mapDocs,fmtT,fmtDate,fmtDur,dkey,uid,brName,hashPin,newTopic,setApp,head,render,norm,adminBody};
+window.__T={reportRows,tilesHtml,staffLimit,staffRoom,freeSlots,limitModal,inTenant,monthStepper,pickMonth,dayStatus,dayRows,forgotList,permNeed,permLeft,swapOf,swTxt,shiftIdOn,hoursOf,shiftAt,doAction,isOffOn,openPin,S,$,esc,toast,wr,offsetOf,atTime,addDays,fromKey,OPEN_MAX,DAYS,fmtDateY,shiftOf,fmtHM,hm,push,openModal,closeModal,mapDocs,fmtT,fmtDate,fmtDur,dkey,uid,brName,hashPin,newTopic,setApp,head,render,norm,adminBody};
 boot();
 
 

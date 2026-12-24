@@ -355,5 +355,5 @@ document.addEventListener('click',async e=>{
   }
 });
 
-window.ThrillsX={bestBox,pendingLeaves,leaveSub:lvSub,tabLedger,themeBox,bestBanner,myRecord,whoOpen};
+window.ThrillsX={leaves:()=>LV.list,bestBox,pendingLeaves,leaveSub:lvSub,tabLedger,themeBox,bestBanner,myRecord,whoOpen};
 })();

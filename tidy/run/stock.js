@@ -1137,5 +1137,5 @@ function exPanel(){
     '<small class="muted">"وفّرنا" بيتحسب لما الموظف يدوس "استخدمتها" على دفعة قربت تنتهي من التابلت. القيم بسعر الشراء المسجّل في الخامة.</small></section>';
 }
 function whoOpenK(){window.ThrillsX&&window.ThrillsX.whoOpen('inv')}
-window.ThrillsStock={homeVals,wasteValue,haveOf:id=>{try{return onHand(id)}catch(e){return 0}},importStockFile:readStockXlsx,tab,clear,sub,ensure,attention,summary,kioskOpen:(id,m)=>{const pm=K.preMode;K.preMode=null;kOpen(id,m||pm)},banner:exBanner,watch:kSub,exList,lowItems,hasItems:()=>itemsPub().length>0,_t:{plan,state,K,KS,onHand,itemsPub}};
+window.ThrillsStock={hero:()=>({items:items().map(g=>Object.assign({id:g.id,name:g.name,kind:g.kind,rate:rateOf(g.id),exp:openB().filter(b=>b.ingId===g.id&&b.exp&&daysTo(b.exp)<=alertDays(g.id)).reduce((a,b)=>a+n(b.qtyLeft),0)},state(g.id))),counts:CT.counts,counting:CT.on,need:()=>items().filter(g=>state(g.id).low).reduce((a,g)=>{const p=perBase(g.id);a.v+=suggestQty(g.id)*p;a.n++;if(!(p>0))a.miss++;return a},{v:0,n:0,miss:0})}),homeVals,wasteValue,haveOf:id=>{try{return onHand(id)}catch(e){return 0}},importStockFile:readStockXlsx,tab,clear,sub,ensure,attention,summary,kioskOpen:(id,m)=>{const pm=K.preMode;K.preMode=null;kOpen(id,m||pm)},banner:exBanner,watch:kSub,exList,lowItems,hasItems:()=>itemsPub().length>0,_t:{plan,state,K,KS,onHand,itemsPub}};
 })();

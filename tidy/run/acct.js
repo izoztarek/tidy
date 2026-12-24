@@ -291,5 +291,5 @@ document.addEventListener('change',async e=>{
   if(await wr(()=>S.db.doc('acfg/main').set(doc,{merge:true})))toast('اتحفظ');
 });
 
-window.ThrillsAcct={tab,clear,monthPnl:pnlCalc,_t:{r2,pnl,salesOf,accData}};
+window.ThrillsAcct={hero:()=>ready()?{month:A.month,cat:A.cat,ex:A.ex,pnl:pnl(),DRAW,range,shiftM}:null,tab,clear,monthPnl:pnlCalc,_t:{r2,pnl,salesOf,accData}};
 })();

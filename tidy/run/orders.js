@@ -453,5 +453,5 @@ document.addEventListener('focusout',()=>setTimeout(()=>{const a=document.active
 setInterval(()=>{const {S}=T()||{};if(S&&S.view==='order'&&O.who&&Date.now()-O.last>4*60000){resetWho();render()}},20000);
 setInterval(()=>{const {S,$}=T()||{};if(S&&S.view==='factory'&&!document.hidden&&!(document.activeElement&&document.activeElement.id==='f-pin'))render()},60000);
 
-window.ThrillsOrders={render,tabOrders,tabOset,resetDraft(){O.draft=null}};
+window.ThrillsOrders={hero:()=>O.orders,render,tabOrders,tabOset,resetDraft(){O.draft=null}};
 })();
