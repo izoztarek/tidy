@@ -154,7 +154,7 @@ function subTabs(sec){
 const NVSHORT={'المخزون والتكلفة':'المخزون'};
 function adminShell(sec){
   const nav=SECT_().map(x=>'<button class="nv" role="tab" data-act="tab" data-t="'+x[2][0]+'" aria-selected="'+(x===sec)+'">'+svgI(x[2].every(isLocked)?'lock':x[0])+'<span>'+(NVSHORT[x[1]]?'<i class="lg">'+x[1]+'</i><i class="sh">'+NVSHORT[x[1]]+'</i>':x[1])+'</span></button>').join('');
-  return '<div class="shell"><aside class="side"><div class="side-brand">'+lockup()+'<small>لوحة المدير</small></div>'+
+  return '<div class="shell" data-sec="'+sec[0]+'" data-tab="'+S.tab+'"><aside class="side"><div class="side-brand">'+lockup()+'<small>لوحة المدير</small></div>'+
     '<nav class="side-nav" role="tablist" aria-label="الأقسام">'+nav+'</nav>'+
     '<div class="side-foot">'+
     '<button class="nv lang-nv" data-act="lang">'+svgI('globe')+'<span>'+(window.__lang==='en'?'عربي':'English')+'</span></button>'+
@@ -162,7 +162,7 @@ function adminShell(sec){
     '<div class="content"><header class="ph"><div>'+((TABN[S.tab]||sec[1])!==sec[1]?'<small class="muted">'+sec[1]+'</small>':'')+'<h1>'+esc(TABN[S.tab]||sec[1])+'</h1></div>'+
     (S.tab==='home'?'<div class="ph-greet"><small class="muted">'+esc(fmtDate(S.today))+'</small><b>'+(new Date().getHours()<12?'صباح الخير':'مساء الخير')+'</b></div>':'')+
     '<span class="ph-r">'+langBtn()+'</span><button class="btn sm ph-out" data-act="logout">'+svgI('out',16)+'<span>خروج</span></button></header>'+
-    (sec[2].length>1?subTabs(sec):'')+
+    (sec[2].length>1?subTabs(sec):'')+(window.TidyU2?'<section id="u2h" aria-label="الملخص"></section>':'')+
     (sec[0]==='inv'&&['stock','ings','recs'].indexOf(S.tab)>=0&&window.ThrillsCost&&ThrillsCost.dataBar&&!isLocked(S.tab)?ThrillsCost.dataBar():'')+
     '<main class="panel" id="abody"></main></div></div>';
 }
@@ -768,7 +768,7 @@ function adminBody(){
   const el=$('#abody');if(!el)return;
   if(isLocked(S.tab)){el.innerHTML=window.TIDY.upsell(S.tab);return}
   const __h=({home:()=>window.ThrillsHome.tab(),mirror:tabMirror,moves:()=>window.ThrillsStock.tab('moves'),count:()=>window.ThrillsStock.tab('count'),po:()=>window.ThrillsStock.tab('po'),today:tabToday,report:tabReport,staff:tabStaff,alerts:tabAlerts,ledger:()=>window.ThrillsX.tabLedger()+tabAlerts(),settings:tabSettings,orders:()=>window.ThrillsOrders.tabOrders(),oset:()=>window.ThrillsOrders.tabOset(),ings:()=>window.ThrillsCost.tab('ings'),recs:()=>window.ThrillsCost.tab('recs'),calc:()=>window.ThrillsCost.tab('calc'),stock:()=>window.ThrillsStock.tab('stock'),expiry:()=>window.ThrillsStock.tab('expiry'),payroll:()=>window.ThrillsPay.tab('payroll'),payset:()=>window.ThrillsPay.tab('payset'),exps:()=>window.ThrillsAcct.tab('exps'),pnl:()=>window.ThrillsAcct.tab('pnl'),acc:()=>window.ThrillsAcct.tab('acc')}[S.tab]||(()=>window.ThrillsAcct.tab('exps')))();
-  setBody(el,__h);
+  setBody(el,__h);if(window.TidyU2)window.TidyU2.sync();
 }
 /* رسم محتوى الصفحة من غير رعشة: لو المحتوى ما اتغيّرش ما نلمسوش، ولو اتغيّر نحافظ على الأقسام المفتوحة ومكان التمرير */
 function setBody(el,html){
@@ -1101,7 +1101,7 @@ function tabStaff(){
     LY.bar('staff','<button class="btn pri" data-act="staff-new">+ موظف جديد</button>',[{label:'إضافة كذا موظف مرة واحدة',attrs:'data-act="staff-bulk"'}]):
     '<div class="ctrl"><button class="btn pri" data-act="staff-new">+ موظف جديد</button><button class="btn" data-act="staff-bulk">إضافة كذا موظف مرة واحدة</button></div>';
   const pf=PF?' pf-grid':'';
-  return over+head+((S.cfg.branches||[]).length>1?branchChips(fb,'s-chip'):'')+'<div class="list'+pf+'">'+(shown.length?shown.sort((a,b)=>a.name.localeCompare(b.name,'ar',{numeric:true})).map(item).join(''):(fl==='off'?'':'<div class="empty">'+(act.length?'مفيش حد في الحالة دي.':'لسه مفيش موظفين. ضيف أول موظف.')+'</div>'))+'</div>'+
+  return over+head+((S.cfg.branches||[]).length>1?branchChips(fb,'s-chip'):'')+(window.TidyU2?window.TidyU2.search(S.staff.length):'')+'<div class="list'+pf+'">'+(shown.length?shown.sort((a,b)=>a.name.localeCompare(b.name,'ar',{numeric:true})).map(item).join(''):(fl==='off'?'':'<div class="empty">'+(act.length?'مفيش حد في الحالة دي.':'لسه مفيش موظفين. ضيف أول موظف.')+'</div>'))+'</div>'+
     (off.length&&showOff?'<h3>موقوفين</h3><div class="list'+pf+'">'+off.map(item).join('')+'</div>':'')+
     (window.ThrillsX&&S.staff.some(s=>s.active!==false)?window.ThrillsX.bestBox():'');
 }
@@ -1385,7 +1385,7 @@ async function closedSave(next,msg){
   if(await wr(()=>S.db.doc('config/closed').set({days:[...next].sort(),updatedAt:Date.now()}))){S.closed=next;inval('att');const b=$('#closedbox');if(b)b.innerHTML=closedInner();toast(msg)}
 }
 function setupHTML(){return '<main class="panel">'+tidyMark()+'<h2>إعداد أولي</h2><p class="muted" style="margin:0">خطوة واحدة بس. بعدها تضيف الموظفين من لوحة المدير.</p>'+cfgForm(true)+'</main>'}
-function tabSettings(){if(!S.draft)S.draft=newDraft(S.cfg);const acct=(window.TIDY&&window.TIDY.isOwner?'<div id="tidy-acctbox">'+window.TIDY.acctTab()+'</div>':(window.TIDY?'<section class="sec"><h3>الاشتراك</h3><small class="muted">الباقة والدفع وتجديد الاشتراك.</small><div class="actions"><a class="btn" href="../app/?tab=bill">فتح صفحة الاشتراك</a></div></section>':''))+'<section class="sec"><h3>حساب المدير</h3><small>داخل بـ <b dir="ltr">'+esc(S.fbUser&&S.fbUser.email||'')+'</b></small><div class="actions"><button class="btn sm" data-act="reset-pw">ابعتلي لينك تغيير الباسورد</button></div></section>',tools=(window.ThrillsSetup?window.ThrillsSetup.button():'')+(window.ThrillsLeads?window.ThrillsLeads.button():''),LY=window.ThrillsLayout,tn=window.TIDY&&window.TIDY.tenant,lim=staffLimit(),strip=LY&&tn?LY.sum([{v:tn.plan||'Starter',l:'الباقة',tone:'warn'},{v:S.staff.length+(lim===Infinity?'':'/'+lim),l:'الموظفين',tone:lim!==Infinity&&S.staff.length>=lim?'bad':''}]):'';return strip+cfgForm(false,acct,tools)}
+function tabSettings(){if(!S.draft)S.draft=newDraft(S.cfg);const acct=(window.TIDY&&window.TIDY.isOwner?'<div id="tidy-acctbox">'+window.TIDY.acctTab()+'</div>':(window.TIDY?'<section class="sec"><h3>الاشتراك</h3><small class="muted">الباقة والدفع وتجديد الاشتراك.</small><div class="actions"><a class="btn" href="../app/?tab=bill">فتح صفحة الاشتراك</a></div></section>':''))+'<section class="sec"><h3>حساب المدير</h3><small>داخل بـ <b dir="ltr">'+esc(S.fbUser&&S.fbUser.email||'')+'</b></small><div class="actions"><button class="btn sm" data-act="reset-pw">ابعتلي لينك تغيير الباسورد</button></div></section>',tools=(window.ThrillsSetup?window.ThrillsSetup.button():'')+(window.ThrillsLeads?window.ThrillsLeads.button():''),LY=window.ThrillsLayout,tn=window.TIDY&&window.TIDY.tenant,lim=staffLimit(),strip=LY&&tn?LY.sum([{v:tn.plan||'Starter',l:'الباقة',tone:'warn'},{v:S.staff.length+(lim===Infinity?'':'/'+lim),l:'الموظفين',tone:lim!==Infinity&&S.staff.length>=lim?'bad':''}]):'';return strip+(window.TidyU2sw?window.TidyU2sw.box():'')+cfgForm(false,acct,tools)}
 async function saveCfg(setup){
   const d=S.draft,err=m=>{const e=$('#c-err');if(e)e.textContent=m};
   const branches=d.branches.map(b=>({id:b.id,name:b.name.trim(),lat:b.lat==null?null:b.lat,lng:b.lng==null?null:b.lng})).filter(b=>b.name);

@@ -32,6 +32,7 @@ const av=s=>window.TidyAv.h(s).replace('<img ','<img loading="lazy" ');
 
 /* البطاقة المضغوطة */
 function card(s,st){
+  if(window.TidyU2)return window.TidyU2.card(s,st);
   const t=T(),esc=t.esc,sh=t.shiftOf(s.shift),c=calc(rowOf(s.id)),off=s.active===false;
   const pl=off?['','موقوف']:(PILL[st]||null),band=off?'#E6D2B2':(BAND[st]||BAND.none);
   const cell=(v,l,k)=>'<div class="'+(k||'')+'"><b class="num">'+(c?v:'–')+'</b><small>'+l+'</small></div>';
@@ -44,6 +45,7 @@ function card(s,st){
 
 /* البروفايل الكامل */
 function open(id){
+  if(window.TidyU2)return window.TidyU2.open(id);
   const t=T(),S=t.S,s=S.staff.find(x=>x.id===id);if(!s)return;
   const {esc,fmtT,fmtDateY,fmtDur,dkey}=t,P=PAY(),D=DASH();
   const month=S.today.slice(0,7),r=rowOf(id),c=calc(r),sh=t.shiftOf(s.shift);
@@ -108,5 +110,5 @@ document.addEventListener('keydown',e=>{
   if(e.key!=='Enter'&&e.key!==' ')return;const c=e.target.closest&&e.target.closest('[data-pf]');
   if(c&&e.target===c){e.preventDefault();open(c.dataset.pf)}
 });
-window.ThrillsProfile={card,open,prime,refresh};
+window.ThrillsProfile={card,open,prime,refresh,calc,rowOf};
 })();

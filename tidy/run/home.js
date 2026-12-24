@@ -25,7 +25,7 @@ function items(){
   const fl=(D&&D.forgot(H.b))||((t.forgotList?t.forgotList():[]).filter(r=>inBr(r.branch)));
   const flN=new Set(fl.map(r=>r.staffId||r.name)).size;
   if(fl.length)out.push({ic:'clock',bg:'m',lvl:'bad',title:(flN===fl.length?fl.length+' موظف حضوره متسجّل من غير انصراف':fl.length+' تسجيل حضور من غير انصراف (لـ '+flN+' موظف)'),
-    note:fl.slice(0,4).map(r=>esc(r.name)+' ('+esc(fmtDate(r.date))+')').join('، '),
+    who:fl.slice(0,3).map(r=>(S.staff||[]).find(x=>x.id===r.staffId)),note:fl.slice(0,4).map(r=>esc(r.name)+' ('+esc(fmtDate(r.date))+')').join('، '),
     acts:fl.slice(0,3).map(r=>'<button class="btn sm" data-act="rec-fix" data-id="'+esc(r.id)+'">اقفل '+esc(r.name.split(' ')[0])+'</button>').join('')});
   /* استئذانات مستنية قرارك */
   const pn=(t.permNeed?t.permNeed():[]).filter(r=>inBr(r.branch));
@@ -35,7 +35,7 @@ function items(){
   /* غياب النهارده */
   const dr=t.dayRows(S.today,H.b);
   const ab=dr.rows.filter(x=>x.status==='absent');
-  if(ab.length)out.push({ic:'user',bg:'p',lvl:'warn',title:ab.length+' غايب النهارده',note:ab.slice(0,5).map(x=>esc(x.st.name)).join('، '),
+  if(ab.length)out.push({ic:'user',bg:'p',lvl:'warn',title:ab.length+' غايب النهارده',who:ab.slice(0,3).map(x=>x.st),note:ab.slice(0,5).map(x=>esc(x.st.name)).join('، '),
     acts:'<button class="btn sm" data-act="tab" data-t="today">افتح اليوم</button>'});
   /* المخزون والصلاحية (Pro وفوق) بقيمتها بالجنيه */
   if(st&&invOk()){
@@ -164,9 +164,9 @@ function tab(){
   const brs=brList();if(H.b!=='all'&&!brs.some(b=>b.id===H.b))H.b='all';
   const chips=brs.length>=2?'<div class="chips" role="group" aria-label="الفرع">'+['all'].concat(brs.map(b=>b.id)).map(id=>'<button class="chip" data-hm="br" data-b="'+esc(id)+'" aria-pressed="'+(H.b===id)+'">'+(id==='all'?'كل الفروع':esc(t.brName(id)))+'</button>').join('')+'</div>':'';
   const LY=window.ThrillsLayout,tl=k=>'data-act="tl" data-k="'+k+'" data-d="'+LY.esc(S.today)+'" data-b="'+LY.esc(H.b)+'"';
-  const top=LY?LY.sum([{v:dr.c.in,l:'جوه المحل',tone:'ok',attrs:tl('in')},{v:dr.c.late,l:'متأخرين',tone:'warn',attrs:tl('late')},{v:dr.c.absent,l:'غايبين',tone:'bad',attrs:tl('absent')},{v:list.length,l:'محتاج منك',tone:list.length?'warn':''}])+
+  const u2=!!window.TidyU2,top=LY?(u2?'':LY.sum([{v:dr.c.in,l:'جوه المحل',tone:'ok',attrs:tl('in')},{v:dr.c.late,l:'متأخرين',tone:'warn',attrs:tl('late')},{v:dr.c.absent,l:'غايبين',tone:'bad',attrs:tl('absent')},{v:list.length,l:'محتاج منك',tone:list.length?'warn':''}]))+
     LY.bar('home','<button class="btn pri" data-act="rec-new">+ تسجيل حضور يدوي</button>',[{label:'+ بند مالي (سلفة/مكافأة/خصم)',attrs:'data-xa="fin-open"'},{label:'تقرير الحضور',attrs:'data-act="tab" data-t="report"'},{label:'المخزون',attrs:'data-act="tab" data-t="stock"'}]):'';
-  return '<div class="dh">'+chips+top+needSec(list)+todaySec(dr,M)+monthSec(M,D)+weekSec(M)+trendSec(M)+
+  return '<div class="dh">'+chips+top+(u2?(invOk()?'':lockCard('الخامات المنتهية وتحت الحد','اعرف الخامة اللي هتبوظ قبل ما تبوظ، وشوف قيمتها بالجنيه.')):needSec(list))+todaySec(dr,M)+monthSec(M,D)+weekSec(M)+trendSec(M)+
     '<div class="dh-h2">'+(window.TIDY?window.TIDY.linkCard(S.staff||[]):'')+'</div>'+
     (LY?'':'<section class="sec"><h3>بسرعة</h3><div class="actions">'+
     '<button class="btn pri" data-act="rec-new">+ تسجيل حضور يدوي</button><button class="btn" data-xa="fin-open">+ بند مالي (سلفة/مكافأة/خصم)</button>'+
@@ -175,7 +175,7 @@ function tab(){
 
 function refresh(){
   const t=T();if(!t)return;const {S,$}=t;
-  if(S.view!=='admin'||S.tab!=='home'||!$('#abody')||document.querySelector('#modal .sheet'))return;
+  if(S.view!=='admin'||S.tab!=='home'||!$('#abody')||document.querySelector('#modal .sheet'))return;if(window.TidyU2)window.TidyU2.sync();
   const h=tab();if(h===H.last&&$('#abody').firstChild)return;   // مفيش تغيير: ماتعيدش الرسم (ماينفعش نرعش الصفحة)
   H.last=h;$('#abody').innerHTML=h;
 }
@@ -250,5 +250,5 @@ document.addEventListener('click',e=>{
   }
 });
 
-window.ThrillsHome={tab:tabFresh,refresh};
+window.ThrillsHome={tab:tabFresh,refresh,need:()=>items().list,icon:n=>svg(n,28)};
 })();
