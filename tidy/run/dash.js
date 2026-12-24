@@ -49,7 +49,7 @@ function load(force){
   if(!key||!S.db||!S.isAdmin)return Promise.resolve();
   if(D.busy)return D.busy;
   if(!force&&D.key===key&&Date.now()-D.ts<D.TTL)return Promise.resolve();
-  D.busy=run(key).catch(()=>{D.key=key;D.ts=Date.now();D.err=true;D.base=D.base||null}).then(()=>{D.busy=null;const H=window.ThrillsHome;if(H&&H.refresh)H.refresh()});
+  D.busy=run(key).catch(()=>{D.key=key;D.ts=Date.now();D.err=true;D.base=D.base||null}).then(()=>{D.busy=null;const H=window.ThrillsHome;if(H&&H.refresh)H.refresh();const PF=window.ThrillsProfile;if(PF&&PF.refresh)PF.refresh()});
   return D.busy;
 }
 /* مرة تانية من الأول (بعد تعديل حضور قديم) */
@@ -143,5 +143,15 @@ function metrics(branch){
   return M;
 }
 
-window.ThrillsDash={load,metrics,forgot,rec,invalidate,clear,state:()=>({loaded:!!D.base,busy:!!D.busy,err:D.err})};
+/* كشف الشهر لكل موظف (لبطاقات وبروفايل الموظفين). بيتحسب مرة ويتخزّن لحد ما الداتا تتغيّر */
+function staffMonth(){
+  const B=D.base,Pay=window.ThrillsPay;if(!B||!Pay||!Pay.ready||!Pay.ready())return null;
+  const recs=recsNow();if(!recs)return null;
+  const month=B.month,ck=D.ts+'|'+month+'|'+recs.length+'|'+(Pay.items?Pay.items().length:0);
+  if(D._sm&&D._sm.k===ck)return D._sm.map;
+  const [ms,me]=rangeOf(month),map=new Map();
+  try{Pay.monthRows(month,recs.filter(r=>r.date>=ms&&r.date<=me),true).forEach(r=>map.set(r.id,r))}catch(e){return null}
+  D._sm={k:ck,map};return map;
+}
+window.ThrillsDash={load,metrics,forgot,rec,invalidate,clear,staffMonth,state:()=>({loaded:!!D.base,busy:!!D.busy,err:D.err})};
 })();

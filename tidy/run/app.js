@@ -1088,12 +1088,14 @@ function tabStaff(){
   const act=S.staff.filter(s=>s.active!==false&&inB(s)),off=S.staff.filter(s=>s.active===false&&inB(s));
   let td={};try{dayRows(S.today,'all').rows.forEach(x=>{td[x.st.id]=x.status})}catch(e){}
   const tp={in:'<span class="pill ok">جوه دلوقتي</span>',done:'<span class="pill">خلّص النهارده</span>',absent:'<span class="pill bad">غايب النهارده</span>',off:'<span class="pill">إجازة النهارده</span>'};
-  const item=s=>{const sh=shiftOf(s.shift);return '<article class="item"><div class="who">'+window.TidyAv.h(s)+'<div><b>'+esc(s.name)+'</b><small>'+
-    esc([brName(s.branch),window.TidyAv.roleLabel(s.role),sh?sh.name:'',s.dayOff>=0?'إجازة '+DAYS[s.dayOff]:''].filter(Boolean).join(' · '))+'</small></div></div>'+(s.active!==false&&!window.TidyAv.roleLabel(s.role)?'<div class="st"><span class="pill warn">حدد الوظيفة</span></div>':'')+(s.active!==false&&tp[td[s.id]]?'<div class="st">'+tp[td[s.id]]+'</div>':'')+'<button class="btn sm" data-act="staff-edit" data-id="'+esc(s.id)+'">تعديل</button></article>'}
+  const PF=window.ThrillsProfile;if(PF)PF.prime();
+  const item=s=>PF?PF.card(s,td[s.id]):oldItem(s);
+  const oldItem=s=>{const sh=shiftOf(s.shift);return '<article class="item"><div class="who">'+window.TidyAv.h(s)+'<div><b>'+esc(s.name)+'</b><small>'+
+    esc([brName(s.branch),window.TidyAv.roleLabel(s.role),sh?sh.name:'',s.dayOff>=0?'إجازة '+DAYS[s.dayOff]:''].filter(Boolean).join(' · '))+'</small></div></div>'+(s.active!==false&&!window.TidyAv.roleLabel(s.role)?'<div class="st"><span class="pill warn">حدد الوظيفة</span></div>':'')+(s.active!==false&&tp[td[s.id]]?'<div class="st">'+tp[td[s.id]]+'</div>':'')+'<button class="btn sm" data-act="staff-edit" data-id="'+esc(s.id)+'">تعديل</button></article>'};
   const over=inTenant()&&S.staff.length>staffLimit()?'<div class="best" style="background:var(--warn-bg,#F3E6C3);color:inherit;display:block"><b>عندك '+S.staff.length+' موظف وحد باقتك '+staffLimit()+'</b><small class="muted" style="display:block">محدش اتحذف ولا اتأثر، بس مش هتقدر تضيف موظف جديد غير لما ترقّي الباقة أو تحذف موظف مبقاش شغال.</small><div class="actions"><a class="btn sm pri" href="../app/?tab=bill">ترقية الباقة</a></div></div>':'';
   return over+'<div class="ctrl"><button class="btn pri" data-act="staff-new">+ موظف جديد</button><button class="btn" data-act="staff-bulk">إضافة كذا موظف مرة واحدة</button></div>'+
-    (window.ThrillsX&&S.staff.some(s=>s.active!==false)?window.ThrillsX.bestBox():'')+((S.cfg.branches||[]).length>1?branchChips(fb,'s-chip'):'')+'<div class="list">'+(act.length?act.sort((a,b)=>a.name.localeCompare(b.name,'ar',{numeric:true})).map(item).join(''):'<div class="empty">لسه مفيش موظفين. ضيف أول موظف.</div>')+'</div>'+
-    (off.length?'<h3>موقوفين</h3><div class="list">'+off.map(item).join('')+'</div>':'');
+    (window.ThrillsX&&S.staff.some(s=>s.active!==false)?window.ThrillsX.bestBox():'')+((S.cfg.branches||[]).length>1?branchChips(fb,'s-chip'):'')+'<div class="list'+(PF?' pf-grid':'')+'">'+(act.length?act.sort((a,b)=>a.name.localeCompare(b.name,'ar',{numeric:true})).map(item).join(''):'<div class="empty">لسه مفيش موظفين. ضيف أول موظف.</div>')+'</div>'+
+    (off.length?'<h3>موقوفين</h3><div class="list'+(PF?' pf-grid':'')+'">'+off.map(item).join('')+'</div>':'');
 }
 const dayOpts=sel=>'<option value="-1">مفيش</option>'+DAYS.map((d,i)=>'<option value="'+i+'"'+(sel===i?' selected':'')+'>'+d+'</option>').join('');
 const brOpts=sel=>(S.cfg.branches||[]).map(b=>'<option value="'+esc(b.id)+'"'+(sel===b.id?' selected':'')+'>'+esc(b.name)+'</option>').join('');

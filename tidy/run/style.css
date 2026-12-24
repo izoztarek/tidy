@@ -1426,3 +1426,71 @@ button.stat[aria-pressed="true"]{outline:3px solid var(--bd,#1B1416);outline-off
 /* v154: قايمة الوظيفة ونوع النشاط (سهم واضح، ونفس شكل الحقول) */
 #s-role,#td_biz{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%231B1416' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:left 1rem center;padding-inline-end:2.6rem}
 #s-avbox .f{margin-bottom:6px}
+
+/* ===== v158: بروفايل الموظف (بطاقات مضغوطة + بروفايل كامل للمدير) ===== */
+.pf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;align-items:stretch}
+.pf-grid>.empty{grid-column:1/-1}
+.pf-ring{position:relative;flex:none;width:var(--rs,76px);height:var(--rs,76px)}
+.pf-ring .pf-svg{position:absolute;inset:0;width:100%;height:100%}
+.pf-ring .av.av3d{position:absolute;inset:12%;width:76%;height:76%}
+.pfc{display:flex;flex-direction:column;overflow:hidden;border:2.5px solid #1B1416;border-radius:18px;background:#FFFDF8;box-shadow:4px 4px 0 #1B1416;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pfc::before{content:'';display:block;height:10px;background:var(--pfb,#FFC93C);border-bottom:2.5px solid #1B1416}
+.pfc:active{transform:translate(2px,2px);box-shadow:2px 2px 0 #1B1416}
+.pfc:focus-visible{outline:3px solid var(--accent,#F28C82);outline-offset:3px}
+.pfc.off{opacity:.72}
+.pfc-main{display:flex;gap:12px;align-items:center;padding:14px 14px 12px;min-width:0}
+.pfc-txt{display:flex;flex-direction:column;gap:3px;align-items:flex-start;min-width:0}
+.pfc-txt b{font-family:var(--f-display);font-size:1.2rem;line-height:1.2;overflow-wrap:anywhere}
+.pfc-txt small{color:#5A4D51}
+.pfc-txt .pill{margin-top:2px}
+.pfc-st{display:grid;grid-template-columns:repeat(3,1fr);margin-top:auto;border-top:2.5px solid #1B1416;background:#F3E8D2}
+.pfc-st>div{display:flex;flex-direction:column;align-items:center;padding:8px 4px;gap:0}
+.pfc-st>div+div{border-inline-start:2.5px solid #1B1416}
+.pfc-st b{font-family:var(--f-display);font-size:1.3rem;line-height:1.15}
+.pfc-st small{color:#5A4D51;font-size:.8rem}
+.pfc-st .w{background:#FFE08A}.pfc-st .b{background:#F9B8B0}
+@media (hover:hover){.pfc:hover{transform:translate(-1px,-1px);box-shadow:5px 5px 0 #1B1416}.pfc:active{transform:translate(2px,2px);box-shadow:2px 2px 0 #1B1416}}
+/* البروفايل الكامل */
+.sheet.pfs{padding:0;overflow:auto}
+.pf{display:flex;flex-direction:column}
+.pf-cover{position:relative;height:104px;background:var(--pfb,#8FD6B5);border-bottom:2.5px solid #1B1416;overflow:hidden;flex:none}
+.pf-cover i{position:absolute;border:2.5px solid #1B1416}
+.pf-cover .a{width:46px;height:46px;border-radius:50%;background:#FFC93C;inset-inline-start:46%;top:14px}
+.pf-cover .b{width:84px;height:30px;border-radius:999px;background:#B9B4F5;inset-inline-end:22px;bottom:12px}
+.pf-cover .c{width:70px;height:70px;border-radius:50%;background:#F28C82;inset-inline-end:-18px;top:-26px}
+.pf-best{position:absolute;inset-inline-start:14px;top:14px;display:inline-flex;gap:6px;align-items:center;padding:.15rem .8rem;border:2.5px solid #1B1416;border-radius:999px;background:#FFFDF8;font-weight:700;font-size:.82rem}
+.pf-edit{position:absolute;inset-inline-end:14px;top:14px;z-index:2;background:#FFFDF8;border:2.5px solid #1B1416;box-shadow:3px 3px 0 #1B1416}
+.pf-id{display:flex;gap:16px;align-items:flex-start;padding:0 20px;margin-top:-52px;position:relative;z-index:1}
+.pf-id .pf-ring{--rs:124px}
+.pf-wk{flex:1;min-width:0;padding-top:62px}
+.pf-wkh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:.82rem;font-weight:600;color:#5A4D51}
+.pf-wkh b{font-family:var(--f-display);font-size:1.15rem;color:#1B1416}
+.pf-wkh b.warn{color:#8A4E0E}.pf-wkh b.bad{color:#B03F36}
+.pf-bars{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-top:6px}
+.pf-bars i{height:18px;border:2px solid #1B1416;border-radius:6px;background:#F3E8D2}
+.pf-bars .p{background:#8FD6B5}.pf-bars .w{background:#FFC93C}.pf-bars .b{background:#F28C82}.pf-bars .t{background:#FFFDF8;border-style:dashed}.pf-bars .o{background:#B9B4F5}
+.pf-body{display:flex;flex-direction:column;gap:10px;padding:10px 20px 16px}
+.pf-body h2{font-size:1.9rem}
+.pf-pills{display:flex;flex-wrap:wrap;gap:8px}
+.pf-pills .pill{border:2px solid #1B1416;background:#FFFDF8;color:#1B1416}
+.pf-pills .pf-role{background:#B9B4F5}.pf-pills .pill.warn{background:#FFE08A}.pf-pills .pill.ok{background:#BFE8D3}.pf-pills .pill.bad{background:#F9B8B0}
+.pf-since{margin:0;color:#5A4D51;font-size:.92rem}
+.pf-stats{display:grid;grid-template-columns:repeat(3,1fr);border:2.5px solid #1B1416;border-radius:16px;overflow:hidden;background:#FFFDF8}
+.pf-stats>div{display:flex;flex-direction:column;align-items:center;text-align:center;padding:10px 4px}
+.pf-stats>div+div{border-inline-start:2.5px solid #1B1416}
+.pf-stats b{font-family:var(--f-display);font-size:1.9rem;line-height:1.1}
+.pf-stats small{color:#5A4D51}
+.pf-stats .w{background:#FFE08A}.pf-stats .b{background:#F9B8B0}
+.pf-mo{margin-top:2px}
+.pf-box{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border:2.5px solid #1B1416;border-radius:16px;background:#F3E8D2}
+.pf-l{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding-bottom:6px;border-bottom:1.5px dashed #1B1416}
+.pf-l b{direction:ltr;unicode-bidi:isolate;font-family:var(--f-display);font-size:1.1rem;white-space:nowrap}
+.pf-l.net{border:0;padding:4px 0 0;font-weight:700}
+.pf-l.net b{font-size:1.5rem;padding:2px 12px;border:2.5px solid #1B1416;border-radius:12px;background:#BFE8D3}
+.pf-act{display:grid;grid-template-columns:repeat(3,1fr);border-top:2.5px solid #1B1416;background:#F3E8D2}
+.pf-b{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px;min-height:64px;font-weight:700;font-size:.9rem;text-align:center;color:#1B1416;cursor:pointer}
+.pf-b+.pf-b{border-inline-start:2.5px solid #1B1416}
+.pf-b:active{background:#FFE08A}
+.pf-close{padding:12px 20px calc(14px + env(safe-area-inset-bottom,0px))}
+@media (max-width:420px){.pf-id .pf-ring{--rs:108px}.pf-wk{padding-top:52px}.pf-body h2{font-size:1.6rem}}
+.panel .list.pf-grid{display:grid;background:none;border:0;border-radius:0;padding:0;box-shadow:none}

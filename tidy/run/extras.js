@@ -109,11 +109,11 @@ function recDraw(){
 }
 
 /* ---------- تسجيل بنود مالية من الداشبورد (للمدير) ---------- */
-async function finOpen(preStaff){
+async function finOpen(preStaff,preType){
   const t=T(),{S,esc,openModal}=t;const P=window.ThrillsPay;if(!P)return;
   openModal('<div class="empty">بيحمّل...</div>');
   await P.ensure();
-  state.fin={type:'advance',staff:preStaff||''};finDraw();
+  state.fin={type:preType==='leave'?'leave':'advance',staff:preStaff||''};finDraw();
 }
 function finDraw(){
   const t=T(),{S,esc,openModal,dkey}=t,f=state.fin;if(!f)return;
@@ -346,7 +346,7 @@ document.addEventListener('click',async e=>{
     case 'swap-go':await swapGo();break;
     case 'my-rec':myRecord(t.S.me);break;
     case 'rec-month':myRecord(MS.id,b.dataset.m);break;
-    case 'fin-open':await finOpen();break;
+    case 'fin-open':await finOpen(b.dataset.id,b.dataset.type);break;
     case 'fin-type':if(state.fin){const keep=document.getElementById('fn-st');if(keep)state.fin.staff=keep.value;state.fin.type=b.dataset.k;finDraw()}break;
     case 'fin-save':await finSave();break;
     case 'best-set':await bestSet();break;
