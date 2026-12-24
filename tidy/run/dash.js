@@ -87,7 +87,7 @@ function metrics(branch){
     M.pay={locked:Pay.isLocked(month),rows,n:rows.length,noSalary:rows.filter(r=>!(r.salary>0)).length,
       net:sum(rows,r=>r.salary>0?r.net:0),base:sum(rows,r=>r.base),
       adv:-sum(rows,r=>r.adv),
-      ded:-sum(rows,r=>(r.late||0)+(r.absent||0)+(r.forgot||0)+(r.short||0)+(r.pen||0)+Math.min(0,r.cover||0)),
+      ded:-sum(rows,r=>(r.late||0)+(r.early||0)+(r.absent||0)+(r.forgot||0)+(r.short||0)+(r.pen||0)+Math.min(0,r.cover||0)),
       add:sum(rows,r=>(r.ot||0)+(r.bonus||0)+Math.max(0,r.cover||0)),
       late:-sum(rows,r=>r.late),absent:-sum(rows,r=>r.absent),salCents:sal};
     M.ok.pay=true;

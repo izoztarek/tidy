@@ -200,7 +200,7 @@ function detail(k){
         '<div class="sr" style="margin-top:8px"><span>الإجمالي</span><b class="num">'+c2(P.net)+' ج</b></div>'+(P.noSalary?'<small class="muted">'+P.noSalary+' موظف من غير مرتب مسجّل مش داخلين هنا.</small>':''):'<p class="muted">لسه بيحمّل…</p>';break;
     case 'adv':title='السلف (والأجل)';g=go('payroll','افتح كشف المرتبات');body=perEmp(r=>-(r.adv||0),'', '');break;
     case 'ded':title='الخصومات (من غير السلف)';g=go('payroll','افتح كشف المرتبات');
-      body=perEmp(r=>-((r.late||0)+(r.absent||0)+(r.forgot||0)+(r.short||0)+(r.pen||0)+Math.min(0,r.cover||0)),'', '<p class="muted" style="margin:0 0 6px">تأخير وغياب ونسيان انصراف وعجز كاشير وجزاءات.</p>');break;
+      body=perEmp(r=>-((r.late||0)+(r.early||0)+(r.absent||0)+(r.forgot||0)+(r.short||0)+(r.pen||0)+Math.min(0,r.cover||0)),'', '<p class="muted" style="margin:0 0 6px">تأخير وأيام ناقصة وغياب ونسيان انصراف وعجز كاشير وجزاءات.</p>');break;
     case 'add':title='إضافي ومكافآت';g=go('payroll','افتح كشف المرتبات');body=perEmp(r=>(r.ot||0)+(r.bonus||0)+Math.max(0,r.cover||0),'', '');break;
     case 'lateabs':title='تكلفة التأخير والغياب';g=go('payroll','افتح كشف المرتبات');
       body=P?'<p class="muted" style="margin:0 0 6px">نفس معادلة المرتبات بالظبط (مفيش معادلة تانية).</p>'+listH(P.rows.filter(r=>r.late||r.absent).sort((a,b)=>(a.late+a.absent)-(b.late+b.absent)).map(r=>row(E(r.name),c2(-(r.late+r.absent))+' ج','تأخير '+c2(-r.late)+' · غياب '+c2(-r.absent)+(r.cnt?' ('+r.cnt.late+' تأخير، '+r.cnt.absent+' غياب)':''))),'مفيش تأخير ولا غياب بتكلفة.'):'<p class="muted">لسه بيحمّل…</p>';break;

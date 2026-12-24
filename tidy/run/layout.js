@@ -14,7 +14,7 @@ function sum(cells){
     return '<div class="'+cls+'">'+inner+'</div>';
   }).join('')+'</div>';
 }
-/* primary: HTML الزرار الرئيسي. more: [{label,attrs,href,tone}] */
+/* primary: HTML الزرار الرئيسي. more: [{label,attrs,href,tone,keep}] · keep = القايمة تفضل مفتوحة (تأكيد بضغطتين) */
 function bar(key,primary,more,extra){
   const m=(more||[]).filter(Boolean);if(m.length)MORE[key]=m;
   return '<div class="lbar">'+primary+(extra||'')+(m.length?'<button type="button" class="btn sq lmore" data-lmore="'+E(key)+'" aria-label="المزيد">⋯</button>':'')+'</div>';
@@ -23,7 +23,7 @@ function openMore(key){
   const t=T(),ex=window.TidyU2&&window.TidyU2.more?window.TidyU2.more():[],m=(MORE[key]||[]).concat(ex);if(!t||!m.length)return;
   t.openModal('<div class="lmsheet"><h2>المزيد</h2><div class="list lml">'+m.map(x=>x.href?
     '<a class="btn lmi" href="'+E(x.href)+'" target="_blank" rel="noopener">'+E(x.label)+'</a>':
-    '<button type="button" class="btn lmi'+(x.tone?' '+x.tone:'')+'" data-lclose="1" '+x.attrs+'>'+E(x.label)+'</button>').join('')+'</div>'+
+    '<button type="button" class="btn lmi'+(x.tone?' '+x.tone:'')+'"'+(x.keep?'':' data-lclose="1"')+' '+x.attrs+'>'+E(x.label)+'</button>').join('')+'</div>'+
     '<div class="actions"><button class="btn" data-act="close">قفل</button></div></div>');
 }
 document.addEventListener('click',e=>{

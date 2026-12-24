@@ -18,7 +18,7 @@ function calc(r){
   const lt=pres.filter(x=>x.lateDays||x.lateWarn);
   const present=pres.length,absent=(r.cnt&&r.cnt.absent)||0,late=lt.length,lateMin=lt.reduce((a,x)=>a+(x.late||0),0);
   const rate=present+absent>0?Math.round(present/(present+absent)*100):null;
-  const ded=(r.late||0)+(r.absent||0)+(r.forgot||0)+(r.short||0)+(r.pen||0)+Math.min(0,r.cover||0);
+  const ded=(r.late||0)+(r.early||0)+(r.absent||0)+(r.forgot||0)+(r.short||0)+(r.pen||0)+Math.min(0,r.cover||0);
   const add=(r.ot||0)+(r.bonus||0)+Math.max(0,r.cover||0);
   return {present,absent,late,lateMin,rate,days,ded,add,adv:r.adv||0,base:r.base||0,net:r.net||0,salary:r.salary||0};
 }
