@@ -87,3 +87,22 @@ describe('T-01 اليوم الناقص', () => {
     assert.equal(day(run({ 1: [R(D(1), at(D(1), 9), at(D(1), 9, 10), { shiftStart: null, shiftId: null })] }), 1).short, 530);
   });
 });
+
+describe('T-10 شغل يوم الإجازة الأسبوعية', () => {
+  const o = { 6: [R(D(6), at(D(6), 9), at(D(6), 18))] };
+  test('بيستنى قرار ومفيش زيادة تلقائي', () => { const r = run(o); assert.equal(net(r), 9000); assert.equal(r.cnt.pend, 1); assert.equal(day(r, 6).offMin, 540); });
+  test('احسبه إضافي: بمعامل المحل نفسه', () => {
+    assert.equal(net(run(o, [{ type: 'off_ot', date: D(6) }])), 9300);
+    assert.equal(net(run(o, [{ type: 'off_ot', date: D(6) }], {}, { otRate: 1.5 })), 9450);
+  });
+  test('من غير زيادة: القرار بيتقفل', () => { const r = run(o, [{ type: 'off_ok', date: D(6) }]); assert.equal(net(r), 9000); assert.equal(r.cnt.pend, 0); });
+  test('يوم الإجازة ما بيتحسبش ناقص، ومفيش إضافي مرتين', () => {
+    const d = day(run({ 6: [R(D(6), at(D(6), 9), at(D(6), 11))] }), 6); assert.equal(d.short, undefined); assert.equal(d.offMin, 120);
+    assert.equal(day(run({ 6: [R(D(6), at(D(6), 9), at(D(6), 20))] }), 6).ot, 0);
+  });
+  test('إضافي متوافق عليه قبل كده لنفس اليوم بيتخصم من الساعات', () => {
+    const r = run(o, [{ type: 'ot', date: D(6), mins: 60 }, { type: 'off_ot', date: D(6) }]); assert.equal(net(r), 9300);
+  });
+  test('اشتغل يوم إجازته ونسي الانصراف: تحذير', () => assert.ok(run({ 6: [R(D(6), at(D(6), 9), null)] }).warns.some((w) => w.includes('إجازته'))));
+  test('يوم الإجازة اتبدّل ليوم شغل: مفيش قرار', () => assert.equal(run(o, [], { isOff: (s, k) => k !== D(6) && fromKey(k).getDay() === 5 }).cnt.pend, 0));
+});

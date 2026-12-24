@@ -32,7 +32,7 @@ function compute(st,pay,recs,items,cfg,month,env){
   const endK=(st.active===false||st.orphan)?mine.reduce((m,r)=>r.date>m?r.date:m,'0000-00-00'):null;
   const inBrk=k=>(st.breaks||[]).some(x=>x&&k>=x.a&&(!x.b||k<x.b));   // فترات إيقاف (موظف اتوقف ورجع)   // موظف اتشال: المرتب لحد آخر يوم حضر فيه، وبعده مفيش غياب
   const days=[],lines=[],warns=[],leaves=[],forgot=[],permAll=[];
-  const isOffDay=k=>env.isOff?env.isOff(st,k):st.dayOff===env.dow(k),tol=env.earlyTol==null?10:env.earlyTol;
+  const isOffDay=k=>env.isOff?env.isOff(st,k):st.dayOff===env.dow(k),tol=env.earlyTol==null?10:env.earlyTol,offNoOut=[];
   const L=(k,label,cents,date)=>{if(cents)lines.push({k,label,c:cents,date:date||null})};
   let k=from;
   while(k<=to){
@@ -56,9 +56,13 @@ function compute(st,pay,recs,items,cfg,month,env){
         const end=r0.inAt-off*60000+gap*60000+(env.hoursOf?env.hoursOf(r0):env.shiftHours)*3600e3,last=rs.filter(r=>r.outAt).sort((a,b)=>b.outAt-a.outAt)[0];
         if(last){const m=Math.floor((last.outAt-end)/60000);if(m>=cfg.otMin)row.ot=m}
       }
-      {   // قرار المدير: يوم ناقص عن الوردية. مفيش خصم غير لما المدير يختار
+      {   // قرارات المدير: يوم ناقص عن الوردية، أو شغل يوم الإجازة. مفيش خصم ولا زيادة غير لما المدير يختار
         const open=rs.some(r=>!r.outAt),worked=rs.reduce((a,r)=>a+(r.outAt?Math.max(0,(r.outAt-r.inAt)/60000):0),0),has=t=>its.some(i=>i.type===t&&i.date===k);
-        if(!isOffDay(k)&&!open){
+        if(isOffDay(k)){
+          const oi0=its.find(i=>i.type==='ot'&&i.date===k),m=Math.floor(worked-(oi0?n(oi0.mins):0));row.ot=0;
+          if(open){if(k<env.today)offNoOut.push(k)}
+          else if(m>0){row.offMin=m;row.offDec=has('off_ot')?'ot':has('off_ok')?'ok':'';if(row.offDec==='ot')L('ot','شغل يوم الإجازة '+hm(m),c100(m/60*hour*cfg.otRate),k)}
+        }else if(!open){
           let gap=0,hole=0;for(let i=0;i<rs.length-1;i++){const g=Math.max(0,(rs[i+1].inAt-rs[i].outAt)/60000);if(rs[i].earlyLeave&&rs[i].earlyLeave.perm)gap+=g;else hole+=g}
           const lastR=rs.slice().sort((a,b)=>b.outAt-a.outAt)[0],permOut=!!(lastR.earlyLeave&&lastR.earlyLeave.perm);   // استأذن ومرجعش: قواعد الاستئذان بس
           const end=(off!=null?r0.inAt-off*60000+hrs*3600e3:r0.inAt+hrs*3600e3)+gap*60000;
@@ -68,7 +72,7 @@ function compute(st,pay,recs,items,cfg,month,env){
             if(row.shortDec==='cut')L('early','ناقص '+hm(m)+' من الوردية',-Math.min(c100(m/60/hrs*day),Math.max(0,c100(day)-c100(dd*day))),k);
           }
         }
-        row.pend=row.short&&!row.shortDec?1:0;
+        row.pend=(row.short&&!row.shortDec?1:0)+(row.offMin&&!row.offDec?1:0);
       }
       const oi=its.find(i=>i.type==='ot'&&i.date===k);
       if(oi){row.otOk=n(oi.mins);L('ot','إضافي '+row.otOk+' د',c100(row.otOk/60*hour*cfg.otRate),k)}
@@ -86,6 +90,7 @@ function compute(st,pay,recs,items,cfg,month,env){
   }
   const pend=days.filter(d=>d.pend).length;
   if(pend)warns.push('أيام مستنية قرارك: '+pend+'. المرتب محسوب كأنها كاملة ومن غير زيادة');
+  if(offNoOut.length)warns.push('اشتغل يوم إجازته ونسي الانصراف: '+offNoOut.map(d=>d.slice(8)).join('، ')+'. سجّل الانصراف عشان الساعات تتحسب');
   forgot.forEach((d,i)=>{if(i>=cfg.forgotFree)L('forgot','نسيان انصراف رقم '+(i+1)+' (بعد '+cfg.forgotFree+' تحذيرات)',-c100(cfg.forgotDays*day),d)});
   permAll.forEach((q,i)=>{   // الاستئذان: عدد مسموح في الشهر، وأكتر منه أو المرفوض بيتحوّل لجزاء بالمقدار اللي المدير محدده (صفر = علامة بس)
     const extra=i>=cfg.permFree&&!q.ok;
@@ -243,6 +248,7 @@ function openDetail(id){
       if(d.status==='absent')b.push(['leave','إجازة بإذن'],['absent_ok','إعفاء']);
       if(d.lateDays&&!d.lateWaived&&!d.lateCover)b.push(['late_ok','إعفاء'],['cover','اتغطّى مكانه']);
       if(d.short&&!d.shortDec)b.push(['short','اخصم الناقص'],['short_ok',d.lateDays?'اعفيه من الناقص':'اعفيه']);
+      if(d.offMin&&!d.offDec)b.push(['off_ot','احسبه إضافي'],['off_ok','من غير زيادة']);
       if(d.ot&&!d.otOk)b.push(['ot','اعتمد '+d.ot+' د']);
       if(d.otOk)b.push(['unot','إلغاء الإضافي']);
       return b.map(x=>'<button class="btn sm" data-pa="day" data-d="'+d.k+'" data-t="'+x[0]+'" data-m="'+(d.ot||0)+'">'+x[1]+'</button>').join(' ');
@@ -250,15 +256,15 @@ function openDetail(id){
     const det=d=>{
       const a=[];
       if(d.status==='present'){if(d.late>0)a.push('وصل متأخر '+d.late+' د'+(d.lateWaived?' (معفى)':d.lateCover?' (اتغطّى)':''));else a.push('في الميعاد');
-        if(d.early)a.push(d.early.perm?'استأذن ومرجعش (انصرف بدري)':'انصرف بدري وبلّغ '+d.early.to);if(d.perm&&d.permBack)a.push('استأذن ورجع كمّل'+(d.permNo?' (الاستئذان اترفض)':''));if(d.short)a.push('ناقص '+hm(d.short)+' من الوردية'+(d.shortDec==='cut'?' (اتخصم)':d.shortDec==='ok'?' (معفى)':''));if(d.forgot)a.push('نسي الانصراف');if(d.ot)a.push('زيادة '+d.ot+' د'+(d.otOk?' (معتمد)':''))}
+        if(d.early)a.push(d.early.perm?'استأذن ومرجعش (انصرف بدري)':'انصرف بدري وبلّغ '+d.early.to);if(d.perm&&d.permBack)a.push('استأذن ورجع كمّل'+(d.permNo?' (الاستئذان اترفض)':''));if(d.short)a.push('ناقص '+hm(d.short)+' من الوردية'+(d.shortDec==='cut'?' (اتخصم)':d.shortDec==='ok'?' (معفى)':''));if(d.offMin)a.push('اشتغل يوم إجازته '+hm(d.offMin)+(d.offDec==='ot'?' (إضافي)':d.offDec==='ok'?' (من غير زيادة)':''));if(d.forgot)a.push('نسي الانصراف');if(d.ot)a.push('زيادة '+d.ot+' د'+(d.otOk?' (معتمد)':''))}
       return a.join(' · ');
     };
-    const vis=r.days.filter(d=>d.status!=='future'&&d.status!=='before'&&(d.status!=='present'||d.late>0||d.ot||d.forgot||d.early||d.permNo||d.short));
+    const vis=r.days.filter(d=>d.status!=='future'&&d.status!=='before'&&(d.status!=='present'||d.late>0||d.ot||d.forgot||d.early||d.permNo||d.short||d.offMin));
     const otp=vis.filter(d=>d.ot&&!d.otOk);
     table='<h3>الأيام اللي محتاجة نظرة <small class="muted">('+vis.length+')</small></h3>'+(otp.length>1?'<div class="actions"><button class="btn sm pri" data-pa="otall">اعتمد كل الإضافي ('+otp.length+' أيام)</button></div>':'')+(vis.length?'<div class="dlist">'+vis.map(d=>'<div class="dday"><div class="dh"><b>'+esc(d.k.slice(8))+'/'+esc(d.k.slice(5,7))+'</b><span class="dst dst-'+esc(d.status)+'">'+esc(ST[d.status]||'')+'</span></div>'+(det(d)?'<div class="dnote">'+esc(det(d))+'</div>':'')+'<div class="dact">'+act(d)+'</div></div>').join('')+'</div>':'<div class="muted">كل الأيام تمام.</div>');
   }
   const its=P.items.filter(i=>i.month===P.month&&(i.staffId===id||i.coverId===id||i.lateId===id)).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
-  const TL={credit:'أجل',advance:'سلفة',shortage:'عجز كاشير',bonus:'مكافأة',penalty:'جزاء',leave:'إجازة بإذن',absent_ok:'إعفاء غياب',late_ok:'إعفاء تأخير',short:'خصم يوم ناقص',short_ok:'إعفاء يوم ناقص',ot:'إضافي',cover:'تغطية'};
+  const TL={credit:'أجل',advance:'سلفة',shortage:'عجز كاشير',bonus:'مكافأة',penalty:'جزاء',leave:'إجازة بإذن',absent_ok:'إعفاء غياب',late_ok:'إعفاء تأخير',short:'خصم يوم ناقص',short_ok:'إعفاء يوم ناقص',off_ot:'شغل يوم إجازة: إضافي',off_ok:'شغل يوم إجازة: من غير زيادة',ot:'إضافي',cover:'تغطية'};
   const itemsHTML=its.length&&!locked?'<h3>اللي اتسجّل</h3><div class="list">'+its.map(i=>'<div class="fr"><b>'+esc(TL[i.type]||i.type)+(i.date?' <small class="muted">'+esc(i.date.slice(5))+'</small>':'')+'</b><span>'+(i.amount?nf(i.amount):i.mins?i.mins+' د':i.hours?i.hours+' س':'')+(i.note?' · '+esc(i.note):'')+'</span><button class="btn sm bad" data-pa="delitem" data-id="'+esc(i.id)+'">شيل</button></div>').join('')+'</div>':'';
   const adds=locked?'':'<div class="actions"><button class="btn sm" data-pa="add" data-t="advance">+ سلفة</button><button class="btn sm" data-pa="add" data-t="shortage">+ عجز كاشير</button><button class="btn sm" data-pa="add" data-t="bonus">+ مكافأة</button><button class="btn sm" data-pa="add" data-t="penalty">+ جزاء</button><button class="btn sm" data-pa="add" data-t="leave">+ إجازة بإذن</button><button class="btn sm" data-pa="add" data-t="ot">+ إضافي</button></div>';
   const snap=P.months[P.month],paid=snap&&snap.paid&&snap.paid[id];
