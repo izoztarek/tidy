@@ -18,6 +18,7 @@ const dayTxt=k=>new Date(k+'T12:00:00').toLocaleDateString(window.TLOC,{weekday:
 const DRAW='مسحوبات الشركاء';
 const CATS=['خامات ومشتريات','مصنع','إيجار','كهرباء ومياه وغاز','صيانة','نظافة وأدوات','تسويق','مواصلات ونقل','أخرى'];
 const FROM={drawer:'من الدرج',owner:'شريك دفع من جيبه',bank:'من البنك / انستاباي',credit:'آجل (لسه متدفعش)'};
+const LEFT='الفاضل بعد المصروفات',LEFTN='المشتريات محسوبة كلها، حتى اللي لسه في المخزن';   // مش ربح: المخزون اللي في الرف مش مخصوم من المشتريات
 const A={month:'',cl:[],ex:[],cfg:{},ok:{c:false,e:false,g:false},unsubs:[],uid:null,subMonth:'',cat:'all',sal:null,salBusy:false,xform:null,lastCat:'أخرى',lastFrom:'drawer'};
 
 /* ---------- data ---------- */
@@ -92,10 +93,10 @@ if(window.TidyChart){
     if(p.sales!=null)flow.push({l:'المبيعات',v:p.sales,c:PL.mint});
     flow.push({l:'المصروفات',v:p.exTotal,c:PL.coral});
     if(p.sal!=null)flow.push({l:'مرتبات الموظفين',v:p.sal,c:PL.lav});
-    if(p.profit!=null)flow.push({l:p.profit<0?'خسارة':'صافي الربح',v:Math.abs(p.profit),c:p.profit<0?PL.coral:PL.yellow});
+    if(p.profit!=null)flow.push({l:p.profit<0?'الناقص بعد المصروفات':LEFT,v:Math.abs(p.profit),c:p.profit<0?PL.coral:PL.yellow});
     const cost=cats.map(c=>({l:c,v:p.byCat[c]}));if(p.sal)cost.push({l:'مرتبات الموظفين',v:p.sal});
-    return {title:'الأرباح · '+fmtMonth(A.month),sub:p.profit==null?'اكتب مبيعات الشهر عشان يتحسب الربح':(p.profit<0?'الشهر ده خسارة '+money(Math.abs(p.profit)):'صافي الربح '+money(p.profit)),shop:(T().S.cfg&&T().S.cfg.shopName)||'',file:'pnl-'+A.month,kinds:[
-      {id:'flow',label:'المبيعات والتكلفة',type:'hbar',data:flow,fmt:fm,note:'الشرايط كلها بالقيمة المطلقة.'},
+    return {title:'ملخص الشهر · '+fmtMonth(A.month),sub:p.profit==null?'اكتب مبيعات الشهر عشان يتحسب الفاضل':(p.profit<0?'الناقص بعد المصروفات '+money(Math.abs(p.profit)):LEFT+' '+money(p.profit)),shop:(T().S.cfg&&T().S.cfg.shopName)||'',file:'pnl-'+A.month,kinds:[
+      {id:'flow',label:'المبيعات والتكلفة',type:'hbar',data:flow,fmt:fm,note:'الشرايط كلها بالقيمة المطلقة. '+LEFTN+'.'},
       {id:'cost',label:'التكلفة بالتفصيل',type:'donut',total:fm(p.cost!=null?p.cost:p.exTotal),totalLabel:'إجمالي التكلفة',data:cost.slice(0,8),fmt:fm}
     ]};
   });
@@ -109,7 +110,7 @@ function xForm(id){
     '<label class="f">إيه المصروف؟<input class="inp" id="xf-note" maxlength="150" value="'+esc(d.note||'')+'" placeholder="مثال: تنظيف زجاج"></label>'+
     '<label class="f">المبلغ (ج)<input class="inp num" id="xf-amt" type="number" inputmode="decimal" min="0" step="any" value="'+esc(d.amount)+'"></label>'+
     '<label class="f">التاريخ<input class="inp" id="xf-date" type="date" value="'+esc(d.date)+'"></label>'+
-    '<label class="f">النوع<select class="inp" id="xf-cat">'+cats.map(c=>'<option'+(d.cat===c?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select><small>"'+DRAW+'" مش بتتحسب مصروف في الأرباح.</small></label>'+
+    '<label class="f">النوع<select class="inp" id="xf-cat">'+cats.map(c=>'<option'+(d.cat===c?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select><small>"'+DRAW+'" مش بتتحسب مصروف في ملخص الشهر.</small></label>'+
     brSel('xf-br',d.branch||(brs()[0]||{}).id)+
     '<details class="adv"><summary>تفاصيل تانية (اختياري)</summary>'+
     '<label class="f">المورّد / اللي اشتريت منه<input class="inp" id="xf-sup" maxlength="60" value="'+esc(d.supplier||'')+'"></label>'+
@@ -145,9 +146,6 @@ async function saveQuick(){
 }
 
 /* ---------- ملخص الشهر ---------- */
-function partners(){
-  const S=T().S;return Math.max(1,Math.round(n(A.cfg.partners))||((Array.isArray(S.cfg&&S.cfg.owners)&&S.cfg.owners.length)||3));
-}
 function salesBrOf(){const o=A.cfg.salesBr&&A.cfg.salesBr[A.month]||{};const m={};let sum=0;brs().forEach(b=>{const v=r2(n(o[b.id]));m[b.id]=v;sum+=v});return {m,sum:r2(sum)}}
 /* نفس منطق المبيعات بس من غير ما يعتمد على حالة التبويب (للرئيسية): cfg=acfg/main, cl=إقفالات الشهر */
 function salesCalc(cfg,cl,month){
@@ -177,9 +175,8 @@ function loadSal(){
 }
 function tabPnl(){
   const t=T(),{esc}=t;loadSal();
-  const p=pnl(),k=partners(),cats=Object.keys(p.byCat).sort((a,b)=>p.byCat[b]-p.byCat[a]);
+  const p=pnl(),cats=Object.keys(p.byCat).sort((a,b)=>p.byCat[b]-p.byCat[a]);
   const row=(l,v,cls)=>'<div class="sr'+(cls?' '+cls:'')+'"><span>'+l+'</span><b class="num">'+v+'</b></div>';
-  const share=p.profit==null?null:r2(p.profit/k);
   const pc=v=>p.sales?' <small class="muted">'+Math.round(v/p.sales*100)+'٪</small>':'';
   const salesVal=A.cfg.sales&&A.cfg.sales[A.month]!=null?A.cfg.sales[A.month]:'';
   return monthBar()+(window.TidyChart&&(p.exTotal>0||p.sales>0)?TidyChart.btn('pnl'):'')+
@@ -187,10 +184,9 @@ function tabPnl(){
     '<section class="sum"><h3>المصروفات</h3>'+(cats.map(c=>row(esc(c),money(p.byCat[c])+pc(p.byCat[c]))).join('')||'<div class="muted">مفيش مصروفات متسجّلة</div>')+
     row('إجمالي المصروفات',money(p.exTotal),'big')+row('مرتبات الموظفين'+(A.sal&&A.sal.res&&A.sal.res.locked?'':' <small class="muted">(تقديري لحد ما الشهر يتقفل)</small>'),p.sal==null?'...':money(p.sal)+pc(p.sal))+
     row('إجمالي التكلفة',p.cost==null?'...':money(p.cost),'big')+'</section>'+
-    '<section class="sum"><h3>صافي الربح</h3>'+(p.profit==null?'<div class="muted">'+(p.sales==null?'اكتب مبيعات الشهر فوق عشان يتحسب الربح.':'بيتحسب...')+'</div>':
-      (p.profit<0?'<div class="fnote" style="background:var(--bad-bg,#fbe3df);color:var(--bad,#a33)">الشهر ده خسارة. المصروفات والمرتبات أكبر من المبيعات.</div>':'')+row('المبيعات − المصروفات − المرتبات',money(p.profit),'big')+(p.sales?row('هامش الربح',Math.round(p.profit/p.sales*100)+'٪')+row('المصروفات من المبيعات',Math.round(p.exTotal/p.sales*100)+'٪')+row('المرتبات من المبيعات',p.sal==null?'...':Math.round(p.sal/p.sales*100)+'٪'):'')+row('متوسط الربح في اليوم',money(r2(p.profit/dim(A.month))))+row('نصيب كل شريك (÷ '+k+')',money(share))+
-      (p.draws?row('اتسحب فعلاً (شركا)',money(p.draws))+row('الباقي للتوزيع لكل شريك',money(r2(share-p.draws/k))):''))+
-    '<label class="f" style="max-width:200px">عدد الشركاء<input class="inp num" type="number" min="1" max="20" data-acfg="partners" value="'+k+'"></label></section>'+
+    '<section class="sum"><h3>'+LEFT+'</h3><small class="muted">'+LEFTN+'.</small>'+(p.profit==null?'<div class="muted">'+(p.sales==null?'اكتب مبيعات الشهر فوق عشان يتحسب الفاضل.':'بيتحسب...')+'</div>':
+      (p.profit<0?'<div class="fnote" style="background:var(--bad-bg,#fbe3df);color:var(--bad,#a33)">المصروفات والمرتبات أكبر من المبيعات الشهر ده.</div>':'')+row('المبيعات − المصروفات − المرتبات',money(p.profit),'big')+(p.sales?row('الفاضل من المبيعات',Math.round(p.profit/p.sales*100)+'٪')+row('المصروفات من المبيعات',Math.round(p.exTotal/p.sales*100)+'٪')+row('المرتبات من المبيعات',p.sal==null?'...':Math.round(p.sal/p.sales*100)+'٪'):'')+row('متوسط الفاضل في اليوم',money(r2(p.profit/dim(A.month))))+
+      (p.draws?row('اتسحب فعلاً (شركا)',money(p.draws)):''))+'</section>'+
     '<small class="muted">تكلفة الخامات هنا = المشتريات المسجّلة في المصروفات.</small>'+
     '<div class="actions"><button class="btn" data-aa="csv">تصدير Excel</button></div>';
 }
@@ -200,9 +196,9 @@ function saveCsv(name,data){
   catch(e){T().toast('مقدرتش أنزّل الملف')}
 }
 function csv(){
-  const p=pnl(),k=partners(),out=[['البند','القيمة'],['مبيعات الشهر',p.sales==null?'':p.sales]];
+  const p=pnl(),out=[['البند','القيمة'],['مبيعات الشهر',p.sales==null?'':p.sales]];
   Object.keys(p.byCat).forEach(c=>out.push(['مصروف: '+c,p.byCat[c]]));
-  out.push(['إجمالي المصروفات',p.exTotal],['مرتبات',p.sal==null?'':p.sal],['إجمالي التكلفة',p.cost==null?'':p.cost],['صافي الربح',p.profit==null?'':p.profit],['عدد الشركاء',k],['نصيب الشريك',p.profit==null?'':r2(p.profit/k)],['مسحوبات الشركاء',p.draws]);
+  out.push(['إجمالي المصروفات',p.exTotal],['مرتبات',p.sal==null?'':p.sal],['إجمالي التكلفة',p.cost==null?'':p.cost],[LEFT,p.profit==null?'':p.profit],['ملحوظة',LEFTN],['مسحوبات الشركاء',p.draws]);
   out.push([],['المصروفات'],['التاريخ','البند','النوع','المبلغ','المورّد','اتدفع','الفرع']);
   A.ex.slice().sort((a,b)=>a.date<b.date?-1:1).forEach(x=>out.push([x.date,x.note||'',x.cat,x.amount,x.supplier||'',FROM[x.from]||x.from,brName(x.branch)]));
   saveCsv('tidy-accounts-'+A.month+'.csv',out);
@@ -232,7 +228,7 @@ function tabAcc(){
     rows.map(r=>'<tr><td>'+esc(r.name)+'</td><td class="num">'+nf(r.sales)+'</td><td class="num">'+nf(r.exp)+'</td><td class="num '+(r.net<0?'neg':'')+'">'+sgn(r.net)+'</td></tr>').join('')+'</tbody></table></div><small class="muted">المرتبات مش موزّعة على الفروع، فبتظهر في الإجمالي بس.</small></section>':'';
   return monthBar()+
     '<details class="tip"><summary>معلومة عن الصفحة</summary><p>تقرير جاهز تديه للمحاسب: كل الأرقام بتتجمّع من المصروفات والمرتبات والمبيعات المسجّلة.</p></details>'+inputs+
-    '<section class="sum"><h3>الخلاصة</h3>'+row('المبيعات',p.sales==null?'—':money(p.sales))+row('المصروفات',money(p.exTotal))+row('المرتبات',p.sal==null?'...':money(p.sal))+row('صافي الربح',p.profit==null?'—':money(p.profit),'big')+(d.credit?row('مصروفات آجلة لسه متدفعتش',money(d.credit)):'')+(p.draws?row('مسحوبات الشركاء',money(p.draws)):'')+'</section>'+
+    '<section class="sum"><h3>الخلاصة</h3>'+row('المبيعات',p.sales==null?'—':money(p.sales))+row('المصروفات',money(p.exTotal))+row('المرتبات',p.sal==null?'...':money(p.sal))+row(LEFT,p.profit==null?'—':money(p.profit),'big')+'<small class="muted">'+LEFTN+'.</small>'+(d.credit?row('مصروفات آجلة لسه متدفعتش',money(d.credit)):'')+(p.draws?row('مسحوبات الشركاء',money(p.draws)):'')+'</section>'+
     cmp+
     '<section class="sum"><h3>المصروفات حسب النوع</h3>'+(cats.map(c=>row(esc(c),money(p.byCat[c])+pc(p.byCat[c]))).join('')||'<div class="muted">مفيش مصروفات</div>')+'</section>'+
     '<section class="sum"><h3>اتدفعت إزاي</h3>'+(Object.keys(d.pay).map(k=>row(esc(FROM[k]||k),money(d.pay[k]))).join('')||'<div class="muted">—</div>')+'</section>'+
@@ -243,7 +239,7 @@ function printReport(){
   const shop=(S.cfg&&S.cfg.shopName)||'المحل';
   const tb=(h,r)=>'<table><thead><tr>'+h.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+r.map(c=>'<tr>'+c.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
   const body='<h1>'+esc(shop)+' — تقرير '+esc(fmtMonth(A.month))+'</h1>'+
-    '<h2>الخلاصة</h2>'+tb(['البند','القيمة'],[['المبيعات',p.sales==null?'—':money(p.sales)],['المصروفات',money(p.exTotal)],['المرتبات',p.sal==null?'—':money(p.sal)],['صافي الربح',p.profit==null?'—':money(p.profit)],['مسحوبات الشركاء',money(p.draws)],['مصروفات آجلة',money(d.credit)]])+
+    '<h2>الخلاصة</h2>'+tb(['البند','القيمة'],[['المبيعات',p.sales==null?'—':money(p.sales)],['المصروفات',money(p.exTotal)],['المرتبات',p.sal==null?'—':money(p.sal)],[LEFT,p.profit==null?'—':money(p.profit)],['ملحوظة',LEFTN],['مسحوبات الشركاء',money(p.draws)],['مصروفات آجلة',money(d.credit)]])+
     (rows.length>1?'<h2>مقارنة الفروع</h2>'+tb(['الفرع','المبيعات','المصروفات','الصافي قبل المرتبات'],rows.map(r=>[r.name,nf(r.sales),nf(r.exp),sgn(r.net)])):'')+
     '<h2>المصروفات حسب النوع</h2>'+tb(['النوع','المبلغ'],Object.keys(p.byCat).sort((a,b)=>p.byCat[b]-p.byCat[a]).map(c=>[c,money(p.byCat[c])]))+
     '<h2>تفاصيل المصروفات</h2>'+tb(['التاريخ','البند','النوع','الفرع','المبلغ','اتدفع'],A.ex.slice().sort((a,b)=>a.date<b.date?-1:1).map(x=>[x.date,x.note||'',x.cat,brName(x.branch),nf(n(x.amount)),FROM[x.from]||x.from||'']));
@@ -252,7 +248,7 @@ function printReport(){
   w.document.close();w.focus();setTimeout(()=>{try{w.print()}catch(e){}},300);
 }
 function accCsv(){
-  const d=accData(),p=d.p,rows=accRows(d),out=[['تقرير '+fmtMonth(A.month)],['المبيعات',p.sales==null?'':p.sales],['المصروفات',p.exTotal],['المرتبات',p.sal==null?'':p.sal],['صافي الربح',p.profit==null?'':p.profit],['مصروفات آجلة',d.credit],['مسحوبات الشركاء',p.draws],[]];
+  const d=accData(),p=d.p,rows=accRows(d),out=[['تقرير '+fmtMonth(A.month)],['المبيعات',p.sales==null?'':p.sales],['المصروفات',p.exTotal],['المرتبات',p.sal==null?'':p.sal],[LEFT,p.profit==null?'':p.profit],['ملحوظة',LEFTN],['مصروفات آجلة',d.credit],['مسحوبات الشركاء',p.draws],[]];
   if(rows.length>1){out.push(['مقارنة الفروع'],['الفرع','المبيعات','المصروفات','الصافي قبل المرتبات']);rows.forEach(r=>out.push([r.name,r.sales,r.exp,r.net]));out.push([])}
   out.push(['تفاصيل المصروفات'],['التاريخ','البند','النوع','الفرع','المبلغ','المورّد','اتدفع']);
   A.ex.slice().sort((a,b)=>a.date<b.date?-1:1).forEach(x=>out.push([x.date,x.note||'',x.cat,brName(x.branch),x.amount,x.supplier||'',FROM[x.from]||x.from||'']));
@@ -283,8 +279,7 @@ document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.tar
 document.addEventListener('change',async e=>{
   const x=e.target;if(!x||!x.dataset||!x.dataset.acfg)return;
   const t=T(),{S,wr,toast}=t;const k=x.dataset.acfg;let doc;
-  if(k==='partners')doc={partners:Math.max(1,Math.min(20,Math.round(n(x.value))||1))};
-  else if(k.indexOf('salesBr:')===0){doc={salesBr:{[A.month]:{[k.slice(8)]:r2(n(x.value))}}}}
+  if(k.indexOf('salesBr:')===0){doc={salesBr:{[A.month]:{[k.slice(8)]:r2(n(x.value))}}}}
   else if(k==='sales'){const raw=String(x.value).trim();doc={sales:{[A.month]:raw===''?firebase.firestore.FieldValue.delete():r2(n(raw))}}}
   else doc={[k]:x.value};
   x.blur();

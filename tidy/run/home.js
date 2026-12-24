@@ -119,13 +119,13 @@ function monthSec(M,D){
   else{const W=M&&M.waste,V=window.ThrillsStock&&window.ThrillsStock.homeVals?window.ThrillsStock.homeVals():null;
     cards.push(W?kc({cls:'yy',k:'waste',l:'الهالك والمنتهي',v:j(W.cur.v)+' ج',sub:V&&V.expVal>0?'منتهي على الرف: '+j(V.expVal)+' ج':'',ar:arrow(Math.round(W.cur.v),Math.round(W.prev.v),false,' ج')}):loadKc('الهالك والمنتهي'))}
   /* صافي الربح: بيظهر بس لو مبيعات الشهر متسجّلة، وغير كده زرار يودّي لمكان تسجيلها */
-  if(PN&&PN.profit!=null)cards.push(kc({cls:PN.profit<0?'p':'m',k:'profit',l:'صافي الربح',v:j(PN.profit)+' ج',sub:'مبيعات − مصروفات − مرتبات'+(P&&!P.locked?' (تقديري)':'')+(H.b!=='all'?' · للمحل كله':'')}));
-  else if(PN&&PN.sales==null)cards.push('<div class="dh-c dh-cta"><b>صافي الربح</b><span class="lb">دخّل مبيعات الشهر عشان تشوف الربح الحقيقي.</span><button type="button" class="btn sm pri" data-act="tab" data-t="pnl">دخّل المبيعات</button></div>');
-  else cards.push(loadKc('صافي الربح'));
+  if(PN&&PN.profit!=null)cards.push(kc({cls:PN.profit<0?'p':'m',k:'profit',l:'الفاضل بعد المصروفات',v:j(PN.profit)+' ج',sub:'المشتريات محسوبة كلها، حتى اللي لسه في المخزن'+(P&&!P.locked?' (تقديري)':'')+(H.b!=='all'?' · للمحل كله':'')}));
+  else if(PN&&PN.sales==null)cards.push('<div class="dh-c dh-cta"><b>الفاضل بعد المصروفات</b><span class="lb">دخّل مبيعات الشهر عشان تعرف فاضلك كام.</span><button type="button" class="btn sm pri" data-act="tab" data-t="pnl">دخّل المبيعات</button></div>');
+  else cards.push(loadKc('الفاضل بعد المصروفات'));
   return '<section class="dh-s"><h3 class="dh-h">الشهر لحد دلوقتي</h3>'+hero+'<div class="dh-g dh-gm">'+cards.join('')+'</div>'+
     (st.err&&!(M&&M.pay)?'<div class="fnote">مقدرتش أحمّل أرقام الشهر. <button class="btn sm" data-hm="retry">جرّب تاني</button></div>':'')+
     (M&&P&&P.noSalary?'<div class="dh-note">'+P.noSalary+' موظف من غير مرتب مسجّل: مش داخلين في الأرقام دي. حدد مرتبهم من إعدادات المرتبات.</div>':'')+
-    (H.b!=='all'?'<div class="dh-note">الفلتر على فرع واحد: المرتبات والمصروفات والحضور للفرع ده بس. الربح والمخزون للمحل كله.</div>':'')+'</section>';
+    (H.b!=='all'?'<div class="dh-note">الفلتر على فرع واحد: المرتبات والمصروفات والحضور للفرع ده بس. الفاضل والمخزون للمحل كله.</div>':'')+'</section>';
 }
 function weekSec(M){
   const t=T(),W=M&&M.week;
@@ -217,8 +217,8 @@ function detail(k){
         '<h4 style="margin:10px 0 4px">اللي اتهدر الشهر ده</h4>'+listH(Object.keys(by).sort((a,b)=>by[b]-by[a]).slice(0,8).map(n=>row(E(n),j(by[n])+' ج')),'مفيش هدر متسجّل الشهر ده.');
       if(k==='waste'){const ex=stk.exList().filter(x=>x.d<0);body+='<h4 style="margin:10px 0 4px">منتهي على الرف دلوقتي</h4>'+listH(ex.slice(0,8).map(x=>row(E(x.b.name),j(stk.wasteValue([{ingId:x.b.ingId,qty:x.b.qtyLeft}]).v)+' ج','منتهية من '+nf(-x.d)+' يوم')),'مفيش.')}
       if(W.cur.noPrice||W.prev.noPrice)body+='<div class="fnote">فيه خامات من غير سعر: قيمتها بتتحسب صفر. سعّرها من "الخامات".</div>';break}
-    case 'profit':title='صافي الربح';g=go('pnl','افتح ملخص الشهر');{const p=M&&M.pnl;
-      body=p&&p.profit!=null?'<div class="sr"><span>المبيعات</span><b class="num">'+j(p.sales)+' ج</b></div><div class="sr"><span>المصروفات</span><b class="num">'+j(p.exTotal)+' ج</b></div><div class="sr"><span>المرتبات'+(P&&!P.locked?' (تقديري)':'')+'</span><b class="num">'+j(p.sal)+' ج</b></div><div class="sr"><b>الصافي</b><b class="num">'+j(p.profit)+' ج</b></div>':'<p class="muted">لسه بيحمّل…</p>'}break;
+    case 'profit':title='الفاضل بعد المصروفات';g=go('pnl','افتح ملخص الشهر');{const p=M&&M.pnl;
+      body=p&&p.profit!=null?'<div class="sr"><span>المبيعات</span><b class="num">'+j(p.sales)+' ج</b></div><div class="sr"><span>المصروفات</span><b class="num">'+j(p.exTotal)+' ج</b></div><div class="sr"><span>المرتبات'+(P&&!P.locked?' (تقديري)':'')+'</span><b class="num">'+j(p.sal)+' ج</b></div><div class="sr"><b>الفاضل</b><b class="num">'+j(p.profit)+' ج</b></div><small class="muted">المشتريات محسوبة كلها، حتى اللي لسه في المخزن.</small>':'<p class="muted">لسه بيحمّل…</p>'}break;
     case 'latemin':{title='متأخرين النهارده';const rs=t.dayRows(S.today,H.b).rows.filter(x=>x.rs[0]&&x.rs[0].lateMin>0&&!x.st.orphan);
       body=listH(rs.map(x=>row(E(x.st.name),'<span class="pill warn">'+E(t.fmtDur(x.rs[0].lateMin))+'</span>')),'مفيش حد متأخر.');g=go('today','افتح اليوم');break}
     case 'perm':{title='مستأذنين النهارده';const rs=t.dayRows(S.today,H.b).rows.filter(x=>x.rs.some(r=>r.earlyLeave&&r.earlyLeave.perm));
