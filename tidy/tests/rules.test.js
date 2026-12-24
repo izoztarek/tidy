@@ -666,3 +666,45 @@ describe('8) صاحب المحل يعدّل بياناته الشخصية', () =
     await no(user('me1').doc('tenants/me1').delete());
   });
 });
+
+// T-05: بعد نهاية الفترة المالك يقرا وينزّل بياناته 30 يوم، من غير كتابة. بعدها بيقفل
+describe('T-05 تنزيل البيانات بعد نهاية الاشتراك', () => {
+  const FT = (d) => firebase.firestore.Timestamp.fromMillis(Date.now() - d * DAY);
+  const COLS = ['pay', 'payitems', 'paycfg', 'paymonths', 'expenses', 'attendance', 'ingredients', 'inv_batches', 'inv_moves', 'inv_counts', 'inv_cfg', 'purchase_orders'];
+  const tenant = async (over) => env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await db.doc('tenants/X').set({ name: 'منتهي', plan: 'Pro', status: 'trial', ...over });
+    await db.doc('tenants/X/members/ownerX').set({ role: 'owner', email: 'ownerX@x.com' });
+    await db.doc('tenants/X/members/mgrX').set({ role: 'manager', email: 'mgrX@x.com' });
+    await db.doc('tenants/X/dauth/devuidX').set({ dev: 'd', secret: 's' });
+    for (const c of COLS) await db.doc(`tenants/X/${c}/d1`).set({ a: 1 });
+  });
+  const cases = [
+    ['تجربة خلصت من 29 يوم', { trialStart: FT(43) }, true],
+    ['تجربة خلصت من 31 يوم', { trialStart: FT(45) }, false],
+    ['تجربة بنهاية متعدّلة من 10 أيام', { trialStart: FT(90), trialEnds: Date.now() - 10 * DAY }, true],
+    ['اشتراك خلص من 29 يوم', { status: 'active', nextBilling: Date.now() - 29 * DAY, trialStart: FT(300) }, true],
+    ['اشتراك خلص من 31 يوم', { status: 'active', nextBilling: Date.now() - 31 * DAY, trialStart: FT(300) }, false],
+    ['ملغي وفترته خلصت من 5 أيام', { status: 'cancelled', nextBilling: Date.now() - 5 * DAY }, true],
+    ['موقوف من المنصة', { status: 'suspended', nextBilling: Date.now() - 5 * DAY }, false],
+  ];
+  for (const [name, t, allowed] of cases) {
+    test(name + (allowed ? ': المالك بيقرا كل القوايم' : ': المرتبات مقفولة'), async () => {
+      await tenant(t); const db = user('ownerX').doc('tenants/X');
+      if (allowed) for (const c of COLS) await ok(db.collection(c).get());
+      else for (const c of ['pay', 'payitems', 'paymonths', 'expenses', 'inv_moves', 'purchase_orders']) await no(db.collection(c).get());
+    });
+  }
+  test('جوه الـ 30 يوم: مفيش كتابة للمالك', async () => {
+    await tenant({ trialStart: FT(30) }); const db = user('ownerX').doc('tenants/X');
+    for (const c of ['pay', 'payitems', 'paymonths', 'expenses', 'attendance', 'ingredients', 'inv_batches', 'purchase_orders']) await no(db.collection(c).doc('new').set({ a: 1 }));
+    await no(db.collection('pay').doc('d1').delete());
+  });
+  test('المدير والتابلت ومحل تاني: مفيش مرتبات ولا مصروفات', async () => {
+    await tenant({ trialStart: FT(30) });
+    for (const u of [user('mgrX'), devCtx('X'), user('ownerA'), anon()]) for (const c of ['pay', 'paymonths', 'expenses']) await no(u.collection(`tenants/X/${c}`).get());
+  });
+  test('مهلة الـ 3 أيام زي ما هي (الكتابة لسه مسموحة)', async () => {
+    await tenant({ trialStart: FT(15) }); await ok(user('ownerX').doc('tenants/X/expenses/n').set({ amount: 1 }));
+  });
+});

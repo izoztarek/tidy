@@ -118,6 +118,17 @@ service cloud.firestore {
                     && request.time < get(/databases/$(database)/documents/tenants/$(tid)).data.trialStart + duration.value(17, 'd'))));
       }
       function isAdmin() { return isMember(tid) && open(); }
+      // بعد نهاية الفترة: المالك (بس) يقرا وينزّل بياناته 30 يوم حسب الشروط، من غير أي كتابة. الحساب الموقوف مش داخل
+      function endMs() {
+        let t = get(/databases/$(database)/documents/tenants/$(tid)).data;
+        return t.status != 'trial' && t.get('nextBilling', null) is number ? t.nextBilling
+          : (t.get('trialEnds', null) is number ? t.trialEnds : t.trialStart.toMillis() + 1209600000);
+      }
+      function takeout() {
+        return isOwner(tid)
+          && get(/databases/$(database)/documents/tenants/$(tid)).data.status != 'suspended'
+          && request.time.toMillis() < endMs() + 2592000000;
+      }
       // تابلت مربوط بكود من المدير (حساب مجهول مسجّل في dauth). بيقرا ويبصم بس، ومفيش وصول للمرتبات
       function isDevice() { return signedIn() && exists(/databases/$(database)/documents/tenants/$(tid)/dauth/$(request.auth.uid)); }
       function canRead() { return isMember(tid) || isDevice(); }
@@ -211,7 +222,7 @@ service cloud.firestore {
         allow update, delete: if isAdmin();
       }
       match /expenses/{id} {
-        allow read: if isAdmin();
+        allow read: if isAdmin() || takeout();
         allow create: if isAdmin() || dev() && (
           request.resource.data.keys().hasOnly(['date','branch','cat','amount','supplier','note','from','closingId','by','ts'])
           && request.resource.data.from == 'drawer'
@@ -271,7 +282,7 @@ service cloud.firestore {
       }
 
       // التكلفة والوصفات: أسعار وتكاليف للمدير بس
-      match /ingredients/{id} { allow read: if isAdmin() || isPlatform();
+      match /ingredients/{id} { allow read: if isAdmin() || isPlatform() || takeout();
         allow write: if isAdmin(); }
       match /recipes/{id} { allow read, write: if isAdmin(); }
       match /costcfg/{doc} { allow read, write: if isAdmin(); }
@@ -402,11 +413,11 @@ service cloud.firestore {
         // تراجع عن استلام غلط خلال 4 دقايق
         allow delete: if isAdmin() || dev() && nowMs() - resource.data.ts.toMillis() < 240000;
       }
-      match /inv_cfg/{doc} { allow read, write: if isAdmin(); }
-      match /inv_counts/{id} { allow read, write: if isAdmin(); }
-      match /purchase_orders/{id} { allow read, write: if isAdmin(); }
+      match /inv_cfg/{doc} { allow read: if isAdmin() || takeout(); allow write: if isAdmin(); }
+      match /inv_counts/{id} { allow read: if isAdmin() || takeout(); allow write: if isAdmin(); }
+      match /purchase_orders/{id} { allow read: if isAdmin() || takeout(); allow write: if isAdmin(); }
       match /inv_moves/{id} {
-        allow read: if isAdmin();
+        allow read: if isAdmin() || takeout();
         allow create: if isAdmin() || dev() && (
           request.resource.data.keys().hasOnly(['type','ingId','name','qty','batchId','reason','date','exp','byId','byName','ts'])
           && request.resource.data.type in ['recv','waste','undo','used']
@@ -418,11 +429,11 @@ service cloud.firestore {
       }
 
       // المرتبات: كلها للمدير بس (مرتبات، بنود، قواعد، شهور مقفولة)
-      match /pay/{id} { allow read, write: if isAdmin(); }
-      match /payitems/{id} { allow read: if isAdmin() || isPlatform();
+      match /pay/{id} { allow read: if isAdmin() || takeout(); allow write: if isAdmin(); }
+      match /payitems/{id} { allow read: if isAdmin() || isPlatform() || takeout();
         allow write: if isAdmin(); }
-      match /paycfg/{doc} { allow read, write: if isAdmin(); }
-      match /paymonths/{id} { allow read: if isAdmin() || isPlatform();
+      match /paycfg/{doc} { allow read: if isAdmin() || takeout(); allow write: if isAdmin(); }
+      match /paymonths/{id} { allow read: if isAdmin() || isPlatform() || takeout();
         allow write: if isAdmin(); }
     }
 

@@ -50,6 +50,54 @@ function wrap(){
 }
 Object.getOwnPropertyNames(orig).forEach(function(k){if(['length','name','prototype','caller','arguments'].indexOf(k)<0){try{wrap[k]=orig[k]}catch(e){}}});
 firebase.firestore=wrap;
+/* تنزيل بيانات المحل بعد نهاية الفترة (30 يوم حسب الشروط). قراية بس، ونفس المدة متحققة في firestore.rules */
+var KEEP=30,dl={busy:false,msg:''};
+function endOf(t){return t.status!=='trial'&&ms(t.nextBilling)?ms(t.nextBilling):tEnd(t)}
+function dlHtml(t,k){
+  if(k==='suspended'||!t)return '';
+  var last=endOf(t)+KEEP*DAY,d=new Date(last-1).toLocaleDateString(window.TLOC||'ar-EG-u-nu-latn',{day:'numeric',month:'long',year:'numeric'});
+  if(Date.now()>=last)return '<p style="margin:16px 0 0;font-size:14px">مدة تنزيل البيانات خلصت. لو محتاج بياناتك كلّمنا على واتساب.</p>';
+  return '<div style="margin-top:18px"><button type="button" id="tidy-dl" style="padding:12px 22px;border:2.5px solid #1B1416;border-radius:14px;background:#FFFDF8;color:#1B1416;font:700 16px Readex Pro,system-ui,sans-serif;cursor:pointer"'+(dl.busy?' disabled':'')+'>'+(dl.busy?'بنجهّز الملف...':'نزّل بياناتك')+'</button><p style="margin:10px 0 0;font-size:14px">ملف Excel فيه المرتبات والمصروفات والحضور والمخزون. متاح لحد '+d+'.</p><p id="tidy-dlm" role="status" style="margin:8px 0 0;font-size:14px;font-weight:700">'+dl.msg+'</p></div>';
+}
+function dlX(){return window.XLSX&&XLSX.utils?Promise.resolve():new Promise(function(ok,no){var s=document.createElement('script');s.src='xlsx.mini.min.js?v=32';s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
+async function takeout(){
+  if(dl.busy||!TD.rdb)return;dl.busy=true;dl.msg='';bar();
+  try{
+    await dlX();
+    var N=['staff','pay','payitems','credits','paymonths','expenses','attendance','ingredients','inv_batches','inv_moves','inv_counts','purchase_orders'],D={},miss=[];
+    await Promise.all(N.map(function(c){return TD.rdb.collection('tenants/'+tid+'/'+c).get().then(function(q){D[c]=q.docs.map(function(d){return Object.assign({},d.data(),{id:d.id})})}).catch(function(){D[c]=[];miss.push(c)})}));
+    var cf={};try{var cd=await TD.rdb.doc('tenants/'+tid+'/config/main').get();cf=cd.exists?cd.data():{}}catch(e){}
+    var nm={},br={},dt=function(v){var m=ms(v);if(!m)return '';var x=new Date(m),p=function(n){return String(n).padStart(2,'0')};return x.getFullYear()+'-'+p(x.getMonth()+1)+'-'+p(x.getDate())+' '+p(x.getHours())+':'+p(x.getMinutes())},g=function(v){return v==null?'':v},c=function(v){return v==null?'':Math.round(v)/100};
+    (cf.branches||[]).forEach(function(b){br[b.id]=b.name});D.staff.forEach(function(s){nm[s.id]=s.name});
+    var who=function(id){return nm[id]||id||''},bn=function(id){return br[id]||id||''},pay={};D.pay.forEach(function(p){pay[p.id]=p});
+    var by=function(k){return function(a,b){return String(a[k]||'')<String(b[k]||'')?-1:1}},K={w:'جرام',v:'مل',p:'حبة'},kind={};D.ingredients.forEach(function(i){kind[i.id]=K[i.kind]||''});
+    var IT={advance:'سلفة',shortage:'عجز كاشير',bonus:'مكافأة',penalty:'جزاء',leave:'إجازة بإذن',absent_ok:'إعفاء غياب',late_ok:'إعفاء تأخير',short:'خصم يوم ناقص',short_ok:'إعفاء يوم ناقص',off_ot:'شغل يوم إجازة: إضافي',off_ok:'شغل يوم إجازة: من غير زيادة',ot:'إضافي',cover:'تغطية',credit:'أجل'},
+        MV={recv:'استلام',waste:'هدر',adjust:'تصحيح',undo:'تراجع'},FR={drawer:'من الدرج',owner:'شريك دفع من جيبه',bank:'من البنك / انستاباي',credit:'آجل'},PS={draft:'مسودة',sent:'اتبعت',received:'اتسلّم'};
+    var ids=D.staff.map(function(s){return s.id});D.pay.forEach(function(p){if(ids.indexOf(p.id)<0)ids.push(p.id)});
+    var mon=[],cnt=[],po=[];
+    D.paymonths.sort(by('id')).forEach(function(m){(m.rows||[]).forEach(function(r){mon.push([m.id,r.name,bn(r.branch),c(r.base),c(r.late),c(r.early),c(r.absent),c(r.forgot),c(r.adv),c(r.short),c(r.pen),c(r.ot),c(r.bonus),c(r.cover),c(r.net),m.paid&&m.paid[r.id]?'آه':'لأ'])})});
+    D.inv_counts.sort(by('date')).forEach(function(k){(k.lines||[]).forEach(function(l){cnt.push([k.date,l.name||'',g(l.sys),g(l.cnt),g(l.val)])})});
+    D.purchase_orders.sort(by('date')).forEach(function(p){(p.lines||[]).forEach(function(l){po.push([p.date,p.supplier||'',PS[p.status]||p.status,l.name||'',g(l.qty),g(l.recvQty),K[l.kind]||'',g(p.amount)])})});
+    var S=[
+      ['الموظفين والمرتبات',['الموظف','الفرع','شغال','المرتب الشهري','بداية الشغل'],ids.map(function(id){var s=D.staff.find(function(x){return x.id===id})||{},p=pay[id]||{};return [who(id),bn(s.branch),s.active===false?'لأ':'آه',g(p.salary),p.start||'']})],
+      ['بنود المرتبات',['الشهر','التاريخ','الموظف','النوع','المبلغ','دقايق','ساعات','ملاحظة'],D.payitems.concat(D.credits.map(function(x){return {month:x.month,date:x.date,staffId:x.staffId,type:'credit',amount:x.amount,note:x.item}})).sort(by('month')).map(function(i){return [i.month||'',i.date||'',who(i.staffId||i.lateId),IT[i.type]||i.type||'',g(i.amount),g(i.mins),g(i.hours),i.note||(i.coverId?'غطّى: '+who(i.coverId):'')]})],
+      ['الشهور المقفولة',['الشهر','الموظف','الفرع','الأساسي','تأخير','يوم ناقص','غياب','نسيان انصراف','سلف','عجز كاشير','جزاءات','إضافي','مكافآت','تغطية','الصافي','اتدفع'],mon],
+      ['المصروفات',['التاريخ','البند','النوع','المبلغ','المورّد','اتدفع','الفرع'],D.expenses.sort(by('date')).map(function(x){return [x.date||'',x.note||'',x.cat||'',g(x.amount),x.supplier||'',FR[x.from]||x.from||'',bn(x.branch)]})],
+      ['الحضور',['التاريخ','الموظف','الفرع','حضور','انصراف','دقايق التأخير','تسجيل يدوي'],D.attendance.sort(function(a,b){return ms(a.inAt)-ms(b.inAt)}).map(function(r){return [r.date||'',r.name||who(r.staffId),bn(r.branch),dt(r.inAt),dt(r.outAt),g(r.lateMin),r.manual?'آه':'لأ']})],
+      ['الخامات',['الخامة','وحدة الشراء','كمية الشراء','سعر الشراء','المورّد','الرصيد','وحدة الرصيد'],D.ingredients.sort(by('name')).map(function(i){return [i.name||'',i.buyUnit||'',g(i.buyQty),g(i.buyPrice),i.supplier||'',D.inv_batches.filter(function(b){return b.open&&b.ingId===i.id}).reduce(function(a,b){return a+(Number(b.qtyLeft)||0)},0),kind[i.id]]})],
+      ['دفعات المخزون',['الاستلام','الخامة','الكمية','الباقي','الوحدة','تاريخ الانتهاء'],D.inv_batches.sort(by('recv')).map(function(b){return [b.recv||'',b.name||'',g(b.qty),g(b.qtyLeft),kind[b.ingId]||'',b.exp||'']})],
+      ['حركات المخزون',['التاريخ','النوع','الخامة','الكمية','الوحدة','السبب','عمله'],D.inv_moves.sort(by('date')).map(function(m){return [m.date||'',MV[m.type]||m.type||'',m.name||'',g(m.qty),kind[m.ingId]||'',m.reason||'',m.byName||'']})],
+      ['الجرد',['التاريخ','الخامة','المسجّل','الفعلي','قيمة الفرق'],cnt],
+      ['أوامر الشراء',['التاريخ','المورّد','الحالة','الخامة','المطلوب','وصل','الوحدة','مبلغ الأمر كله'],po]
+    ];
+    if(miss.length===N.length)throw 0;
+    var wb=XLSX.utils.book_new();S.forEach(function(s){var ws=XLSX.utils.aoa_to_sheet([s[1]].concat(s[2]));ws['!cols']=s[1].map(function(){return {wch:18}});XLSX.utils.book_append_sheet(wb,ws,s[0])});
+    XLSX.writeFile(wb,'tidy-data-'+new Date().toISOString().slice(0,10)+'.xlsx');
+    dl.msg=miss.length?'الملف نزل ناقص: فيه بيانات مقدرناش نحمّلها. جرّب تاني.':'الملف نزل. احتفظ بيه في مكان آمن، فيه مرتبات.';
+  }catch(e){dl.msg='مقدرناش ننزّل البيانات. اتأكد من النت وجرّب تاني.'}
+  dl.busy=false;bar();
+}
+document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('#tidy-dl'))takeout()});
 /* مراقبة بيانات المحل (للمالك بس) + شريط الاشتراك */
 function bar(){
   var el=document.getElementById('tidybar'),s=stage(TD.tenant),t=TD.tenant;
@@ -58,7 +106,7 @@ function bar(){
   if(lockedStage&&TD.isOwner){
     if(!ov){ov=document.createElement('div');ov.id='tidylock';ov.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(251,243,228,.97);display:grid;place-items:center;padding:24px;text-align:center;font-family:Readex Pro,system-ui,sans-serif;color:#1B1416';document.body.appendChild(ov)}
     var msg=s.k==='suspended'?'الحساب موقوف. كلّمنا على واتساب.':s.k==='cancelled'?'الاشتراك ملغي.':'انتهت فترتك. جدّد الاشتراك عشان التطبيق يرجع يشتغل.';
-    ov.innerHTML='<div style="max-width:380px"><h2 style="margin:0 0 8px">التطبيق مقفول مؤقتًا</h2><p style="margin:0 0 16px">'+msg+'</p><a href="../app/?tab=bill" style="display:inline-block;padding:12px 22px;border:2.5px solid #1B1416;border-radius:14px;background:#FFC93C;color:#1B1416;font-weight:700;text-decoration:none;box-shadow:3px 3px 0 #1B1416">الاشتراك والدفع</a></div>';
+    ov.innerHTML='<div style="max-width:380px"><h2 style="margin:0 0 8px">التطبيق مقفول مؤقتًا</h2><p style="margin:0 0 16px">'+msg+'</p><a href="../app/?tab=bill" style="display:inline-block;padding:12px 22px;border:2.5px solid #1B1416;border-radius:14px;background:#FFC93C;color:#1B1416;font-weight:700;text-decoration:none;box-shadow:3px 3px 0 #1B1416">الاشتراك والدفع</a>'+dlHtml(t,s.k)+'</div>';
   }else if(ov)ov.remove();
   if(!TD.isOwner||!t){if(el)el.remove();document.documentElement.style.removeProperty('--tbpad');return}
   var txt='',warn=false;
