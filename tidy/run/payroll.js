@@ -33,6 +33,18 @@ function nextPay(old,salary,from){
   const all=((old&&old.hist)||[]).concat({salary:n(old&&old.salary),from:(old&&old.from)||''}).filter(h=>(h.from||'')<from).map(h=>({salary:h.salary,from:h.from||''}));
   return {salary,from,hist:all};
 }
+/* وجود الموظف حوالين شيفته بالدقايق: before قبله، after بعده، miss ناقص جواه من غير استئذان، perm استئذان جواه لسه من غير موافقة، permOk استئذان اتوافق عليه */
+function pres(rs,start,hrs){
+  const end=start+hrs*3600e3,o={before:0,after:0,miss:0,perm:0,permOk:0},mn=(a,b)=>Math.max(0,b-a)/60000;let at=Math.max(start,rs[0].inAt),prev=null,out=0;
+  rs.forEach(r=>{
+    if(prev){const g=mn(at,Math.min(end,r.inAt)),e=prev.earlyLeave;o[e&&e.perm?(prev.permOk==='ok'?'permOk':'perm'):'miss']+=g}
+    if(!r.outAt)return;
+    o.before+=mn(Math.max(r.inAt,out),Math.min(start,r.outAt));o.after+=mn(Math.max(end,r.inAt,at),r.outAt);
+    at=Math.max(at,r.outAt);out=Math.max(out,r.outAt);prev=r;
+  });
+  o.miss+=mn(at,end);
+  return o;
+}
 function compute(st,pay,recs,items,cfg,month,env){
   const [from,to]=range(month),salary=salAt(pay,to),day=salary/cfg.divisor,hour=day/env.shiftHours;   // المعروض: مرتب آخر الشهر
   const dayAt=k=>k?salAt(pay,k)/cfg.divisor:day,hourAt=k=>dayAt(k)/env.shiftHours;   // كل يوم بمرتبه وقتها
@@ -68,9 +80,8 @@ function compute(st,pay,recs,items,cfg,month,env){
       if(dd&&cov){row.lateCover=true;dd=0}
       if(dd)L('late','تأخير '+row.late+' د ('+(perMin?(dd>=1?'يوم (حد أقصى)':'خصم '+row.late+' دقيقة'):(dd===1?'يوم':'نص يوم'))+')',-c100(dd*dayAt(k)),k);
       if(off!=null){
-        let gap=0;for(let i=0;i<rs.length-1;i++){if(rs[i].earlyLeave&&rs[i].earlyLeave.perm&&rs[i].outAt)gap+=Math.max(0,(rs[i+1].inAt-rs[i].outAt)/60000)}   // استئذان: النهاية بتتأخر بقدر الغياب فمش إضافي
-        const end=r0.inAt-off*60000+gap*60000+(env.hoursOf?env.hoursOf(r0):env.shiftHours)*3600e3,last=rs.filter(r=>r.outAt).sort((a,b)=>b.outAt-a.outAt)[0];
-        if(last){const m=Math.floor((last.outAt-end)/60000);if(m>=cfg.otMin)row.ot=m}
+        /* T-52: الإضافي = الدقايق اللي كان موجود فيها فعلًا بعد نهاية الشيفت. الاستئذان جوه الشيفت بيتعوّض منها الأول */
+        const p=pres(rs,r0.inAt-off*60000,hrs),m=Math.floor(p.after-p.perm-p.permOk+1e-6);if(m>=cfg.otMin)row.ot=m;
       }
       {   // قرارات المدير: يوم ناقص عن الوردية، أو شغل يوم الإجازة. مفيش خصم ولا زيادة غير لما المدير يختار
         const open=rs.some(r=>!r.outAt),worked=rs.reduce((a,r)=>a+(r.outAt?Math.max(0,(r.outAt-r.inAt)/60000):0),0),has=t=>its.some(i=>i.type===t&&i.date===k);
@@ -82,7 +93,10 @@ function compute(st,pay,recs,items,cfg,month,env){
           let gap=0,hole=0;for(let i=0;i<rs.length-1;i++){const g=Math.max(0,(rs[i+1].inAt-rs[i].outAt)/60000);if(rs[i].earlyLeave&&rs[i].earlyLeave.perm)gap+=g;else hole+=g}
           const lastR=rs.slice().sort((a,b)=>b.outAt-a.outAt)[0],permOk=!!(lastR.earlyLeave&&lastR.earlyLeave.perm&&lastR.permOk==='ok');   // استأذن ومرجعش: قرار زي أي يوم ناقص. لو الاستئذان اتوافق عليه بيتدفع كامل، والخصم اختياري
           const end=(off!=null?r0.inAt-off*60000+hrs*3600e3:r0.inAt+hrs*3600e3)+gap*60000;
-          const m=Math.round(Math.min(Math.max(0,(end-lastR.outAt)/60000)+hole,hrs*60-worked));   // التأخير محسوب لوحده فمش داخل هنا
+          /* T-52: الناقص = دقايق الشيفت اللي ماكانش موجود فيها. التأخير محسوب لوحده، والاستئذان اللي المدير وافق عليه مش ناقص.
+             الوقت اللي اشتغله قبل الشيفت بيعوّض، والرجوع بعد نهاية الشيفت بيتحسب إضافي مش تعويض (إلا لو كان مستأذن) */
+          const p=off!=null?pres(rs,r0.inAt-off*60000,hrs):null;
+          const m=Math.round(p?Math.max(0,p.miss+Math.max(0,p.perm-p.after)-p.before):Math.min(Math.max(0,(end-lastR.outAt)/60000)+hole,hrs*60-worked));
           if(env.now>=end&&m>tol){
             row.shortOpt=permOk;
             row.shortC=Math.min(c100(m/60/hrs*dayAt(k)),Math.max(0,c100(dayAt(k))-c100(dd*dayAt(k))));   // المبلغ اللي هيتخصم لو المدير ضغط "اخصم الناقص"
