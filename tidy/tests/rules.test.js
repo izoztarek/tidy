@@ -736,3 +736,53 @@ describe('T-05 تنزيل البيانات بعد نهاية الاشتراك', 
     await tenant({ trialStart: FT(15) }); await ok(user('ownerX').doc('tenants/X/expenses/n').set({ amount: 1 }));
   });
 });
+
+// T-14: الباقة بتتقفل من السيرفر، مش من الواجهة بس
+describe('14) موديولات الباقة', () => {
+  const plan = (p) => env.withSecurityRulesDisabled((c) => c.firestore().doc('tenants/A').update({ plan: p }));
+  const seed = () => env.withSecurityRulesDisabled(async (c) => {
+    const d = c.firestore();
+    await d.doc('tenants/A/inv_batches/bt').set({ ingId: 'g1', name: 'لبن', qty: 10, qtyLeft: 10, open: true, ts: firebase.firestore.Timestamp.now() });
+    await d.doc('tenants/A/orders/o1').set({ status: 'new', items: ['x'], branch: 'b' });
+  });
+  const INV = ['ingredients', 'recipes', 'costcfg', 'recipebook', 'inv_cfg', 'inv_counts', 'inv_batches', 'inv_moves', 'purchase_orders', 'orders'];
+  const mv = () => ({ type: 'waste', ingId: 'g1', name: 'لبن', qty: 1, reason: 'كسر', date: '2026-12-11', byId: 'sA', byName: 'x', ts: TS() });
+  const ord = () => ({ branch: 'b', branchName: 'فرع', by: 'أحمد', items: [{ n: 'x' }], note: '', urgent: false, status: 'new', ts: TS() });
+  test('Starter: مفيش كتابة في المخزون ولا الوصفات ولا أوامر الشراء ولا الطلبات (المالك والمدير)', async () => {
+    await seed();
+    for (const u of ['ownerA', 'mgrA']) for (const c of INV) await no(user(u).doc(`tenants/A/${c}/n_${u}`).set({ a: 1 }));
+    await no(user('ownerA').doc('tenants/A/config/orders').set({ items: [] }));
+    await no(user('ownerA').doc('tenants/A/inv_batches/bt').update({ qtyLeft: 1 }));
+    await no(user('ownerA').doc('tenants/A/ingredients/g1').delete());
+  });
+  test('Starter: التابلت كمان', async () => {
+    await seed();
+    await no(devA().doc('tenants/A/inv_moves/m1').set(mv()));
+    await no(devA().doc('tenants/A/orders/o2').set(ord()));
+    await no(devA().doc('tenants/A/orders/o1').update({ status: 'prep', prepAt: 1 }));
+  });
+  test('Starter: القراية شغالة (اللي نزّل باقته مايفقدش بياناته)، والحضور والمرتبات والمصروفات شغالين', async () => {
+    await seed();
+    await ok(user('ownerA').doc('tenants/A/ingredients/g1').get());
+    await ok(user('ownerA').collection('tenants/A/purchase_orders').get());
+    await ok(user('ownerA').doc('tenants/A/attendance/x1').set({ staffId: 'sA' }));
+    await ok(user('ownerA').doc('tenants/A/expenses/x1').set({ amount: 5 }));
+    await ok(user('ownerA').doc('tenants/A/payitems/x1').set({ type: 'advance', amount: 5, staffId: 'sA' }));
+  });
+  for (const p of ['Pro', 'Business']) test(p + ': كل ده شغال', async () => {
+    await seed(); await plan(p);
+    for (const c of INV) await ok(user('ownerA').doc(`tenants/A/${c}/n1`).set({ a: 1 }));
+    await ok(user('ownerA').doc('tenants/A/config/orders').set({ items: [] }));
+    await ok(devA().doc('tenants/A/inv_moves/m1').set(mv()));
+    await ok(devA().doc('tenants/A/orders/o2').set(ord()));
+    await ok(devA().doc('tenants/A/orders/o1').update({ status: 'prep', prepAt: 1 }));
+  });
+  test('مبيعات الفروع: Business بس', async () => {
+    const w = (v) => user('ownerA').doc('tenants/A/acfg/main').set(v, { merge: true });
+    await ok(w({ sales: { '2026-12': 1000 } })); await no(w({ salesBr: { '2026-12': { b: 5 } } }));
+    await plan('Pro'); await no(w({ salesBr: { '2026-12': { b: 5 } } }));
+    await plan('Business'); await ok(w({ salesBr: { '2026-12': { b: 5 } } }));
+    await plan('Pro'); await ok(w({ sales: { '2026-12': 2000 } }));
+  });
+  test('المحل مايرفعش باقته بنفسه', () => no(user('ownerA').doc('tenants/A').update({ plan: 'Business' })));
+});

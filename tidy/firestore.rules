@@ -141,13 +141,16 @@ service cloud.firestore {
       // ===== بيانات تطبيق المحل (نفس منطق قواعد Thrills، لكن جوه المحل) =====
       match /config/{doc} {
         allow read: if canRead() || isPlatform();
-        allow write: if isAdmin();
+        allow write: if isAdmin() && (doc != 'orders' || hasInv());
       }
+      // T-14: موديولات الباقة. المخزون والوصفات وأوامر الشراء والطلبات من Pro. القراية مفتوحة، عشان اللي نزّل باقته مايفقدش بياناته
+      function plan() { return get(/databases/$(database)/documents/tenants/$(tid)).data.get('plan', 'Starter'); }
+      function hasInv() { return plan() in ['Pro', 'Business']; }
       // حد الموظفين حسب الباقة (Starter 3 / Pro 6 / Business مفتوح). كل موظف جديد لازم ياخد خانة (slots/N) في نفس العملية،
       // ورقم الخانة لازم يكون أقل من أو يساوي حد الباقة. الخانة بتتحرر بس لما الموظف يتحذف في نفس العملية.
       // الباقة بيغيّرها مالك المنصة بس (tenants/{tid} للقراءة بس على المحل)، فالمحل ما يقدرش يرفع حده بنفسه.
       function staffLimit() {
-        let p = get(/databases/$(database)/documents/tenants/$(tid)).data.get('plan', 'Starter');
+        let p = plan();
         return p == 'Business' ? 100000 : (p == 'Pro' ? 6 : 3);
       }
       function slotOk(sid, slot) {
@@ -235,7 +238,11 @@ service cloud.firestore {
         allow update, delete: if isAdmin();
       }
       match /acfg/{doc} {
-        allow read, write: if isAdmin();
+        allow read: if isAdmin();
+        // مبيعات كل فرع (تقرير المحاسب) لباقة Business بس
+        allow create, update: if isAdmin() && (plan() == 'Business'
+          || request.resource.data.get('salesBr', null) == (resource == null ? null : resource.data.get('salesBr', null)));
+        allow delete: if false;
       }
 
       // إشعارات Push: أي جهاز مفتوح عليه المحل بيكتب طلب إشعار، والسيرفر (Cloud Function) هو اللي بيبعته ويمسحه. مفيش قراءة من العميل
@@ -261,7 +268,7 @@ service cloud.firestore {
       // طلبات نواقص الأيس كريم: الفرع بيعمل طلب جديد، والمصنع/الفرع بيغيّروا الحالة بس (بالترتيب)، والمدير بس هو اللي يمسح
       match /orders/{id} {
         allow read: if canRead();
-        allow create: if isAdmin() || dev() && (
+        allow create: if hasInv() && (isAdmin() || dev() && (
           request.resource.data.keys().hasOnly(['branch','branchName','by','items','note','urgent','status','ts'])
           && request.resource.data.status == 'new'
           && request.resource.data.branch is string && request.resource.data.branch.size() < 60
@@ -270,8 +277,8 @@ service cloud.firestore {
           && request.resource.data.items is list && request.resource.data.items.size() > 0 && request.resource.data.items.size() <= 60
           && request.resource.data.note is string && request.resource.data.note.size() < 300
           && request.resource.data.urgent is bool
-          && request.resource.data.ts == request.time);
-        allow update: if isAdmin() || dev() && (
+          && request.resource.data.ts == request.time));
+        allow update: if hasInv() && (isAdmin() || dev() && (
           (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','prepAt','sentAt','doneAt','cancelAt'])
             && (
               (resource.data.status == 'new' && request.resource.data.status in ['prep','sent','cancelled'])
@@ -279,20 +286,20 @@ service cloud.firestore {
               || (resource.data.status == 'sent' && request.resource.data.status == 'done')))
           || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fnote'])
             && request.resource.data.fnote is string && request.resource.data.fnote.size() < 200
-            && resource.data.status in ['new','prep','sent']));
-        allow delete: if isAdmin();
+            && resource.data.status in ['new','prep','sent'])));
+        allow delete: if isAdmin() && hasInv();
       }
 
       // التكلفة والوصفات: أسعار وتكاليف للمدير بس
       match /ingredients/{id} { allow read: if isAdmin() || isPlatform() || takeout();
-        allow write: if isAdmin(); }
-      match /recipes/{id} { allow read, write: if isAdmin(); }
-      match /costcfg/{doc} { allow read, write: if isAdmin(); }
+        allow write: if isAdmin() && hasInv(); }
+      match /recipes/{id} { allow read: if isAdmin(); allow write: if isAdmin() && hasInv(); }
+      match /costcfg/{doc} { allow read: if isAdmin(); allow write: if isAdmin() && hasInv(); }
 
       // كتاب الوصفات للباريستا (من غير أسعار تكلفة): الكل يقرا، المدير بس يكتب
       match /recipebook/{id} {
         allow read: if canRead();
-        allow write: if isAdmin();
+        allow write: if isAdmin() && hasInv();
       }
 
       // تبديل الشيفت: الموظف بيسجّل تبديل بينه وبين زميل (بيتطبّق فوراً)، والمدير بس هو اللي يلغيه أو يمسحه
@@ -399,34 +406,34 @@ service cloud.firestore {
       // المخزون: الباريستا (من التابلت) بيسجّل استلام وهدر، والمدير بس هو اللي يقرا الحركات ويصحّح. سجل الحركات ثابت
       match /inv_batches/{id} {
         allow read: if canRead() || isPlatform();
-        allow create: if isAdmin() || dev() && (
+        allow create: if hasInv() && (isAdmin() || dev() && (
           request.resource.data.keys().hasOnly(['ingId','name','qty','qtyLeft','open','recv','exp','byId','byName','ts'])
           && request.resource.data.ingId is string && request.resource.data.name is string && request.resource.data.name.size() < 80
           && request.resource.data.qty is number && request.resource.data.qty > 0 && request.resource.data.qty < 10000000
           && request.resource.data.qtyLeft == request.resource.data.qty
           && request.resource.data.open == true
           && request.resource.data.byId is string && exists(/databases/$(database)/documents/tenants/$(tid)/staff/$(request.resource.data.byId))
-          && request.resource.data.ts == request.time);
-        allow update: if isAdmin() || dev() && (
+          && request.resource.data.ts == request.time));
+        allow update: if hasInv() && (isAdmin() || dev() && (
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['qtyLeft','open'])
           && request.resource.data.qtyLeft is number && request.resource.data.qtyLeft >= 0
           && request.resource.data.qtyLeft < resource.data.qtyLeft
-          && request.resource.data.open == (request.resource.data.qtyLeft > 0));
+          && request.resource.data.open == (request.resource.data.qtyLeft > 0)));
         // تراجع عن استلام غلط خلال 4 دقايق
-        allow delete: if isAdmin() || dev() && nowMs() - resource.data.ts.toMillis() < 240000;
+        allow delete: if hasInv() && (isAdmin() || dev() && nowMs() - resource.data.ts.toMillis() < 240000);
       }
-      match /inv_cfg/{doc} { allow read: if isAdmin() || takeout(); allow write: if isAdmin(); }
-      match /inv_counts/{id} { allow read: if isAdmin() || takeout(); allow write: if isAdmin(); }
-      match /purchase_orders/{id} { allow read: if isAdmin() || takeout(); allow write: if isAdmin(); }
+      match /inv_cfg/{doc} { allow read: if isAdmin() || takeout(); allow write: if isAdmin() && hasInv(); }
+      match /inv_counts/{id} { allow read: if isAdmin() || takeout(); allow write: if isAdmin() && hasInv(); }
+      match /purchase_orders/{id} { allow read: if isAdmin() || takeout(); allow write: if isAdmin() && hasInv(); }
       match /inv_moves/{id} {
         allow read: if isAdmin() || takeout();
-        allow create: if isAdmin() || dev() && (
+        allow create: if hasInv() && (isAdmin() || dev() && (
           request.resource.data.keys().hasOnly(['type','ingId','name','qty','batchId','reason','date','exp','byId','byName','ts'])
           && request.resource.data.type in ['recv','waste','undo','used']
           && request.resource.data.qty is number && request.resource.data.qty > 0
           && request.resource.data.ingId is string && request.resource.data.name is string && request.resource.data.name.size() < 80
           && request.resource.data.byId is string && exists(/databases/$(database)/documents/tenants/$(tid)/staff/$(request.resource.data.byId))
-          && request.resource.data.ts == request.time);
+          && request.resource.data.ts == request.time));
         allow update, delete: if false;
       }
 
