@@ -37,6 +37,10 @@ function lateOf(inMs,start,grace){
   return b>grace?Math.round(b):0;
 }
 
+/* يوم إضافة الموظف للنظام: من غير غياب ولا تأخير تلقائي */
+const isAddDay=(st,k)=>!!(st&&st.createdAt&&dkey(st.createdAt)===k);
+const lateFor=(st,k,inMs,start,grace)=>isAddDay(st,k)?0:lateOf(inMs,start,grace);
+
 const S={closed:new Set(),db:null,auth:null,fbUser:null,isAdmin:false,alerts:[],sent:new Set(),cfgErr:'',cfg:null,staff:[],swapreqs:[],pub:{},att:[],attFrom:'',dayCache:{},
   loaded:{cfg:false,staff:false,att:false},view:'kiosk',tab:'today',branch:'all',search:'',
   adm:{until:0,keep:false,date:dkey(Date.now()),branch:'all'},rep:{from:'',to:'',branch:'all',emp:'all',recs:null,loading:false},draft:null,today:dkey(Date.now())};
@@ -460,7 +464,7 @@ async function punchIn(st,sh,swapped){
   if(S.skew>110000){toast('ساعة الجهاز متقدمة '+Math.round(S.skew/60000)+' دقيقة. ظبطها الأول وبعدين بصّم.');return}
   punching=true;setTimeout(()=>{punching=false},4000);
   const inAt=Date.now(),start=sh?sh.start:null;
-  const rec={staffId:st.id,name:st.name,branch:devBranch(st),date:dkey(inAt),inAt,outAt:null,shiftId:sh?sh.id:null,shiftStart:start,lateMin:lateOf(inAt,start,S.cfg.grace||0),manual:false,ts:firebase.firestore.FieldValue.serverTimestamp()};
+  const rec={staffId:st.id,name:st.name,branch:devBranch(st),date:dkey(inAt),inAt,outAt:null,shiftId:sh?sh.id:null,shiftStart:start,lateMin:lateFor(st,dkey(inAt),inAt,start,S.cfg.grace||0),manual:false,ts:firebase.firestore.FieldValue.serverTimestamp()};
   const ref=S.db.doc('attendance/'+st.id+'_'+(Math.floor(inAt/300000)*300000));/* نفس الدوا ٥ دقايق = نفس المستند، فمستحيل يتكرر الحضور */
   if(!(await wr(()=>ref.set(rec))))return showResult({kind:'err'});
   showResult({kind:'in',st,rec,undo:()=>ref.delete()});
@@ -791,7 +795,7 @@ function dayStatus(st,rs,k){
   if(rs.length)return rs.some(r=>!r.outAt&&Date.now()-r.inAt<OPEN_MAX)?'in':'done';
   if(k>S.today)return 'future';
   if(isOffOn(st,k))return 'off';
-  if(k===S.today&&!shiftPassed(st))return 'wait';
+  if((k===S.today&&!shiftPassed(st))||isAddDay(st,k))return 'wait';
   return 'absent';
 }
 /* موظف نسي الانصراف: المدير يختار يقفلها وبس، ولا يقفلها ويحسبها عليه "نسيان انصراف" (بتظهر في التقارير) */
@@ -881,7 +885,7 @@ function tileList(key,d,br){
 function tabToday(){
   const k=S.adm.date,{rows,c}=dayRows(k,S.adm.branch);
   const pill=x=>({in:'<span class="pill ok">جوه دلوقتي</span>',done:'<span class="pill">خلّص</span>',absent:'<span class="pill bad">غايب</span>',
-    wait:'<span class="pill">لسه ميعاده ماجاش</span>',off:'<span class="pill">إجازة</span>',future:'<span class="pill">—</span>'}[x.status]);
+    wait:'<span class="pill">'+(isAddDay(x.st,k)?'يوم إضافته':'لسه ميعاده ماجاش')+'</span>',off:'<span class="pill">إجازة</span>',future:'<span class="pill">—</span>'}[x.status]);
   return '<div class="ctrl stp-row">'+dayStepper(k)+'</div>'+(window.TidyU2&&window.ThrillsLayout?window.ThrillsLayout.bar('today','<button class="btn pri" data-act="rec-new">+ تسجيل يدوي</button>',[{label:'تبديل شيفت',attrs:'data-act="swap-open"'},{label:'+ بند مالي (سلفة/مكافأة/خصم)',attrs:'data-xa="fin-open"'}]):'<div class="ctrl tools3">'+
     '<button class="btn sm" data-act="swap-open">تبديل شيفت</button><button class="btn sm" data-xa="fin-open">+ بند مالي</button><button class="btn sm pri" data-act="rec-new">+ تسجيل يدوي</button></div>')+
     (function(){const fl=forgotList();return fl.length?'<div class="best" style="background:var(--warn-bg,#F3E6C3);color:inherit"><b>'+fl.length+' تسجيل حضور من غير انصراف</b><small class="muted">'+fl.slice(0,5).map(r=>esc(r.name)+' ('+esc(r.date)+')').join('، ')+'</small><div class="actions">'+fl.slice(0,5).map(r=>'<button class="btn sm" data-act="rec-fix" data-id="'+esc(r.id)+'">اقفل '+esc(r.name.split(' ')[0])+' '+esc(r.date.slice(5))+'</button>').join('')+'</div></div>':''})()+
@@ -929,7 +933,7 @@ function recModal(rec,staffId){
     if(inAt>Date.now()+5*60000){$('#r-err').textContent='وقت الحضور ده لسه ماجاش ('+fmtT(inAt)+'). راجع ص/م';return}
     if(outAt&&outAt>Date.now()+5*60000){$('#r-err').textContent='وقت الانصراف ده لسه ماجاش ('+fmtT(outAt)+'). راجع ص/م';return}
     const sh=shiftOn(s,d),start=sh?sh.start:(rec?rec.shiftStart:null);
-    const data={staffId:sid,name:s.name,branch:rec?rec.branch:s.branch,date:d,inAt,outAt,shiftId:shiftIdOn(s,d),shiftStart:start||null,lateMin:lateOf(inAt,start,S.cfg.grace||0),manual:true};if(rec&&rec.earlyLeave)data.earlyLeave=rec.earlyLeave;
+    const data={staffId:sid,name:s.name,branch:rec?rec.branch:s.branch,date:d,inAt,outAt,shiftId:shiftIdOn(s,d),shiftStart:start||null,lateMin:lateFor(s,d,inAt,start,S.cfg.grace||0),manual:true};if(rec&&rec.earlyLeave)data.earlyLeave=rec.earlyLeave;
     const id=isNew?sid+'_'+inAt:rec.id;
     $('#r-save').disabled=true;
     if(await wr(()=>S.db.doc('attendance/'+id).set(data))){auditLog(isNew?'create':'edit',Object.assign({id},data),snap(rec),snap(data));S.dayCache={};closeModal();adminBody();toast('اتحفظ')}else $('#r-save').disabled=false;
@@ -974,6 +978,7 @@ function calc(st,recs,from,to){
     else if(k<created)status='before';
     else if(isOffOn(st,k))status='off';
     else if(k===S.today&&!shiftPassed(st))status='wait';
+    else if(isAddDay(st,k))status='before';
     else{status='absent';o.abs++;o.exp++}
     days.push({k,rs,status});k=addDays(k,1);
   }
@@ -1288,7 +1293,7 @@ async function soloCancel(k,id){
 /* بعد تبديل الشيفت أو إلغائه: سجلات الحضور الموجودة لنفس اليوم لازم تتحسب على الشيفت الجديد، وإلا يفضل التأخير محسوب على القديم */
 function reconDay(b,id,k,shiftId){
   const sh=shiftAt(shiftId,k),start=sh?sh.start:null;
-  recordsFor(k).filter(r=>r.staffId===id&&r.id).forEach(r=>b.update(S.db.doc('attendance/'+r.id),{shiftId:shiftId||null,shiftStart:start,lateMin:lateOf(r.inAt,start,S.cfg.grace||0)}));
+  recordsFor(k).filter(r=>r.staffId===id&&r.id).forEach(r=>b.update(S.db.doc('attendance/'+r.id),{shiftId:shiftId||null,shiftStart:start,lateMin:lateFor(S.staff.find(s=>s.id===id),k,r.inAt,start,S.cfg.grace||0)}));
 }
 async function swapGo(){
   const A=S.staff.find(x=>x.id===SW.a),B=S.staff.find(x=>x.id===SW.b),k=SW.d,err=$('#sw-err');

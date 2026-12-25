@@ -42,6 +42,7 @@ function compute(st,pay,recs,items,cfg,month,env){
   const coverOut=items.filter(i=>i.type==='cover'&&i.month===month&&i.lateId===st.id);   // المتأخر
   const startK=pay&&/^\d{4}-\d{2}-\d{2}$/.test(pay.start||'')?pay.start:null;   // تاريخ بداية الشغل (اختياري): قبله مفيش غياب والمرتب بيتناسب
   const firstRec=mine.reduce((m,r)=>!m||r.date<m?r.date:m,''),created=startK||(st.createdAt?env.dkey(st.createdAt):(st.orphan&&firstRec)||'0000-00-00');   // موظف اتحذف: مفيش تاريخ إضافة، فبنبدأ من أول حضور
+  const addK=st.createdAt?env.dkey(st.createdAt):null;   // يوم إضافته للنظام: من غير غياب ولا تأخير تلقائي (غالبًا اتضاف بعد ما الشيفت بدأ)
   const endK=(st.active===false||st.orphan)?mine.reduce((m,r)=>r.date>m?r.date:m,'0000-00-00'):null;
   const inBrk=k=>(st.breaks||[]).some(x=>x&&k>=x.a&&(!x.b||k<x.b));   // فترات إيقاف (موظف اتوقف ورجع)   // موظف اتشال: المرتب لحد آخر يوم حضر فيه، وبعده مفيش غياب
   const days=[],lines=[],warns=[],leaves=[],forgot=[],permAll=[];
@@ -55,7 +56,7 @@ function compute(st,pay,recs,items,cfg,month,env){
     else if(rs.length){
       row.status='present';const r0=rs[0];
       const off=r0.shiftStart?env.offsetOf(r0.inAt,r0.shiftStart):null;
-      row.late=off!=null&&off>0&&!isOffDay(k)?Math.round(off):0;   // يوم الإجازة مالوش ميعاد يتأخر عنه
+      row.late=off!=null&&off>0&&!isOffDay(k)&&k!==addK?Math.round(off):0;   // يوم الإجازة مالوش ميعاد يتأخر عنه
       const waive=its.some(i=>i.type==='late_ok'&&i.date===k),cov=coverOut.find(i=>i.date===k&&i.replace);
       const ha=cfg.halfAfter>cfg.grace?cfg.halfAfter:cfg.grace;   // بعد السماح وقبل حد الخصم = تأخير بيتسجّل من غير خصم
       const hrs=(env.hoursOf?env.hoursOf(r0):env.shiftHours)||9,perMin=cfg.lateMin!==false;
@@ -98,6 +99,7 @@ function compute(st,pay,recs,items,cfg,month,env){
     else if(k===env.today){row.status='today'}
     else if(its.some(i=>i.type==='leave'&&i.date===k)){row.status='leave';leaves.push(k)}
     else if(its.some(i=>i.type==='absent_ok'&&i.date===k)){row.status='waived'}
+    else if(k===addK){row.status='before'}
     else{row.status='absent';L('absent','غياب من غير إذن '+k.slice(8)+' ('+cfg.absentDays+' أيام)',-c100(cfg.absentDays*dayAt(k)),k)}
     row.otOk=otMins(k);if(row.otOk)L('ot','إضافي '+row.otOk+' د',c100(row.otOk/60*hourAt(k)*cfg.otRate),k);   // أي إضافي المدير سجّله بيتدفع، حتى لو اليوم من غير بصمة أو عليه أكتر من بند
     days.push(row);k=env.addDays(k,1);

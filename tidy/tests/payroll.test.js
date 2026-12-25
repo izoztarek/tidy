@@ -219,3 +219,19 @@ describe('T-28 صافي المطلوب دفعه', () => {
     assert.deepEqual(Object.assign({}, win.ThrillsPay._t.split(rows, { a: 1, c: 1 })), { total: 6358900, paid: 4000000, left: 2358900 });
   });
 });
+
+// موظف اتضاف يوم السبت 21 نوفمبر 2026 الساعة 1 ظهرًا، ومالوش حضور قبلها. مرتب 9,000، 300 في اليوم
+describe('T-44 يوم إضافة الموظف للنظام', () => {
+  const ADD = at(D(21), 13), nw = { st: { createdAt: ADD } }, PAY = { salary: 9000 };
+  const from22 = (x = {}) => { const o = {}; for (let i = 1; i <= 21; i++) o[i] = []; return Object.assign(o, x); };
+  test('اتضاف 1 ظهرًا وأول بصمة يوم 22: 9,000 من غير غياب', () => { const r = runP(PAY, from22(), [], nw); assert.equal(net(r), 9000); assert.equal(r.cnt.absent, 0); });
+  test('اتضاف 1:10 وبصم 1:13: 9,000 من غير تأخير', () => {
+    const r = runP(PAY, from22({ 21: [R(D(21), at(D(21), 13, 13), at(D(21), 18))] }), [], { st: { createdAt: at(D(21), 13, 10) } });
+    assert.equal(net(r), 9000); assert.equal(r.cnt.late, 0); assert.equal(day(r, 21).status, 'present');
+  });
+  test('غاب من غير إذن تاني يوم: 9,000 − 300 = 8,700', () => assert.equal(net(runP(PAY, from22({ 22: [] }), [], nw)), 8700));
+  test('اتأخر ساعة تاني يوم: 9,000 − 33.33 = 8,966.67', () => assert.equal(net(runP(PAY, from22({ 22: [R(D(22), at(D(22), 10), at(D(22), 18))] }), [], nw)), 8966.67));
+  test('إجازة بإذن يوم الإضافة بتفضل متسجّلة', () => assert.equal(runP(PAY, from22(), [{ type: 'leave', date: D(21) }], nw).cnt.leave, 1));
+  test('إضافي سجّله المدير يوم الإضافة بيتدفع: 9,000 + 33.33', () => assert.equal(net(runP(PAY, from22(), [{ type: 'ot', date: D(21), mins: 60 }], nw)), 9033.33));
+  test('موظف متضاف من شهور: الغياب والتأخير زي ما هم = 9,000 − 300 − 33.33', () => assert.equal(net(runP(PAY, { 10: [], 21: [R(D(21), at(D(21), 10), at(D(21), 18))] })), 8666.67));
+});
