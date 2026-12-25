@@ -128,3 +128,47 @@ describe('T-23 مفيش خصم تأخير على شغل يوم الإجازة', 
     assert.equal(run({ 6: [R(D(6), at(D(6), 9), at(D(6), 18))], 7: [R(D(7), at(D(7), 12), at(D(7), 18))] }, [], { isOff }).late, 0);
   });
 });
+
+// نوفمبر 2026 = 30 يوم. مرتب 9,000 ÷ 30 = 300 في اليوم. 300 ÷ 9 ساعات = 33.3333 في الساعة
+function runP(pay, over = {}, items = [], o = {}, cfg = {}, month = M) {
+  const recs = [], days = new Date(+month.slice(0, 4), +month.slice(5), 0).getDate();
+  for (let i = 1; i <= days; i++) { const k = month + '-' + pad(i); if (over[i]) recs.push(...over[i]); else if (fromKey(k).getDay() !== 5) recs.push(R(k, at(k, 9), at(k, 18))); }
+  return compute(Object.assign({}, st, o.st), pay, recs, items.map((x) => Object.assign({ staffId: 'a', month }, x)), Object.assign({}, DEF, cfg), month, envOf(o));
+}
+const RAISE = (from) => ({ salary: 12000, from, hist: [{ salary: 9000, from: '' }] }); // 12,000 ÷ 30 = 400 في اليوم
+
+describe('T-25 تاريخ سريان المرتب', () => {
+  test('مرتب من غير تاريخ: نفس الحساب القديم', () => { assert.equal(net(runP({ salary: 9000 })), 9000); assert.equal(net(runP({ salary: 10000 })), 10000); });
+  test('زيادة من 1 ديسمبر: نوفمبر المفتوح = 9,000، وديسمبر = 12,000', () => {
+    assert.equal(net(runP(RAISE('2026-12-01'))), 9000);
+    assert.equal(net(runP(RAISE('2026-12-01'), {}, [], { today: '2027-01-01', now: at('2027-01-01', 12) }, {}, '2026-12')), 12000);
+  });
+  test('زيادة من 16 نوفمبر: 15×300 + 15×400 = 10,500، ومكتوبة في التحذيرات', () => {
+    const r = runP(RAISE(D(16))); assert.equal(net(r), 10500); assert.ok(r.warns.some((w) => w.includes('المرتب اتغيّر')), r.warns.join('|'));
+  });
+  test('غياب قبل الزيادة بـ 300 وبعدها بـ 400: 10,500 − 700 = 9,800', () => assert.equal(net(runP(RAISE(D(16)), { 10: [], 19: [] })), 9800));
+  test('تأخير ساعة بعد الزيادة: 60 ÷ 540 × 400 = 44.44. وقبلها 33.33', () => {
+    assert.equal(runP(RAISE(D(16)), { 18: [R(D(18), at(D(18), 10), at(D(18), 18))] }).late, -4444);
+    assert.equal(runP(RAISE(D(16)), { 10: [R(D(10), at(D(10), 10), at(D(10), 18))] }).late, -3333);
+  });
+  test('إضافي ساعتين قبل الزيادة: 2 × 33.33 = 66.67. وبعدها 2 × 44.44 = 88.89', () => {
+    assert.equal(runP(RAISE(D(16)), {}, [{ type: 'ot', date: D(10), mins: 120 }]).ot, 6667);
+    assert.equal(runP(RAISE(D(16)), {}, [{ type: 'ot', date: D(18), mins: 120 }]).ot, 8889);
+  });
+  test('نسيان انصراف رقم 6 قبل الزيادة: نص يوم = 150', () => {
+    const o = {}; [1, 2, 3, 4, 5, 7].forEach((i) => { o[i] = [R(D(i), at(D(i), 9), null)]; });
+    assert.equal(runP(RAISE(D(16)), o).forgot, -15000);
+  });
+  test('زيادتين: 10×300 + 10×400 + 10×500 = 12,000', () => assert.equal(net(runP({ salary: 15000, from: D(21), hist: [{ salary: 9000, from: '' }, { salary: 12000, from: D(11) }] })), 12000));
+  test('بدأ يوم 11 والزيادة يوم 21: 10×300 + 10×400 = 7,000', () => assert.equal(net(runP(Object.assign({ start: D(11) }, RAISE(D(21))))), 7000));
+  test('الشهر بيتقسم على أيامه: زيادة 16 ديسمبر = 9,000×15÷31 + 12,000×16÷31 = 10,548.39', () => assert.equal(net(runP(RAISE('2026-12-16'), {}, [], { today: '2027-01-01', now: at('2027-01-01', 12) }, {}, '2026-12')), 10548.39));
+  test('قيمة اليوم والساعة المعروضة = مرتب آخر الشهر', () => { const r = runP(RAISE(D(16))); assert.equal(r.salary, 12000); assert.equal(r.day, 40000); assert.equal(runP(RAISE('2026-12-01')).day, 30000); });
+});
+
+describe('T-25 تسجيل المرتب الجديد', () => {
+  const f = () => win.ThrillsPay._t.nextPay;
+  test('أول زيادة: القديم بيتحفظ من غير تاريخ', () => assert.deepEqual(f()({ salary: 9000 }, 10000, '2027-01-01'), { salary: 10000, from: '2027-01-01', hist: [{ salary: 9000, from: '' }] }));
+  test('زيادة تانية بتتضاف للتاريخ', () => assert.deepEqual(f()({ salary: 10000, from: '2026-11-01', hist: [{ salary: 9000, from: '' }] }, 11000, '2027-01-01'), { salary: 11000, from: '2027-01-01', hist: [{ salary: 9000, from: '' }, { salary: 10000, from: '2026-11-01' }] }));
+  test('تاريخ أقدم من زيادة متسجّلة: بيحل محلها', () => assert.deepEqual(f()({ salary: 10000, from: '2027-01-01', hist: [{ salary: 9000, from: '' }] }, 11000, '2026-12-01'), { salary: 11000, from: '2026-12-01', hist: [{ salary: 9000, from: '' }] }));
+  test('تصحيح رقم غلط: التاريخ والقديم زي ما هم', () => assert.deepEqual(f()({ salary: 10000, from: '2026-12-01', hist: [{ salary: 9000, from: '' }] }, 10500, null), { salary: 10500 }));
+});

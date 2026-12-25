@@ -21,9 +21,22 @@ const hm=m=>{m=Math.round(m);const h=Math.floor(m/60),x=m%60;return (h?h+' س':'
 const defMonth=()=>{const d=new Date();const m=d.getFullYear()+'-'+pad(d.getMonth()+1);return d.getDate()<=P.cfg.payDay?shiftM(m,-1):m};
 
 /* ---------- pure calculation (بتتختبر لوحدها) ---------- */
+/* تاريخ سريان المرتب: pay = {salary, from, hist:[{salary, from}]}. أي مرتب من غير from يفضل بنفس الحساب القديم */
+function salAt(pay,k){
+  if(!pay||!pay.from||k>=pay.from)return n(pay&&pay.salary);
+  let v=null,b='';(pay.hist||[]).forEach(h=>{const f=(h&&h.from)||'';if(h&&f<=k&&(v===null||f>=b)){v=n(h.salary);b=f}});
+  return v===null?n(pay.salary):v;
+}
+/* المرتب الجديد: from = بيبدأ من إمتى، و null = تصحيح للرقم نفسه من غير زيادة */
+function nextPay(old,salary,from){
+  if(!from)return {salary};
+  const all=((old&&old.hist)||[]).concat({salary:n(old&&old.salary),from:(old&&old.from)||''}).filter(h=>(h.from||'')<from).map(h=>({salary:h.salary,from:h.from||''}));
+  return {salary,from,hist:all};
+}
 function compute(st,pay,recs,items,cfg,month,env){
-  const salary=n(pay&&pay.salary),day=salary/cfg.divisor,hour=day/env.shiftHours;
-  const [from,to]=range(month),mine=recs.filter(r=>r.staffId===st.id);
+  const [from,to]=range(month),salary=salAt(pay,to),day=salary/cfg.divisor,hour=day/env.shiftHours;   // المعروض: مرتب آخر الشهر
+  const dayAt=k=>k?salAt(pay,k)/cfg.divisor:day,hourAt=k=>dayAt(k)/env.shiftHours;   // كل يوم بمرتبه وقتها
+  const mine=recs.filter(r=>r.staffId===st.id);
   const its=items.filter(i=>i.staffId===st.id&&i.month===month);
   const coverIn=items.filter(i=>i.type==='cover'&&i.month===month&&i.coverId===st.id);   // اللي غطّى
   const coverOut=items.filter(i=>i.type==='cover'&&i.month===month&&i.lateId===st.id);   // المتأخر
@@ -50,7 +63,7 @@ function compute(st,pay,recs,items,cfg,month,env){
       row.lateDays=dd;
       if(dd&&waive){row.lateWaived=true;dd=0}
       if(dd&&cov){row.lateCover=true;dd=0}
-      if(dd)L('late','تأخير '+row.late+' د ('+(perMin?(dd>=1?'يوم (حد أقصى)':'خصم '+row.late+' دقيقة'):(dd===1?'يوم':'نص يوم'))+')',-c100(dd*day),k);
+      if(dd)L('late','تأخير '+row.late+' د ('+(perMin?(dd>=1?'يوم (حد أقصى)':'خصم '+row.late+' دقيقة'):(dd===1?'يوم':'نص يوم'))+')',-c100(dd*dayAt(k)),k);
       if(off!=null){
         let gap=0;for(let i=0;i<rs.length-1;i++){if(rs[i].earlyLeave&&rs[i].earlyLeave.perm&&rs[i].outAt)gap+=Math.max(0,(rs[i+1].inAt-rs[i].outAt)/60000)}   // استئذان: النهاية بتتأخر بقدر الغياب فمش إضافي
         const end=r0.inAt-off*60000+gap*60000+(env.hoursOf?env.hoursOf(r0):env.shiftHours)*3600e3,last=rs.filter(r=>r.outAt).sort((a,b)=>b.outAt-a.outAt)[0];
@@ -61,7 +74,7 @@ function compute(st,pay,recs,items,cfg,month,env){
         if(isOffDay(k)){
           const oi0=its.find(i=>i.type==='ot'&&i.date===k),m=Math.floor(worked-(oi0?n(oi0.mins):0));row.ot=0;
           if(open){if(k<env.today)offNoOut.push(k)}
-          else if(m>0){row.offMin=m;row.offDec=has('off_ot')?'ot':has('off_ok')?'ok':'';if(row.offDec==='ot')L('ot','شغل يوم الإجازة '+hm(m),c100(m/60*hour*cfg.otRate),k)}
+          else if(m>0){row.offMin=m;row.offDec=has('off_ot')?'ot':has('off_ok')?'ok':'';if(row.offDec==='ot')L('ot','شغل يوم الإجازة '+hm(m),c100(m/60*hourAt(k)*cfg.otRate),k)}
         }else if(!open){
           let gap=0,hole=0;for(let i=0;i<rs.length-1;i++){const g=Math.max(0,(rs[i+1].inAt-rs[i].outAt)/60000);if(rs[i].earlyLeave&&rs[i].earlyLeave.perm)gap+=g;else hole+=g}
           const lastR=rs.slice().sort((a,b)=>b.outAt-a.outAt)[0],permOut=!!(lastR.earlyLeave&&lastR.earlyLeave.perm);   // استأذن ومرجعش: قواعد الاستئذان بس
@@ -69,13 +82,13 @@ function compute(st,pay,recs,items,cfg,month,env){
           const m=Math.round(Math.min(Math.max(0,(end-lastR.outAt)/60000)+hole,hrs*60-worked));   // التأخير محسوب لوحده فمش داخل هنا
           if(!permOut&&env.now>=end&&m>tol){
             row.short=m;row.shortDec=has('short')?'cut':has('short_ok')?'ok':'';
-            if(row.shortDec==='cut')L('early','ناقص '+hm(m)+' من الوردية',-Math.min(c100(m/60/hrs*day),Math.max(0,c100(day)-c100(dd*day))),k);
+            if(row.shortDec==='cut')L('early','ناقص '+hm(m)+' من الوردية',-Math.min(c100(m/60/hrs*dayAt(k)),Math.max(0,c100(dayAt(k))-c100(dd*dayAt(k)))),k);
           }
         }
         row.pend=(row.short&&!row.shortDec?1:0)+(row.offMin&&!row.offDec?1:0);
       }
       const oi=its.find(i=>i.type==='ot'&&i.date===k);
-      if(oi){row.otOk=n(oi.mins);L('ot','إضافي '+row.otOk+' د',c100(row.otOk/60*hour*cfg.otRate),k)}
+      if(oi){row.otOk=n(oi.mins);L('ot','إضافي '+row.otOk+' د',c100(row.otOk/60*hourAt(k)*cfg.otRate),k)}
       {const pe=rs.filter(r=>r.earlyLeave&&r.earlyLeave.perm);pe.forEach(r=>{const e=r.earlyLeave,inf=!!(e&&e.to&&e.to!=='لسه ماستأذنش'&&e.to!=='—'),lapsed=!r.permOk&&!inf&&cfg.permDecideDays>0&&(r.outAt||0)+cfg.permDecideDays*864e5<env.now;permAll.push({k,no:r.permOk==='no'||lapsed,lapsed,ok:r.permOk==='ok'})});if(pe.length){row.perm=pe.length;row.permNo=pe.some(r=>r.permOk==='no');row.permBack=pe.every(r=>rs.some(x=>x!==r&&x.inAt>=(r.outAt||0)))}}
       {const ee=rs.find(r=>r.earlyLeave&&!r.earlyLeave.perm);if(ee)row.early=ee.earlyLeave;else if(rs.some(r=>r.earlyLeave&&r.earlyLeave.perm)&&!row.permBack)row.early=rs.find(r=>r.earlyLeave).earlyLeave}
       if(rs.some(r=>!r.outAt&&(k<env.today||env.now-r.inAt>=env.openMax))){row.forgot=true;forgot.push(k)}
@@ -85,17 +98,17 @@ function compute(st,pay,recs,items,cfg,month,env){
     else if(k===env.today){row.status='today'}
     else if(its.some(i=>i.type==='leave'&&i.date===k)){row.status='leave';leaves.push(k)}
     else if(its.some(i=>i.type==='absent_ok'&&i.date===k)){row.status='waived'}
-    else{row.status='absent';L('absent','غياب من غير إذن '+k.slice(8)+' ('+cfg.absentDays+' أيام)',-c100(cfg.absentDays*day),k)}
+    else{row.status='absent';L('absent','غياب من غير إذن '+k.slice(8)+' ('+cfg.absentDays+' أيام)',-c100(cfg.absentDays*dayAt(k)),k)}
     days.push(row);k=env.addDays(k,1);
   }
   const pend=days.filter(d=>d.pend).length;
   if(pend)warns.push('أيام مستنية قرارك: '+pend+'. المرتب محسوب كأنها كاملة ومن غير زيادة');
   if(offNoOut.length)warns.push('اشتغل يوم إجازته ونسي الانصراف: '+offNoOut.map(d=>d.slice(8)).join('، ')+'. سجّل الانصراف عشان الساعات تتحسب');
-  forgot.forEach((d,i)=>{if(i>=cfg.forgotFree)L('forgot','نسيان انصراف رقم '+(i+1)+' (بعد '+cfg.forgotFree+' تحذيرات)',-c100(cfg.forgotDays*day),d)});
+  forgot.forEach((d,i)=>{if(i>=cfg.forgotFree)L('forgot','نسيان انصراف رقم '+(i+1)+' (بعد '+cfg.forgotFree+' تحذيرات)',-c100(cfg.forgotDays*dayAt(d)),d)});
   permAll.forEach((q,i)=>{   // الاستئذان: عدد مسموح في الشهر، وأكتر منه أو المرفوض بيتحوّل لجزاء بالمقدار اللي المدير محدده (صفر = علامة بس)
     const extra=i>=cfg.permFree&&!q.ok;
-    if(q.no){if(cfg.permRejDays>0)L('perm',q.lapsed?'استئذان من غير قرار (المهلة عدّت)':'استئذان مرفوض',-c100(cfg.permRejDays*day),q.k)}
-    else if(extra&&cfg.permExtraDays>0)L('perm','استئذان رقم '+(i+1)+' (بعد '+cfg.permFree+' مسموحة)',-c100(cfg.permExtraDays*day),q.k);
+    if(q.no){if(cfg.permRejDays>0)L('perm',q.lapsed?'استئذان من غير قرار (المهلة عدّت)':'استئذان مرفوض',-c100(cfg.permRejDays*dayAt(q.k)),q.k)}
+    else if(extra&&cfg.permExtraDays>0)L('perm','استئذان رقم '+(i+1)+' (بعد '+cfg.permFree+' مسموحة)',-c100(cfg.permExtraDays*dayAt(q.k)),q.k);
   });
   if(permAll.length>cfg.permFree)warns.push('استئذانات '+permAll.length+' أكتر من المسموح ('+cfg.permFree+' في الشهر)');
   if(permAll.some(q=>q.no&&!q.lapsed))warns.push('فيه استئذان مرفوض');if(permAll.some(q=>q.lapsed))warns.push('فيه استئذان المهلة عدّت من غير قرار (اتحسب مرفوض)');
@@ -110,18 +123,21 @@ function compute(st,pay,recs,items,cfg,month,env){
     else if(i.type==='penalty')L('penalty','جزاء'+(i.note?' - '+i.note:''),-a,i.date);
     else if(i.type==='bonus')L('bonus','مكافأة'+(i.note?' - '+i.note:''),a,i.date);
   });
-  coverIn.forEach(i=>L('cover','غطّى مكان زميل '+n(i.hours)+' ساعة',c100(n(i.hours)*hour*cfg.otRate),i.date));
-  coverOut.forEach(i=>L('cover','اتغطّى مكانه '+n(i.hours)+' ساعة',-c100(n(i.hours)*(i.rate||hour)*cfg.otRate),i.date));
-  const dim=days.length,preK=startK||(st.orphan&&firstRec)||null,pre=preK?days.filter(d=>d.k<preK).length:0,post=days.filter(d=>d.status!=='present'&&!(preK&&d.k<preK)&&((endK&&d.k>endK)||inBrk(d.k))).length;   // أيام بعد ما مشي أو وهو موقوف (حتى لو لسه مجتش)
+  coverIn.forEach(i=>L('cover','غطّى مكان زميل '+n(i.hours)+' ساعة',c100(n(i.hours)*hourAt(i.date)*cfg.otRate),i.date));
+  coverOut.forEach(i=>L('cover','اتغطّى مكانه '+n(i.hours)+' ساعة',-c100(n(i.hours)*(i.rate||hourAt(i.date))*cfg.otRate),i.date));
+  const dim=days.length,preK=startK||(st.orphan&&firstRec)||null,pre=preK?days.filter(d=>d.k<preK).length:0,isPost=d=>d.status!=='present'&&!(preK&&d.k<preK)&&((endK&&d.k>endK)||inBrk(d.k)),post=days.filter(isPost).length;   // أيام بعد ما مشي أو وهو موقوف (حتى لو لسه مجتش)
   if(post>0&&post<dim)warns.push((endK?'اتشال من الشغل: المرتب اتحسب لحد آخر يوم حضر فيه ('+endK.slice(8)+')':'كان موقوف '+post+' يوم في الشهر: المرتب اتحسب من غيرهم')+'. عدّل بمكافأة أو جزاء لو الاتفاق غير كده');
   if(pre>0&&pre<dim&&startK)warns.push('بدأ الشغل يوم '+startK.slice(8)+': المرتب اتحسب على '+(dim-pre-post)+' يوم من '+dim);
   else if(!startK&&st.createdAt&&env.dkey(st.createdAt)>from&&env.dkey(st.createdAt)<=to)warns.push('اتضاف للنظام يوم '+env.dkey(st.createdAt).slice(8)+'. لو بدأ الشغل يومها حدد "بداية الشغل" في إعدادات المرتبات عشان المرتب يتناسب');
-  const worked=Math.max(0,dim-pre-post),base=c100((pre>0||post>0)&&worked<dim?salary*worked/dim:salary);let net=base;lines.forEach(l=>{net+=l.c});
+  const worked=Math.max(0,dim-pre-post),chg=days.filter((d,i)=>i&&salAt(pay,d.k)!==salAt(pay,days[i-1].k)).map(d=>d.k);   // أيام اتغيّر فيها المرتب جوه الشهر
+  const base=c100(chg.length?days.filter(d=>!(preK&&d.k<preK)&&!isPost(d)).reduce((a,d)=>a+salAt(pay,d.k),0)/dim:(pre>0||post>0)&&worked<dim?salary*worked/dim:salary);let net=base;
+  chg.forEach(d=>warns.push('المرتب اتغيّر يوم '+d.slice(8)+'. القديم: '+nf(salAt(pay,env.addDays(d,-1)))+' ج. الجديد: '+nf(salAt(pay,d))+' ج. كل يوم اتحسب بمرتبه'));
+lines.forEach(l=>{net+=l.c});
   const sum=ks=>lines.filter(l=>ks.indexOf(l.k)>=0).reduce((a,l)=>a+l.c,0);
   if(salary>0&&net<0)warns.push('الصافي سالب');
-  {const dc=c100(day);if(dc>0){   // سقف خصم الجزاءات: مجموع الخصومات الجزائية في الشهر ما يزيدش عن أجر 5 أيام (قانون العمل 14 لسنة 2025، المادة 140). يوم الغياب نفسه مش جزاء، اللي زيادة عنه هو الجزاء.
-    const pen=lines.reduce((a,l)=>a+(l.k==='late'||l.k==='forgot'||l.k==='penalty'||l.k==='perm'?-l.c:l.k==='absent'?Math.max(0,-l.c-dc):0),0);
-    if(pen>5*dc)warns.push('الخصومات الجزائية '+(Math.round(pen/dc*10)/10)+' يوم، وده أكتر من الحد القانوني (5 أيام أجر في الشهر). راجعها قبل الصرف')}}
+  {const dc=c100(day),dcOf=l=>c100(dayAt(l.date))||dc;if(dc>0){   // سقف خصم الجزاءات: مجموع الخصومات الجزائية في الشهر ما يزيدش عن أجر 5 أيام (قانون العمل 14 لسنة 2025، المادة 140). يوم الغياب نفسه مش جزاء، اللي زيادة عنه هو الجزاء.
+    const pen=lines.reduce((a,l)=>a+(l.k==='late'||l.k==='forgot'||l.k==='penalty'||l.k==='perm'?-l.c:l.k==='absent'?Math.max(0,-l.c-dcOf(l)):0)*(dc/dcOf(l)),0);
+    if(pen>5*dc+1e-6)warns.push('الخصومات الجزائية '+(Math.round(pen/dc*10)/10)+' يوم، وده أكتر من الحد القانوني (5 أيام أجر في الشهر). راجعها قبل الصرف')}}
   return {id:st.id,name:st.name,branch:st.branch,salary,base,day:c100(day),hour:c100(hour),days,lines,warns,net,
     late:sum(['late']),early:sum(['early']),absent:sum(['absent']),forgot:sum(['forgot']),adv:sum(['advance','credit']),short:sum(['shortage']),pen:sum(['penalty','perm']),
     ot:sum(['ot']),bonus:sum(['bonus']),cover:sum(['cover']),
@@ -314,8 +330,7 @@ async function saveForm(){
     ok=await addItem(Object.assign({},base,{date:d,month:d.slice(0,7),mins:m}));
   }else if(f.type==='cover'){
     const cid=val('#pf-cover'),h=n(val('#pf-hours'));if(!cid||!(h>0))return err('اختار اللي غطّى وعدد الساعات');
-    const cv=rowOf(cid);
-    ok=await addItem({type:'cover',month:P.month,date:f.date,lateId:f.staffId,coverId:cid,hours:h,rate:(cv&&cv.hour||0)/100,replace:$('#pf-rep').checked});
+    ok=await addItem({type:'cover',month:P.month,date:f.date,lateId:f.staffId,coverId:cid,hours:h,rate:c100(salAt(P.pay[cid],f.date)/P.cfg.divisor/env().shiftHours)/100,replace:$('#pf-rep').checked});
   }
   if(ok){P.form=null;T().toast('اتسجّل');openDetail(f.staffId)}
 }
@@ -330,6 +345,22 @@ function coverForm(staffId,date){
 }
 
 /* ---------- salaries & rules tab ---------- */
+/* المرتب الجديد بيبدأ من إمتى */
+const salWas=p=>salAt(p,T().addDays(p.from,-1));
+function salNote(p){return p&&p.from?'<small class="muted">من '+T().fmtDateY(p.from)+'، وقبلها '+nf(salWas(p))+' ج</small>':''}
+function salForm(id,v){
+  const t=T(),{esc,openModal,fmtDateY}=t,p=P.pay[id]||{},st=t.S.staff.find(s=>s.id===id)||{};P.openId=null;P.sal={id,v};
+  openModal('<div class="pf"><h2>مرتب '+esc(st.name||'')+'</h2><p class="muted" style="margin:0">القديم: '+nf(p.salary)+' ج. الجديد: '+nf(v)+' ج. الأيام اللي قبل التاريخ ده بتفضل على المرتب القديم، والشهور المقفولة مش بتتغيّر.</p>'+
+    '<label class="f">المرتب الجديد بيبدأ من<input id="ps-from" class="inp" type="date" value="'+esc(P.salFrom||t.dkey(Date.now()).slice(0,8)+'01')+'"></label>'+
+    (p.from?'<div class="fnote">متسجّل قبل كده: '+nf(p.salary)+' ج من '+fmtDateY(p.from)+'. لو اخترت نفس التاريخ أو تاريخ قبله، المرتب الجديد هيحل محله.</div>':'')+
+    '<div class="err" id="ps-err"></div><div class="actions"><button class="btn pri" data-pa="salsave">حفظ</button><button class="btn" data-act="close">إلغاء</button></div>'+
+    '<div class="actions"><button class="btn sm" data-pa="salfix">الرقم القديم كان غلط، صحّحه بس</button></div><small class="muted">التصحيح بيغيّر حساب كل الأيام اللي كانت على الرقم القديم في الشهور المفتوحة.</small></div>');
+}
+async function salSave(from){
+  const t=T(),f=P.sal;if(!f||P.salBusy)return;
+  if(from!==null&&!/^\d{4}-\d{2}-\d{2}$/.test(from)){t.$('#ps-err').textContent='اختار التاريخ';return}
+  P.salBusy=true;try{if(await t.wr(()=>t.S.db.doc('pay/'+f.id).set(Object.assign(nextPay(P.pay[f.id],f.v,from),{updatedAt:Date.now()}),{merge:true}))){if(from)P.salFrom=from;P.sal=null;t.closeModal();t.toast('اتحفظ');refresh()}}finally{P.salBusy=false}
+}
 function tabSet(){
   sub();if(!ready())return '<div class="empty cloading">جاري التحميل...</div>';
   const {esc,S}=T();const c=P.cfg;
@@ -338,7 +369,7 @@ function tabSet(){
   return '<h2 style="font-size:1.3rem">المرتبات والقواعد</h2>'+
     '<section class="sec"><h3>مرتب كل موظف (شهري)</h3><small class="muted">المرتبات دي ما بتظهرش غير ليك.</small><div class="list">'+
     (list.length?list.map(s=>'<div class="item"><div class="who">'+window.TidyAv.h(s)+'<div><b>'+esc(s.name)+'</b><small>'+esc(T().brName(s.branch))+'</small></div></div>'+
-      '<div class="psal"><input class="inp num" type="number" inputmode="decimal" min="0" step="any" placeholder="المرتب" data-psal="'+esc(s.id)+'" value="'+((P.pay[s.id]&&P.pay[s.id].salary)||'')+'" aria-label="مرتب '+esc(s.name)+'"><label class="pstart">بداية الشغل<input class="inp" type="date" data-pstart="'+esc(s.id)+'" value="'+esc((P.pay[s.id]&&P.pay[s.id].start)||'')+'" aria-label="بداية شغل '+esc(s.name)+'"></label></div></div>').join(''):'<div class="empty">ضيف موظفين الأول. <div class="actions"><button class="btn pri" data-act="tab" data-t="staff">+ ضيف موظف</button></div></div>')+'</div></section>'+
+      '<div class="psal"><input class="inp num" type="number" inputmode="decimal" min="0" step="any" placeholder="المرتب" data-psal="'+esc(s.id)+'" value="'+((P.pay[s.id]&&P.pay[s.id].salary)||'')+'" aria-label="مرتب '+esc(s.name)+'">'+salNote(P.pay[s.id])+'<label class="pstart">بداية الشغل<input class="inp" type="date" data-pstart="'+esc(s.id)+'" value="'+esc((P.pay[s.id]&&P.pay[s.id].start)||'')+'" aria-label="بداية شغل '+esc(s.name)+'"></label></div></div>').join(''):'<div class="empty">ضيف موظفين الأول. <div class="actions"><button class="btn pri" data-act="tab" data-t="staff">+ ضيف موظف</button></div></div>')+'</div></section>'+
     '<section class="sec"><h3>قواعد الحساب</h3>'+
     '<div class="row2">'+f('divisor','أيام الشهر لحساب قيمة اليوم','المرتب ÷ الرقم ده = قيمة اليوم. ساعة الوردية من الإعدادات.')+f('payDay','يوم صرف المرتب في الشهر','')+'</div>'+
 '<details class="sgrp" open><summary>التأخير</summary><div class="sgb">'+
@@ -392,6 +423,8 @@ document.addEventListener('click',async e=>{
     case 'add':form(el.dataset.t,P.openId||P.lastId);break;
     case 'formback':{const id=P.form&&P.form.staffId;P.form=null;if(id)openDetail(id);else closeModal()}break;
     case 'formsave':await saveForm();break;
+    case 'salsave':await salSave(($('#ps-from')||{}).value||'');break;
+    case 'salfix':await salSave(null);break;
     case 'day':{
       const id=P.openId,d=el.dataset.d,ty=el.dataset.t;
       if(ty==='cover'){coverForm(id,d);break}
@@ -446,7 +479,8 @@ document.addEventListener('change',async e=>{
   if(x.dataset.pstart){const id=x.dataset.pstart,v=x.value||null;
     if(await t.wr(()=>t.S.db.doc('pay/'+id).set({start:v,updatedAt:Date.now()},{merge:true})))t.toast('اتحفظ');return}
   if(!x.dataset.psal)return;
-  const v=n(x.value);const id=x.dataset.psal;
+  const v=n(x.value);const id=x.dataset.psal,old=n(P.pay[id]&&P.pay[id].salary);
+  if(old>0&&v>0){x.value=P.pay[id].salary;if(v!==old)salForm(id,v);return}   // مرتب متسجّل قبل كده: لازم نعرف الجديد بيبدأ من إمتى
   if(await t.wr(()=>t.S.db.doc('pay/'+id).set({salary:v,updatedAt:Date.now()},{merge:true})))t.toast('اتحفظ');
 });
 
@@ -495,5 +529,5 @@ function monthRows(month,recs,fresh){
   const e=env();return staffFor(recs,month).map(s=>compute(s,P.pay[s.id],recs,P.items,P.cfg,month,e));
 }
 let lastPub=0;function autoPub(){if(Date.now()-lastPub<180000)return;lastPub=Date.now();publish().catch(()=>{})}
-window.ThrillsPay={openId:()=>P.openId,hero(){if(!ready()||!P.month)return null;const sn=P.months[P.month],lk=!!(sn&&sn.locked);if(!lk&&(P.recsFor!==P.month||!P.recs))return null;return {month:P.month,rows:rows(),paid:(sn&&sn.paid)||{},due:shiftM(P.month,1)+'-'+pad(P.cfg.payDay)}},autoPub,ensure:ready2,monthRows,ready,publish,suggest,month:()=>P.month,items:()=>P.items,defMonth:()=>defMonth(),shiftM,payCfg:()=>P.cfg,addItem,salaryCost,isLocked,tab(name){return name==='payset'?tabSet():tabPayroll()},clear,_t:{compute,DEF,c100}};
+window.ThrillsPay={openId:()=>P.openId,hero(){if(!ready()||!P.month)return null;const sn=P.months[P.month],lk=!!(sn&&sn.locked);if(!lk&&(P.recsFor!==P.month||!P.recs))return null;return {month:P.month,rows:rows(),paid:(sn&&sn.paid)||{},due:shiftM(P.month,1)+'-'+pad(P.cfg.payDay)}},autoPub,ensure:ready2,monthRows,ready,publish,suggest,month:()=>P.month,items:()=>P.items,defMonth:()=>defMonth(),shiftM,payCfg:()=>P.cfg,addItem,salaryCost,isLocked,tab(name){return name==='payset'?tabSet():tabPayroll()},clear,_t:{compute,DEF,c100,salAt,nextPay}};
 })();
