@@ -147,10 +147,14 @@ function metrics(branch){
 function staffMonth(){
   const B=D.base,Pay=window.ThrillsPay;if(!B||!Pay||!Pay.ready||!Pay.ready())return null;
   const recs=recsNow();if(!recs)return null;
-  const month=B.month,ck=D.ts+'|'+month+'|'+recs.length+'|'+(Pay.items?Pay.items().length:0);
+  const month=B.month,ck=D.ts+'|'+month+'|'+recs.length+'|'+(Pay.items?Pay.items().length:0)+'|'+Pay.isLocked(month);
   if(D._sm&&D._sm.k===ck)return D._sm.map;
   const [ms,me]=rangeOf(month),map=new Map();
-  try{Pay.monthRows(month,recs.filter(r=>r.date>=ms&&r.date<=me),true).forEach(r=>map.set(r.id,r))}catch(e){return null}
+  try{
+    const mr=recs.filter(r=>r.date>=ms&&r.date<=me);Pay.monthRows(month,mr,true).forEach(r=>map.set(r.id,r));
+    /* الشهر المقفول: الفلوس من لقطة القفل زي الكشف بالظبط، وأيام الحضور بس من السجلات */
+    if(Pay.isLocked(month))Pay.monthRows(month,mr).forEach(r=>{const f=map.get(r.id);if(r.snap&&f)map.set(r.id,Object.assign({},f,r,{days:f.days}))});
+  }catch(e){return null}
   D._sm={k:ck,map};return map;
 }
 window.ThrillsDash={load,metrics,forgot,rec,invalidate,clear,staffMonth,state:()=>({loaded:!!D.base,busy:!!D.busy,err:D.err})};

@@ -41,7 +41,7 @@ function compute(st,pay,recs,items,cfg,month,env){
     else if(rs.length){
       row.status='present';const r0=rs[0];
       const off=r0.shiftStart?env.offsetOf(r0.inAt,r0.shiftStart):null;
-      row.late=off!=null&&off>0?Math.round(off):0;
+      row.late=off!=null&&off>0&&!isOffDay(k)?Math.round(off):0;   // يوم الإجازة مالوش ميعاد يتأخر عنه
       const waive=its.some(i=>i.type==='late_ok'&&i.date===k),cov=coverOut.find(i=>i.date===k&&i.replace);
       const ha=cfg.halfAfter>cfg.grace?cfg.halfAfter:cfg.grace;   // بعد السماح وقبل حد الخصم = تأخير بيتسجّل من غير خصم
       const hrs=(env.hoursOf?env.hoursOf(r0):env.shiftHours)||9,perMin=cfg.lateMin!==false;

@@ -106,3 +106,25 @@ describe('T-10 شغل يوم الإجازة الأسبوعية', () => {
   test('اشتغل يوم إجازته ونسي الانصراف: تحذير', () => assert.ok(run({ 6: [R(D(6), at(D(6), 9), null)] }).warns.some((w) => w.includes('إجازته'))));
   test('يوم الإجازة اتبدّل ليوم شغل: مفيش قرار', () => assert.equal(run(o, [], { isOff: (s, k) => k !== D(6) && fromKey(k).getDay() === 5 }).cnt.pend, 0));
 });
+
+describe('T-23 مفيش خصم تأخير على شغل يوم الإجازة', () => {
+  const lateOff = (h, m = 0, to = 18) => ({ 6: [R(D(6), at(D(6), h, m), at(D(6), to))] });
+  test('تأخير 146 دقيقة يوم الإجازة: الصافي كامل والقرار لسه مستني', () => {
+    const r = run(lateOff(11, 26)); assert.equal(net(r), 9000); assert.equal(r.late, 0); assert.equal(r.cnt.late, 0); assert.equal(r.cnt.pend, 1); assert.equal(day(r, 6).offMin, 394);
+  });
+  test('جه بعد ميعاده بـ 9 ساعات = نفس اللي ما جاش خالص', () => assert.equal(net(run(lateOff(18, 0, 20))), net(run())));
+  test('نظام الشرايح القديم: مفيش خصم برضه', () => assert.equal(net(run(lateOff(12), [], {}, { lateMin: false })), 9000));
+  test('احسبه إضافي: الساعات بس من غير خصم تأخير. ومن غير زيادة: الصافي كامل', () => {
+    assert.equal(net(run(lateOff(12), [{ type: 'off_ot', date: D(6) }])), 9200);
+    assert.equal(net(run(lateOff(12), [{ type: 'off_ok', date: D(6) }])), 9000);
+  });
+  test('إعفاء تأخير متسجل قبل كده على نفس اليوم: نفس الصافي', () => assert.equal(net(run(lateOff(12), [{ type: 'late_ok', date: D(6) }])), 9000));
+  test('لسه جوه الشغل يوم إجازته: مفيش خصم', () => assert.equal(net(run({ 6: [R(D(6), at(D(6), 12), null)] }, [], { today: D(6), now: at(D(6), 14) })), 9000));
+  test('مفيش علامة تأخير على اليوم ولا أزرار إعفاء', () => { const d = day(run(lateOff(12)), 6); assert.equal(d.late, 0); assert.equal(!!d.lateDays, false); assert.equal(!!d.lateWarn, false); });
+  test('يوم شغل عادي: خصم التأخير زي ما هو', () => assert.equal(run({ 1: [R(D(1), at(D(1), 11, 26), at(D(1), 18))] }).late, -8111));
+  test('تبديل: الجمعة بقت شغل والسبت بقى إجازة', () => {
+    const isOff = (s, k) => k === D(7) || (k !== D(6) && fromKey(k).getDay() === 5);
+    assert.equal(run(lateOff(12), [], { isOff }).late, -10000);
+    assert.equal(run({ 6: [R(D(6), at(D(6), 9), at(D(6), 18))], 7: [R(D(7), at(D(7), 12), at(D(7), 18))] }, [], { isOff }).late, 0);
+  });
+});
