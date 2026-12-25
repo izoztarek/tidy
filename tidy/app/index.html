@@ -245,6 +245,8 @@ document.addEventListener('input',function(e){
 function fld(l,id,v,ex){return '<div class="fld"><label for="'+id+'">'+l+'</label><input id="'+id+'" value="'+esc(v||'')+'" '+(ex||'')+'></div>'}
 function noTenantView(){
   if(S.needVerify)return '<div class="center"><div class="box">'+LOGO+'<h1>أكّد إيميلك</h1><p class="lead">بعتنا كود من 6 أرقام على '+(function(){var e=(S.user&&S.user.email)||'';if(!e){try{e=(JSON.parse(localStorage.getItem('tidy.pend')||'{}')||{}).em||''}catch(x){}}return e?'<b dir="ltr">'+esc(e)+'</b>':'إيميلك'})()+'. افتح الإيميل (وشوف الـ Spam كمان) واكتب الكود هنا.</p><div class="fld"><label for="vcode">الكود</label><input id="vcode" dir="ltr" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" style="text-align:center;font-size:24px;letter-spacing:8px"></div><div class="err" id="aerr" role="alert">'+esc(S.msg)+'</div><div class="row2"><button class="btn dark" data-a="checkcode">تأكيد</button><button class="btn" data-a="verify">ابعت كود تاني</button></div><div class="row2"><button class="btn" data-a="logout">خروج</button></div></div></div>';
+  /* T-53: معاه دعوة وكمان بيانات تسجيل محل محفوظة. يختار بنفسه، ومايتعملش محل من غير اختياره */
+  if(S.who==='pick'&&S.inv)return '<div class="center"><div class="box" data-inv="1">'+LOGO+'<h1>معاك دعوة على الإيميل ده</h1><p class="lead">فيه محل دعاك مدير على <b dir="ltr">'+esc(S.user.email)+'</b>، وإنت كمان كنت بدأت تسجّل محل'+(S.comp&&S.comp.shop?' باسم <b>'+esc(S.comp.shop)+'</b>':'')+'. تكمّل بإيه؟</p><div class="row2"><button class="btn dark" type="button" data-a="who" data-v="mgr">ادخل مدير</button><button class="btn" type="button" data-a="who" data-v="owner">أنا صاحب محل</button></div><p class="au-l"><button type="button" class="lnk" data-a="logout">خروج</button></p></div></div>';
   if(S.who==='pick')return '<div class="center"><div class="box">'+LOGO+'<h1>إيميلك اتأكد</h1><p class="lead">فاضل خطوة واحدة على الحساب <b dir="ltr">'+esc(S.user.email)+'</b>. إنت مين في المحل؟</p><div class="row2"><button class="btn dark" type="button" data-a="who" data-v="owner">أنا صاحب المحل</button><button class="btn" type="button" data-a="who" data-v="mgr">أنا مدير ومعايا دعوة</button></div><p class="au-l"><button type="button" class="lnk" data-a="logout">خروج</button></p></div></div>';
   if(S.who==='mgr')return '<div class="center"><div class="box">'+LOGO+'<h1>مفيش دعوة على الإيميل ده</h1><p class="lead">اطلب من صاحب المحل يبعت دعوة على <b dir="ltr">'+esc(S.user.email)+'</b> من "المديرين"، وبعدها جرّب تاني.</p><div class="row2"><button class="btn dark" type="button" data-a="verified">جرّب تاني</button><button class="btn" type="button" data-a="who" data-v="pick">رجوع</button></div><p class="au-l"><button type="button" class="lnk" data-a="logout">خروج</button></p></div></div>';
   if(S.who==='owner')return shopForm(S.comp||{});
@@ -446,6 +448,7 @@ function doJoin(){
   }).catch(function(e){S.busy=false;S.signing=false;S.ready=true;setErr(arabicAuthErr(e&&e.code||''))});
 }
 function getPend(){try{return JSON.parse(localStorage.getItem('tidy.pend')||'null')}catch(e){return null}}
+function setPend(p){try{localStorage.setItem('tidy.pend',JSON.stringify(p))}catch(e){}}
 function clearPend(){try{localStorage.removeItem('tidy.pend')}catch(e){}}
 function stopNo(msg){S.noTenant=true;S.msg=msg||'';S.ready=true;render();S.msg=''}
 /* حساب مالك/مدير مفيش له محل: لو الإيميل متأكد نكمل تسجيل المحل (مالك) أو نقبل الدعوة (مدير) */
@@ -454,10 +457,14 @@ function resolveNoTenant(u){
     if(!u.emailVerified){S.noTenant=true;S.needVerify=true;S.ready=true;render();return}
     var p=getPend();
     if(p&&p.em!==String(u.email).toLowerCase())p=null;
-    if(p&&p.kind==='owner'){S.comp=p;return finishSignup(u,p)}
+    var own=p&&p.kind==='owner';
+    if(own)S.comp=S.comp||p;
+    /* T-53: الدعوة الأول، وبعدها بيانات التسجيل المحفوظة. p.mgr = اختار بنفسه إنه مدير */
     return db.doc('invites/'+String(u.email).toLowerCase()).get().then(function(i){
-      if(i.exists)return acceptInvite(u,i.data());
-      S.who=p&&p.kind==='join'?'mgr':'pick';stopNo('');   // مايتعملش محل غير لما يختار بنفسه إنه صاحب المحل
+      S.inv=i.exists;
+      if(i.exists&&(!own||p.mgr))return acceptInvite(u,i.data());
+      if(own&&!i.exists&&!p.mgr)return finishSignup(u,p);
+      S.who=p&&!i.exists?'mgr':'pick';stopNo('');   // مايتعملش محل غير لما يختار بنفسه إنه صاحب المحل
     },function(){S.who='err';stopNo('')});
   });
 }
@@ -524,8 +531,14 @@ document.addEventListener('click',function(e){
   else if(a==='biz'||a==='plan'){document.getElementById('s_'+a).value=v;if(a==='plan')S.plan=v;b.parentNode.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',x===b)})}
   else if(a==='stback'){step(Math.max(1,S.st-1))}
   else if(a==='tab'){S.tab=v;render()}
-  else if(a==='logout'){S.comp=null;auth.signOut()}   // بيانات التسجيل اللي ما كملتش بتفضل لنفس الإيميل لحد ما المحل يتعمل
-  else if(a==='who'){S.who=v;S.msg='';render()}
+  else if(a==='logout'){S.comp=null;S.inv=false;auth.signOut()}   // بيانات التسجيل اللي ما كملتش بتفضل لنفس الإيميل لحد ما المحل يتعمل
+  else if(a==='who'){
+    var wu=auth.currentUser,wp=getPend(),we=String(wu&&wu.email||'').toLowerCase();if(wp&&wp.em!==we)wp=null;
+    /* مدير: ندوّر على الدعوة دلوقتي بجد، والاختيار بيفضل محفوظ مع Refresh و"جرّب تاني" */
+    if(v==='mgr'&&wu){wp=wp||{kind:'join',em:we};wp.mgr=1;setPend(wp);S.ready=false;render();loadTenant(wu);return}
+    if(v==='owner'&&wp){if(wp.kind==='owner'){delete wp.mgr;setPend(wp)}else clearPend()}
+    S.who=v;S.msg='';render();
+  }
   else if(a==='verified'){S.ready=false;render();loadTenant(auth.currentUser)}
   else if(a==='rmmgr'){var bb=db.batch();bb.delete(db.doc('tenants/'+S.tenant.id+'/members/'+v));bb.delete(db.doc('userTenants/'+v));bb.commit().then(function(){toast('اتشال المدير')}).catch(function(){toast('مقدرناش نشيله، جرب تاني.')})}
   else if(a==='rminv'){db.doc('invites/'+v).delete().then(function(){toast('اتلغت الدعوة')}).catch(function(){toast('جرب تاني.')})}
