@@ -222,8 +222,12 @@ function pick(s){
 function step(i){
   if(i.__u2||i.disabled||i.readOnly||i.closest('.cl,.line,.item,.xr,.po-l,.cnt-in,.psal,.qadd'))return;const v=i.value.trim();if(!/^\d{1,3}$/.test(v)||+v>180||(i.dataset.acfg&&i.dataset.acfg!=='partners'))return;
   if(/amt|sal|price|qty|pin|cost/i.test(i.id))return;
-  i.__u2=1;const w=mk('<div class="u2st"></div>'),d=+v>=60?15:+v>=20?5:1;i.replaceWith(w);
-  const mkb=(k,l)=>{const b=mk('<button type="button" aria-label="'+l+'">'+(k<0?'−':'+')+'</button>');let tm;b.addEventListener('click',e=>{e.preventDefault();const lo=i.min===''?0:+i.min,hi=i.max===''?9999:+i.max;i.value=clamp((parseFloat(i.value)||0)+k*d,lo,hi);fire(i,'input');clearTimeout(i.__t);i.__t=setTimeout(()=>{if(i.isConnected)fire(i,'change')},900)});return b};
+  i.__u2=1;const w=mk('<div class="u2st"></div>'),d=+v>=60?15:+v>=20?5:1,lb=i.closest('label'),nm=(i.getAttribute('aria-label')||(lb?[...lb.childNodes].filter(x=>x.nodeType===3).map(x=>x.data).join(' '):'')).replace(/\s+/g,' ').trim();
+  /* زرار − بقى أول عنصر جوه الـ label، فلازم الاسم يتربط بالخانة نفسها، وإلا الضغط على الاسم بينقّص الرقم */
+  if(lb){if(!i.id){const k='u2n-'+(Object.values(i.dataset).join('-').replace(/[^\w-]/g,'')||'x');let q=k,j=1;while(document.getElementById(q))q=k+'-'+(++j);i.id=q}lb.htmlFor=i.id}
+  if(nm)i.setAttribute('aria-label',nm);
+  i.replaceWith(w);
+  const mkb=(k,l)=>{const b=mk('<button type="button" aria-label="'+E(l+(nm?L('، ',', ')+nm:''))+'">'+(k<0?'−':'+')+'</button>');let tm;b.addEventListener('click',e=>{e.preventDefault();const lo=i.min===''?0:+i.min,hi=i.max===''?9999:+i.max;i.value=clamp((parseFloat(i.value)||0)+k*d,lo,hi);fire(i,'input');clearTimeout(i.__t);i.__t=setTimeout(()=>{if(i.isConnected)fire(i,'change')},900)});return b};
   w.append(mkb(-1,L('أقل','Less')),i,mkb(1,L('أكتر','More')));
 }
 /* تاريخ → النهارده / إمبارح */
