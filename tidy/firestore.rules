@@ -91,10 +91,13 @@ service cloud.firestore {
               && request.resource.data.role == 'owner' && request.resource.data.createdAt == request.time)
           // مدير بدعوة من المالك: لازم إيميل متأكد ومطابق للدعوة
           || (invitedTo(tid) && request.auth.uid == uid
-              && request.resource.data.keys().hasOnly(['role','email','createdAt'])
+              && request.resource.data.keys().hasOnly(['role','email','createdAt','pay'])
+              && request.resource.data.get('pay', null) == get(/databases/$(database)/documents/invites/$(request.auth.token.email)).data.get('pay', false)
               && request.resource.data.role == 'manager' && request.resource.data.email == request.auth.token.email
               && request.resource.data.createdAt == request.time);
-        allow update: if isPlatform();
+        // المالك بيقلب مفتاح "يشوف المرتبات" للمدير بس
+        allow update: if isPlatform() || (isOwner(tid) && resource.data.role == 'manager'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pay']) && request.resource.data.pay is bool);
         allow delete: if isPlatform() || (isOwner(tid) && uid != request.auth.uid);
       }
       // سجل الدفعات المؤكدة: لمالك المنصة يكتب، والمحل يقرا
@@ -120,6 +123,20 @@ service cloud.firestore {
                     && request.time < get(/databases/$(database)/documents/tenants/$(tid)).data.trialStart + duration.value(17, 'd'))));
       }
       function isAdmin() { return isMember(tid) && open(); }
+      // T-06 (وثيقة 116): المالك له كل حاجة. المدير المدعو بيشوف الفلوس بس لو مفتاح "يشوف المرتبات" (pay) مفتوح في مستند عضويته.
+      // مدير قديم من غير خانة pay = مفتوح لحد ما المالك يقرر. أي دعوة جديدة بتكتب الخانة، والافتراضي مقفول.
+      function boss() { return isOwner(tid) && open(); }
+      function payOn() {
+        return isMember(tid) && (get(/databases/$(database)/documents/tenants/$(tid)/members/$(request.auth.uid)).data.role == 'owner'
+          || get(/databases/$(database)/documents/tenants/$(tid)/members/$(request.auth.uid)).data.get('pay', true) == true);
+      }
+      function money() { return payOn() && open(); }
+      // سطر في سجل المالك اتكتب في نفس العملية، باسم اللي عملها ووقت السيرفر
+      function logDoc(id) { return getAfter(/databases/$(database)/documents/tenants/$(tid)/olog/$(id)).data; }
+      function logged(id, kind, ref) {
+        return id is string && logDoc(id).kind == kind && logDoc(id).ref == ref && logDoc(id).by == request.auth.uid && logDoc(id).ts == request.time;
+      }
+      function salOf(d) { return d == null ? null : d.get('salary', null); }
       // بعد نهاية الفترة: المالك (بس) يقرا وينزّل بياناته 30 يوم حسب الشروط، من غير أي كتابة. الحساب الموقوف مش داخل
       function endMs() {
         let t = get(/databases/$(database)/documents/tenants/$(tid)).data;
@@ -141,7 +158,9 @@ service cloud.firestore {
       // ===== بيانات تطبيق المحل (نفس منطق قواعد Thrills، لكن جوه المحل) =====
       match /config/{doc} {
         allow read: if canRead() || isPlatform();
-        allow write: if isAdmin() && (doc != 'orders' || hasInv());
+        // الفروع والشيفتات والقواعد للمالك بس. المدير بيسجّل يوم إغلاق، وأقسام الطلبات. config/tidy نسخة من الباقة للتابلت
+        allow write: if isAdmin() && (doc != 'orders' || hasInv())
+          && (isOwner(tid) || doc in ['closed', 'orders'] || (doc == 'tidy' && request.resource.data.plan == plan()));
       }
       // T-14: موديولات الباقة. المخزون والوصفات وأوامر الشراء والطلبات من Pro. القراية مفتوحة، عشان اللي نزّل باقته مايفقدش بياناته
       function plan() { return get(/databases/$(database)/documents/tenants/$(tid)).data.get('plan', 'Starter'); }
@@ -163,7 +182,7 @@ service cloud.firestore {
         allow create: if isAdmin() && slotOk(id, request.resource.data.get('slot', null));
         allow update: if isAdmin() && (request.resource.data.get('slot', null) == resource.data.get('slot', null)
           || slotOk(id, request.resource.data.get('slot', null)));
-        allow delete: if isAdmin();
+        allow delete: if boss();
       }
       match /slots/{n} {
         allow read: if canRead();
@@ -235,12 +254,13 @@ service cloud.firestore {
           && request.resource.data.cat is string && request.resource.data.cat.size() < 40
           && request.resource.data.note is string && request.resource.data.note.size() < 200
           && request.resource.data.ts == request.time);
-        allow update, delete: if isAdmin();
+        allow update: if isAdmin();
+        allow delete: if boss();
       }
       match /acfg/{doc} {
-        allow read: if isAdmin();
+        allow read: if money();
         // مبيعات كل فرع (تقرير المحاسب) لباقة Business بس
-        allow create, update: if isAdmin() && (plan() == 'Business'
+        allow create, update: if money() && (plan() == 'Business'
           || request.resource.data.get('salesBr', null) == (resource == null ? null : resource.data.get('salesBr', null)));
         allow delete: if false;
       }
@@ -338,7 +358,7 @@ service cloud.firestore {
 
       // الأجل: الموظف بيسجّل حاجة اشتراها من المحل (اسم + مبلغ) بعد ما يكتب رقمه السري، وبتتخصم من مرتبه تلقائي. المدير بس هو اللي يعدّل أو يشيل
       match /credits/{id} {
-        allow read: if canRead();
+        allow read: if payOn() || isDevice();
         allow create: if isAdmin() || dev() && (
           request.resource.data.keys().hasOnly(['staffId','staffName','item','amount','date','month','status','by','ts'])
           && request.resource.data.staffId is string && request.resource.data.by == request.resource.data.staffId
@@ -350,7 +370,7 @@ service cloud.firestore {
           && request.resource.data.month is string && request.resource.data.month.size() == 7
           && request.resource.data.status == 'open'
           && request.resource.data.ts == request.time);
-        allow update, delete: if isAdmin();
+        allow update, delete: if money();
       }
 
       // ربط التابلت: dauth = حساب الجهاز (مجهول) تابع للمحل. devices = الجهاز نفسه وسرّه (للمدير بس). الربط بكود من المدير، وبعده الجهاز بيسترجع نفسه بالسر لو الحساب اتغيّر
@@ -393,13 +413,31 @@ service cloud.firestore {
 
       // سجل الباريستا والموظف المثالي: الكل يقرا، المدير بس يكتب (من غير مرتبات)
       match /pub/{id} {
-        allow read: if canRead();
-        allow write: if isAdmin();
+        allow read: if payOn() || isDevice() || (isMember(tid) && id in ['_best', '_items']);   // ملخص الموظف فيه مبالغ مكافآت وجزاءات
+        allow write: if money() || (isAdmin() && id in ['_best', '_items']);
       }
 
-      // سجل التدقيق: المدير بس يقرا ويضيف، ومحدش يعدّل أو يمسح (سجل ثابت)
+      // سجل تعديلات الحضور: المدير يقرا ويضيف، ومحدش يعدّل أو يمسح. الاسم والإيميل والوقت لازم يطابقوا الحساب ووقت السيرفر
+      function signed() {
+        return request.resource.data.by == request.auth.uid && request.resource.data.email == request.auth.token.email && request.resource.data.ts == request.time;
+      }
       match /audit/{id} {
-        allow read, create: if isAdmin();
+        allow read: if isAdmin();
+        allow create: if isAdmin() && signed()
+          && request.resource.data.keys().hasOnly(['action','recId','staffId','name','date','before','after','by','email','ts'])
+          && request.resource.data.action in ['create','edit','delete','fix-forgot','perm-ok','perm-no'];
+        allow update, delete: if false;
+      }
+      // سجل المالك: مرتبات، قفل وفتح شهر، حذف، إعدادات، مديرين. المالك بس يقراه، والمدير بيكتب فيه سطر القفل بس
+      match /olog/{id} {
+        allow read: if boss();
+        allow create: if signed()
+          && request.resource.data.keys().hasOnly(['kind','ref','name','before','after','by','email','ts'])
+          && request.resource.data.ref is string && request.resource.data.ref.size() <= 200
+          && request.resource.data.name is string && request.resource.data.name.size() <= 200
+          && ((boss() && request.resource.data.kind in ['salary','lock','unlock','att-del','staff-del','exp-del','settings','rules','invite','uninvite','mgr-del','mgr-pay'])
+            || (isOwner(tid) && request.resource.data.kind in ['invite','uninvite','mgr-del','mgr-pay'])
+            || (money() && request.resource.data.kind == 'lock'));
         allow update, delete: if false;
       }
 
@@ -437,13 +475,40 @@ service cloud.firestore {
         allow update, delete: if false;
       }
 
-      // المرتبات: كلها للمدير بس (مرتبات، بنود، قواعد، شهور مقفولة)
-      match /pay/{id} { allow read: if isAdmin() || takeout(); allow write: if isAdmin(); }
-      match /payitems/{id} { allow read: if isAdmin() || isPlatform() || takeout();
-        allow write: if isAdmin(); }
-      match /paycfg/{doc} { allow read: if isAdmin() || takeout(); allow write: if isAdmin(); }
-      match /paymonths/{id} { allow read: if isAdmin() || isPlatform() || takeout();
-        allow write: if isAdmin(); }
+      // المرتبات: المالك، والمدير اللي مفتاحه مفتوح يقرا. رقم المرتب للمالك بس، ومايتحفظش من غير سطر في السجل فيه القديم والجديد
+      match /pay/{id} {
+        allow read: if money() || takeout();
+        allow create, update: if boss() && logged(request.resource.data.get('log', null), 'salary', id)
+          && salOf(logDoc(request.resource.data.log).before) == salOf(resource == null ? null : resource.data)
+          && logDoc(request.resource.data.log).after.get('salary', null) == request.resource.data.get('salary', null)
+          && logDoc(request.resource.data.log).after.get('from', null) == request.resource.data.get('from', null)
+          && logDoc(request.resource.data.log).after.get('start', null) == request.resource.data.get('start', null);
+        allow delete: if false;
+      }
+      // البنود: المفتاح المقفول = إجازة وإعفاء تأخير بس، ومن غير مبلغ
+      function soft(d) { return d.type in ['leave', 'late_ok'] && !('amount' in d); }
+      match /payitems/{id} {
+        allow read: if money() || isPlatform() || takeout() || (isAdmin() && resource.data.type in ['leave', 'late_ok']);
+        allow create: if money() || (isAdmin() && soft(request.resource.data));
+        allow update: if money() || (isAdmin() && soft(resource.data) && soft(request.resource.data));
+        allow delete: if money() || (isAdmin() && soft(resource.data));
+      }
+      // القواعد مفيهاش مبالغ: المدير يقرا (الحضور بيستخدمها)، والمالك بس يغيّر
+      match /paycfg/{doc} { allow read: if isAdmin() || takeout(); allow write: if boss(); }
+      // قفل الشهر: اللي مفتاحه مفتوح. الشهر المقفول أرقامه ثابتة ("اتدفع" بس). الفتح للمالك، واللقطة القديمة لازم تتحفظ في السجل
+      match /paymonths/{id} {
+        function locks() {
+          return request.resource.data.keys().hasOnly(['locked','lockedAt','by','rows','paid']) && request.resource.data.locked == true
+            && request.resource.data.by == request.auth.token.email;
+        }
+        allow read: if money() || isPlatform() || takeout();
+        allow create: if money() && locks();
+        allow update: if (money() && (resource.data.get('locked', false) == true
+              ? request.resource.data.diff(resource.data).affectedKeys().hasOnly(['paid']) : locks()))
+          || (boss() && resource.data.get('locked', false) == true && request.resource.data.locked == false
+              && logged(request.resource.data.get('log', null), 'unlock', id) && logDoc(request.resource.data.log).before.rows == resource.data.rows);
+        allow delete: if false;
+      }
     }
 
     // أي مستخدم يعرف هو تابع لأنهي محل (التسجيل الذاتي: محل بنفس uid صاحبه، دور owner)
@@ -526,7 +591,8 @@ service cloud.firestore {
       allow read: if isPlatform() || (verified() && request.auth.token.email == email) || isOwner(resource.data.tid);
       allow create: if isOwner(request.resource.data.tid)
         && email == request.resource.data.email
-        && request.resource.data.keys().hasOnly(['tid','email','role','by','createdAt'])
+        && request.resource.data.keys().hasOnly(['tid','email','role','by','createdAt','pay'])
+        && (!('pay' in request.resource.data) || request.resource.data.pay is bool)
         && request.resource.data.role == 'manager' && request.resource.data.by == request.auth.uid
         && request.resource.data.createdAt == request.time
         && email.matches('^[^/@ ]+@[^/ ]+[.][^/ ]+$')

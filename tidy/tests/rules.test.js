@@ -133,7 +133,7 @@ describe('2) عزل المحلات: مالك B ومدير B على بيانات 
 describe('3) صاحب المحل ومديره على محله', () => {
   test('ownerA بيقرا ويكتب المرتبات', async () => {
     await ok(user('ownerA').doc('tenants/A/pay/p1').get());
-    await ok(user('ownerA').doc('tenants/A/pay/p2').set({ net: 1 }));
+    await no(user('ownerA').doc('tenants/A/pay/p2').set({ net: 1 }));   // T-06: مرتب من غير سطر في السجل مرفوض
   });
   test('mgrA (مدير) بيقرا المرتبات', () => ok(user('mgrA').doc('tenants/A/pay/p1').get()));
   test('مدير مايمسحش المالك', () => no(user('mgrA').doc('tenants/A/members/ownerA').delete()));
@@ -282,7 +282,7 @@ describe('7) التسجيل الذاتي والعضوية', () => {
   test('رقم موبايل مستخدم قبل كده مرفوض (تجربة واحدة للرقم)', async () => {
     await no(signup(user('new1'), 'new1', {}, { phoneKey: '01012345678', phone: '01012345678' }));
   });
-  test('انضمام مدير بدعوة سليمة بإيميل متأكد ينجح', () => ok(user('mgrNew', { email: 'inv@x.com' }).doc('tenants/A/members/mgrNew').set({ role: 'manager', email: 'inv@x.com', createdAt: TS() })));
+  test('انضمام مدير بدعوة سليمة بإيميل متأكد ينجح', () => ok(user('mgrNew', { email: 'inv@x.com' }).doc('tenants/A/members/mgrNew').set({ role: 'manager', email: 'inv@x.com', createdAt: TS(), pay: false })));
   test('الدعوة على إيميل مش متأكد مرفوضة', () => no(env.authenticatedContext('mgrNew', { email: 'inv@x.com', email_verified: false }).firestore().doc('tenants/A/members/mgrNew').set({ role: 'manager', email: 'inv@x.com', createdAt: TS() })));
   test('دعوة محل A مايتستخدمش على محل B', () => no(user('mgrNew', { email: 'inv@x.com' }).doc('tenants/B/members/mgrNew').set({ role: 'manager', email: 'inv@x.com', createdAt: TS() })));
   test('مدعو مايرفعش نفسه owner', () => no(user('mgrNew', { email: 'inv@x.com' }).doc('tenants/A/members/mgrNew').set({ role: 'owner', email: 'inv@x.com', createdAt: TS() })));
@@ -326,7 +326,7 @@ describe('8) باقي المجموعات', () => {
     await no(anon().doc('tenants/A/state/s').set({ a: 1 }));
   });
   test('audit: ثابت (محدش يعدّل أو يمسح حتى المالك)', async () => {
-    await ok(user('ownerA').doc('tenants/A/audit/new').set({ what: 'y' }));
+    await no(user('ownerA').doc('tenants/A/audit/new').set({ what: 'y' }));   // T-06: سطر من غير اسم ووقت السيرفر بقى مرفوض
     await no(user('ownerA').doc('tenants/A/audit/u1').update({ what: 'z' }));
     await no(user('ownerA').doc('tenants/A/audit/u1').delete());
   });
@@ -785,4 +785,144 @@ describe('14) موديولات الباقة', () => {
     await plan('Pro'); await ok(w({ sales: { '2026-12': 2000 } }));
   });
   test('المحل مايرفعش باقته بنفسه', () => no(user('ownerA').doc('tenants/A').update({ plan: 'Business' })));
+});
+
+// T-06: صلاحيات المدير المدعو (وثيقة 116) وسجل ماينفعش يتزوّر
+describe('15) T-06: المالك والمدير المدعو', () => {
+  const raw = (fn) => env.withSecurityRulesDisabled((c) => fn(c.firestore()));
+  const T = 'tenants/A/';
+  const OLD = [{ id: 'sA', net: 900000 }];
+  beforeEach(() => raw(async (d) => {
+    await d.doc(T + 'members/mgrOn').set({ role: 'manager', email: 'mgrOn@x.com', pay: true });
+    await d.doc(T + 'members/mgrOff').set({ role: 'manager', email: 'mgrOff@x.com', pay: false });
+    await d.doc(T + 'pay/sA').set({ salary: 9000 });
+    await d.doc(T + 'payitems/adv').set({ type: 'advance', amount: 100, staffId: 'sA' });
+    await d.doc(T + 'payitems/lv').set({ type: 'leave', date: '2026-12-01', staffId: 'sA' });
+    await d.doc(T + 'paymonths/2026-11').set({ locked: true, lockedAt: 1, by: 'ownerA@x.com', rows: OLD, paid: {} });
+    await d.doc(T + 'pub/sA').set({ bonus: 200 }); await d.doc(T + 'pub/_best').set({ staffId: 'sA' }); await d.doc(T + 'pub/_items').set({ items: [] });
+    await d.doc(T + 'expenses/x1').set({ amount: 50 }); await d.doc(T + 'config/main').set({ shopName: 'A' }); await d.doc(T + 'acfg/main').set({ sales: { '2026-11': 5 } });
+    await d.doc(T + 'olog/z1').set({ kind: 'rules' });
+  }));
+  const log = (u, o) => ({ ref: '', name: '', before: null, after: null, by: u, email: u + '@x.com', ts: TS(), ...o });
+  // مرتب + سطره في نفس العملية
+  const sal = (u, v, o = {}, p = {}) => { const d = user(u), b = d.batch();
+    b.set(d.doc(T + 'pay/sA'), { salary: v, log: 'l1', ...p }, { merge: true });
+    b.set(d.doc(T + 'olog/l1'), log(u, { kind: 'salary', ref: 'sA', before: { salary: 9000 }, after: { salary: v }, ...o })); return b.commit(); };
+  const unlock = (u, o = {}) => { const d = user(u), b = d.batch();
+    b.set(d.doc(T + 'paymonths/2026-11'), { locked: false, rows: null, paid: {}, log: 'l2' });
+    b.set(d.doc(T + 'olog/l2'), log(u, { kind: 'unlock', ref: '2026-11', before: { rows: OLD }, ...o })); return b.commit(); };
+
+  test('مفتاح المرتبات مقفول: مفيش أي مبلغ', async () => {
+    const d = user('mgrOff');
+    for (const p of ['pay/sA', 'paymonths/2026-11', 'payitems/adv', 'credits/c1', 'pub/sA', 'acfg/main', 'olog/z1']) await no(d.doc(T + p).get());
+    for (const c of ['pay', 'paymonths', 'payitems', 'credits', 'pub', 'olog']) await no(d.collection(T + c).get());
+    for (const p of ['payitems/lv', 'pub/_best', 'pub/_items', 'paycfg/rules', 'config/main', 'staff/sA', 'expenses/x1', 'attendance/old1']) await ok(d.doc(T + p).get());
+    await ok(d.collection(T + 'payitems').where('type', 'in', ['leave', 'late_ok']).get());
+  });
+  test('مفتاح المرتبات مقفول: يسجّل إجازة وإعفاء تأخير بس', async () => {
+    const d = user('mgrOff');
+    await ok(d.doc(T + 'payitems/n1').set({ type: 'leave', staffId: 'sA', date: '2026-12-02' }));
+    await ok(d.doc(T + 'payitems/n2').set({ type: 'late_ok', staffId: 'sA', date: '2026-12-02' }));
+    await ok(d.doc(T + 'payitems/n1').delete());
+    for (const t of ['advance', 'bonus', 'penalty', 'shortage', 'ot', 'short', 'short_ok', 'absent_ok', 'cover', 'off_ot']) await no(d.doc(T + 'payitems/m' + t).set({ type: t, staffId: 'sA', amount: 5 }));
+    await no(d.doc(T + 'payitems/n2').set({ type: 'leave', staffId: 'sA', amount: 5 }));
+    await no(d.doc(T + 'payitems/adv').set({ type: 'leave', staffId: 'sA' }));
+    await no(d.doc(T + 'payitems/adv').delete());
+    await no(d.doc(T + 'credits/c1').delete());
+    await no(d.doc(T + 'paymonths/2026-10').set({ locked: true, lockedAt: 1, by: 'mgrOff@x.com', rows: [], paid: {} }));
+    await no(d.doc(T + 'pub/sA').set({ bonus: 0 })); await ok(d.doc(T + 'pub/_best').set({ staffId: 'sA' }));
+    await no(d.doc(T + 'acfg/main').set({ sales: {} }, { merge: true }));
+  });
+  for (const u of ['mgrOn', 'mgrA']) test('مفتاح مفتوح (' + (u === 'mgrA' ? 'مدير قديم من غير خانة' : 'pay: true') + '): يشوف ويسجّل ويقفل، ومايغيّرش مرتب ومايفتحش شهر', async () => {
+    const d = user(u);
+    for (const c of ['pay', 'paymonths', 'payitems', 'credits', 'pub']) await ok(d.collection(T + c).get());
+    for (const t of ['advance', 'bonus', 'penalty', 'ot', 'short', 'leave']) await ok(d.doc(T + 'payitems/m' + t).set({ type: t, staffId: 'sA', amount: 5 }));
+    await ok(d.doc(T + 'paymonths/2026-10').set({ locked: true, lockedAt: 1, by: u + '@x.com', rows: OLD, paid: {} }));
+    await ok(d.doc(T + 'paymonths/2026-11').update({ paid: { sA: 1 } }));
+    await no(sal(u, 10000)); await no(d.doc(T + 'pay/sA').set({ start: '2026-12-01' }, { merge: true })); await no(unlock(u));
+    await no(d.doc(T + 'paymonths/2026-11').delete()); await no(d.doc(T + 'pay/sA').delete());
+    await no(d.doc(T + 'paycfg/main').set({ divisor: 26 })); await no(d.doc(T + 'olog/z1').get());
+  });
+  test('المدير (الحالتين): مايعدّلش الفروع والقواعد، ومايحذفش موظف ولا مصروف. يوم الإغلاق شغال', async () => {
+    for (const u of ['mgrOn', 'mgrOff']) { const d = user(u);
+      await no(d.doc(T + 'config/main').set({ shopName: 'x' })); await no(d.doc(T + 'config/main').update({ branches: [] }));
+      await ok(d.doc(T + 'config/closed').set({ days: ['2026-12-25'] }));
+      await no(d.doc(T + 'staff/sA').delete()); await ok(d.doc(T + 'staff/sA').update({ name: 'تاني' }));
+      await no(d.doc(T + 'expenses/x1').delete()); await ok(d.doc(T + 'expenses/x1').update({ amount: 60 })); await ok(d.doc(T + 'expenses/n' + u).set({ amount: 5 }));
+      await no(d.doc(T + 'config/tidy').set({ plan: 'Business', mods: {} })); await ok(d.doc(T + 'config/tidy').set({ plan: 'Starter', mods: {} }));
+      await ok(d.doc(T + 'attendance/z' + u).set({ staffId: 'sA' })); }
+  });
+  test('المدير مايفتحش المفتاح لنفسه ولا يمسح نفسه من القيد', async () => {
+    const d = user('mgrOff');
+    await no(d.doc(T + 'members/mgrOff').update({ pay: true })); await no(d.doc(T + 'members/mgrOff').update({ pay: firebase.firestore.FieldValue.delete() }));
+    await no(d.doc(T + 'members/mgrOff').set({ role: 'owner' })); await no(d.doc(T + 'members/mgrOn').update({ pay: false }));
+  });
+  test('المالك بيقلب المفتاح، ومايغيّرش غيره، ومش لنفسه', async () => {
+    const d = user('ownerA');
+    await ok(d.doc(T + 'members/mgrOff').update({ pay: true })); await ok(user('mgrOff').doc(T + 'pay/sA').get());
+    await ok(d.doc(T + 'members/mgrA').update({ pay: false })); await no(user('mgrA').doc(T + 'pay/sA').get());
+    await no(d.doc(T + 'members/mgrA').update({ role: 'owner' })); await no(d.doc(T + 'members/mgrA').update({ pay: 'yes' })); await no(d.doc(T + 'members/ownerA').update({ pay: false }));
+    await no(user('ownerB').doc(T + 'members/mgrA').update({ pay: true }));
+  });
+  test('الدعوة: المفتاح بيتكتب فيها، والمدير بياخد اللي فيها بالظبط', async () => {
+    const o = user('ownerA'), inv = (e, x) => o.doc('invites/' + e).set({ tid: 'A', email: e, role: 'manager', by: 'ownerA', createdAt: TS(), ...x });
+    await ok(inv('n1@x.com', { pay: false })); await ok(inv('n2@x.com', { pay: true })); await ok(inv('n3@x.com', {})); await no(inv('n4@x.com', { pay: 1 }));
+    const join = (u, x) => user(u).doc(T + 'members/' + u).set({ role: 'manager', email: u + '@x.com', createdAt: TS(), ...x });
+    await no(join('n1', { pay: true })); await no(join('n1', {})); await ok(join('n1', { pay: false }));
+    await no(join('n2', { pay: false })); await ok(join('n2', { pay: true }));
+    await no(join('n3', {})); await no(join('n3', { pay: true })); await ok(join('n3', { pay: false }));   // دعوة من نسخة قديمة = مقفول
+  });
+  test('المالك: تغيير مرتب مايعدّيش من غير سطر صح في السجل', async () => {
+    const d = user('ownerA');
+    await no(d.doc(T + 'pay/sA').set({ salary: 10000 }, { merge: true }));
+    await no(sal('ownerA', 10000, { after: { salary: 9500 } })); await no(sal('ownerA', 10000, { before: { salary: 8000 } })); await no(sal('ownerA', 10000, { ref: 'zz' })); await no(sal('ownerA', 10000, { kind: 'rules' }));
+    await no(sal('ownerA', 10000, { ts: firebase.firestore.Timestamp.fromMillis(Date.now() - DAY) })); await no(sal('ownerA', 10000, { email: 'zz@x.com' })); await no(sal('ownerA', 10000, { by: 'mgrOn' }));
+    await ok(sal('ownerA', 10000));
+    await no(d.doc(T + 'pay/sA').set({ salary: 12000, log: 'l1' }, { merge: true }));   // سطر قديم ماينفعش مرتين
+    await no(d.doc(T + 'pay/sA').set({ from: '2026-01-01', log: 'l1' }, { merge: true })); await no(d.doc(T + 'pay/sA').delete());
+  });
+  test('المالك: أول مرتب لموظف جديد', async () => {
+    const d = user('ownerA'), b = d.batch();
+    b.set(d.doc(T + 'pay/new'), { salary: 5000, log: 'l3' }); b.set(d.doc(T + 'olog/l3'), log('ownerA', { kind: 'salary', ref: 'new', before: null, after: { salary: 5000 } }));
+    await ok(b.commit());
+  });
+  test('المالك: فتح شهر مقفول لازم يحفظ اللقطة القديمة في السجل', async () => {
+    const d = user('ownerA');
+    await no(d.doc(T + 'paymonths/2026-11').set({ locked: false, rows: null, paid: {} }));
+    await no(unlock('ownerA', { before: { rows: [] } })); await no(unlock('ownerA', { ref: '2026-10' })); await no(unlock('ownerA', { before: null }));
+    await ok(unlock('ownerA'));
+    const s = await d.doc(T + 'olog/l2').get(); assert.deepEqual(s.data().before.rows, OLD);
+    await ok(d.doc(T + 'paymonths/2026-11').set({ locked: true, lockedAt: 2, by: 'ownerA@x.com', rows: [], paid: {} }));   // قفل من جديد
+  });
+  test('شهر مقفول: أرقامه ماتتغيّرش من غير فتح (المالك والمدير)، و"اتدفع" شغالة', async () => {
+    for (const u of ['ownerA', 'mgrOn']) { const d = user(u).doc(T + 'paymonths/2026-11');
+      await no(d.update({ rows: [{ id: 'sA', net: 1 }] })); await no(d.set({ locked: true, lockedAt: 5, by: u + '@x.com', rows: [], paid: {} })); await ok(d.update({ paid: { sA: 5 } })); await no(d.delete()); }
+    await no(user('mgrOn').doc(T + 'paymonths/2026-09').set({ locked: true, lockedAt: 1, by: 'ownerA@x.com', rows: [], paid: {} }));   // اسم مزوّر
+  });
+  test('سجل المالك: مفيش تزوير ولا تعديل ولا مسح، والمدير بيكتب سطر القفل بس', async () => {
+    const o = user('ownerA');
+    await ok(o.doc(T + 'olog/a1').set(log('ownerA', { kind: 'settings' })));
+    await no(o.doc(T + 'olog/a2').set(log('mgrOn', { kind: 'settings' }))); await no(o.doc(T + 'olog/a3').set(log('ownerA', { kind: 'settings', ts: firebase.firestore.Timestamp.now() })));
+    await no(o.doc(T + 'olog/a4').set(log('ownerA', { kind: 'xx' }))); await no(o.doc(T + 'olog/a5').set({ ...log('ownerA', { kind: 'settings' }), x: 1 }));
+    await no(o.doc(T + 'olog/a1').update({ name: 'x' })); await no(o.doc(T + 'olog/a1').delete());
+    await ok(user('mgrOn').doc(T + 'olog/b1').set(log('mgrOn', { kind: 'lock', ref: '2026-10' }))); await no(user('mgrOff').doc(T + 'olog/b2').set(log('mgrOff', { kind: 'lock', ref: '2026-10' })));
+    await no(user('mgrOn').doc(T + 'olog/b3').set(log('mgrOn', { kind: 'salary', ref: 'sA' })));
+    await no(devA().doc(T + 'olog/c1').set({ kind: 'lock' })); await no(devA().collection(T + 'olog').get()); await no(user('ownerB').collection(T + 'olog').get());
+    await ok(o.collection(T + 'olog').orderBy('ts', 'desc').limit(40).get());
+  });
+  test('سجل الحضور: الاسم والوقت من السيرفر', async () => {
+    const a = (u, x) => user(u).doc(T + 'audit/n' + Math.random()).set({ action: 'edit', recId: 'old1', staffId: 'sA', name: 'x', date: '2026-12-01', before: null, after: null, by: u, email: u + '@x.com', ts: TS(), ...x });
+    for (const u of ['ownerA', 'mgrOff']) await ok(a(u, {}));
+    await no(a('mgrOff', { by: 'ownerA' })); await no(a('mgrOff', { email: 'ownerA@x.com' })); await no(a('mgrOff', { ts: firebase.firestore.Timestamp.now() })); await no(a('mgrOff', { action: 'zz' })); await no(a('mgrOff', { x: 1 }));
+    await ok(user('mgrOff').collection(T + 'audit').orderBy('ts', 'desc').limit(40).get());
+  });
+  test('المالك: كل حاجة شغالة، والمحل التاني مقفول', async () => {
+    const d = user('ownerA');
+    await ok(d.doc(T + 'config/main').set({ shopName: 'x' })); await ok(d.doc(T + 'paycfg/main').set({ divisor: 26 })); await ok(d.doc(T + 'expenses/x1').delete()); await ok(d.doc(T + 'staff/sA').delete());
+    await no(user('ownerB').doc(T + 'pay/sA').get()); await no(user('ownerB').collection(T + 'pay').get());
+  });
+  test('محل منتهي: المالك يشيل مدير ويتسجّل، ومفيش كتابة تانية', async () => {
+    const d = user('ownerE'), P = 'tenants/E/';
+    await ok(d.doc(P + 'olog/q1').set(log('ownerE', { kind: 'mgr-del', name: 'm@x.com' }))); await no(d.doc(P + 'olog/q2').set(log('ownerE', { kind: 'settings' })));
+  });
 });
