@@ -218,7 +218,8 @@ document.addEventListener('submit',function(e){
   if(same){E.open=false;E.v=null;E.err='';TD.refresh();return}
   E.busy=true;E.err='';TD.refresh();
   var ref=TD.rdb.doc('tenants/'+tid),b=TD.rdb.batch(),upd={name:shop,ownerName:name,bizType:biz},phoneChanged=canPhone&&ph!==(t.phoneKey||t.phone);
-  if(phoneChanged){upd.phone=ph;upd.phoneKey=ph;b.set(TD.rdb.doc('phones/'+ph),{tid:tid,createdAt:firebase.firestore.FieldValue.serverTimestamp()})}
+  if(phoneChanged&&(t.phoneChg||0)>=3){E.busy=false;return er('غيّرت الرقم 3 مرات، وده آخر العدد المسموح. كلّمنا على واتساب ونغيّره لك.')}
+  if(phoneChanged){upd.phoneChg=(t.phoneChg||0)+1;upd.phone=ph;upd.phoneKey=ph;b.set(TD.rdb.doc('phones/'+ph),{tid:tid,createdAt:firebase.firestore.FieldValue.serverTimestamp()})}
   b.update(ref,upd);
   b.commit().then(function(){E.busy=false;E.open=false;E.v=null;E.err='';E.done=1;TD.refresh();setTimeout(function(){E.done=0;if(!E.open)TD.refresh()},4000)})
   .catch(function(x){E.busy=false;

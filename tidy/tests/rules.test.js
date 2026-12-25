@@ -617,9 +617,37 @@ describe('8) صاحب المحل يعدّل بياناته الشخصية', () =
   const phoneChange = (db, key, uid = 'me1', over = {}) => {
     const b = db.batch();
     b.set(db.doc(`phones/${key}`), { tid: uid, createdAt: TS() });
-    b.update(db.doc(`tenants/${uid}`), { phone: key, phoneKey: key, ...over });
+    b.update(db.doc(`tenants/${uid}`), { phone: key, phoneKey: key, phoneChg: 1, ...over });
     return b.commit();
   };
+  test('T-13: حجز رقم من غير ما يبقى رقم محلي مرفوض', async () => {
+    await mk();
+    await no(user('me1').doc('phones/01123456789').set({ tid: 'me1', createdAt: TS() }));
+    await no(user('nobody').doc('phones/01123456789').set({ tid: 'nobody', createdAt: TS() }));
+    const db = user('me1'), b = db.batch();   // حجز مع تعديل تاني من غير الرقم
+    b.set(db.doc('phones/01123456789'), { tid: 'me1', createdAt: TS() });
+    b.update(db.doc('tenants/me1'), { name: 'اسم تاني' });
+    await no(b.commit());
+  });
+  test('T-13: رقمين في عملية واحدة: واحد بس يعدّي', async () => {
+    await mk();
+    const db = user('me1'), b = db.batch();
+    b.set(db.doc('phones/01123456789'), { tid: 'me1', createdAt: TS() });
+    b.set(db.doc('phones/01123456780'), { tid: 'me1', createdAt: TS() });
+    b.update(db.doc('tenants/me1'), { phone: '01123456789', phoneKey: '01123456789', phoneChg: 1 });
+    await no(b.commit());
+  });
+  test('T-13: 3 تغييرات بس للرقم، والعدّاد مايتزوّرش', async () => {
+    await mk(); const db = user('me1');
+    await no(phoneChange(db, '01123456781', 'me1', { phoneChg: 0 }));
+    await ok(phoneChange(db, '01123456781'));
+    await no(phoneChange(db, '01123456782', 'me1', { phoneChg: 1 }));
+    await no(upd(db, { phoneChg: 0 }));
+    await ok(phoneChange(db, '01123456782', 'me1', { phoneChg: 2 }));
+    await ok(phoneChange(db, '01123456783', 'me1', { phoneChg: 3 }));
+    await no(phoneChange(db, '01123456784', 'me1', { phoneChg: 4 }));
+    await ok(upd(db, { name: 'اسم تاني' }));
+  });
   test('المالك يغيّر اسم المحل واسمه ونوع النشاط', async () => {
     await mk();
     await ok(upd(user('me1'), { name: 'كافيه النور', ownerName: 'أحمد محمد', bizType: 'مطعم' }));

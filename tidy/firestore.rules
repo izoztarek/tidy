@@ -61,14 +61,16 @@ service cloud.firestore {
       let d = request.resource.data;
       let o = resource.data;
       return verified() && isOwner(tid)
-        && d.diff(o).affectedKeys().hasOnly(['name','ownerName','phone','phoneKey','bizType'])
+        && d.diff(o).affectedKeys().hasOnly(['name','ownerName','phone','phoneKey','bizType','phoneChg'])
         && d.name is string && d.name.size() >= 2 && d.name.size() <= 80
         && d.ownerName is string && d.ownerName.size() >= 2 && d.ownerName.size() <= 80
         && d.phone is string && d.phone.size() >= 10 && d.phone.size() <= 14
         && d.phoneKey is string && d.phoneKey.matches('^01[0125][0-9]{8}$') && d.phone == d.phoneKey
         && d.bizType is string && d.bizType.size() >= 1 && d.bizType.size() <= 40
-        && (d.phoneKey == o.get('phoneKey', null)
+        // T-13: العدّاد بيزيد 1 مع كل تغيير رقم، وآخره 3. بعدها مالك المنصة بس
+        && ((d.phoneKey == o.get('phoneKey', null) && d.get('phoneChg', 0) == o.get('phoneChg', 0))
             || (request.auth.uid == tid
+                && d.get('phoneChg', 0) == o.get('phoneChg', 0) + 1 && d.phoneChg <= 3
                 && !exists(/databases/$(database)/documents/phones/$(d.phoneKey))
                 && existsAfter(/databases/$(database)/documents/phones/$(d.phoneKey))
                 && getAfter(/databases/$(database)/documents/phones/$(d.phoneKey)).data.tid == tid));
@@ -452,10 +454,12 @@ service cloud.firestore {
     }
 
     // تجربة مجانية واحدة لكل رقم موبايل: المستند بيتنشأ مرة واحدة ومفيش قراءة ولا تعديل (غير لمالك المنصة)
+    // T-13: الرقم بيتحجز بس لو بقى رقم محل صاحبه في نفس العملية. مفيش حجز لأرقام ناس تانية
     match /phones/{key} {
       allow create: if verified() && key.matches('^01[0125][0-9]{8}$')
         && request.resource.data.keys().hasOnly(['tid','createdAt'])
-        && request.resource.data.tid == request.auth.uid && request.resource.data.createdAt == request.time;
+        && request.resource.data.tid == request.auth.uid && request.resource.data.createdAt == request.time
+        && getAfter(/databases/$(database)/documents/tenants/$(request.auth.uid)).data.phoneKey == key;
       allow read, update, delete: if isPlatform();
     }
 
