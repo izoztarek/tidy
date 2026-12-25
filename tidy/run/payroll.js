@@ -45,6 +45,8 @@ function pres(rs,start,hrs){
   o.miss+=mn(at,end);
   return o;
 }
+/* خصم يوم الغياب بالقروش */
+const absentCut=(salary,cfg)=>c100(cfg.absentDays*n(salary)/cfg.divisor);
 function compute(st,pay,recs,items,cfg,month,env){
   const [from,to]=range(month),salary=salAt(pay,to),day=salary/cfg.divisor,hour=day/env.shiftHours;   // المعروض: مرتب آخر الشهر
   const dayAt=k=>k?salAt(pay,k)/cfg.divisor:day,hourAt=k=>dayAt(k)/env.shiftHours;   // كل يوم بمرتبه وقتها
@@ -132,7 +134,10 @@ function compute(st,pay,recs,items,cfg,month,env){
   if(permAll.length>cfg.permFree)warns.push('استئذانات '+permAll.length+' أكتر من المسموح ('+cfg.permFree+' في الشهر)');
   if(permAll.some(q=>q.no&&!q.lapsed))warns.push('فيه استئذان مرفوض');if(permAll.some(q=>q.lapsed))warns.push('فيه استئذان المهلة عدّت من غير قرار (اتحسب مرفوض)');
   if(forgot.length&&forgot.length<=cfg.forgotFree)warns.push('نسي الانصراف '+forgot.length+' من '+cfg.forgotFree+' (تحذير)');
-  if(leaves.length>cfg.leavesMax)warns.push('إجازات بإذن '+leaves.length+' أكتر من المسموح ('+cfg.leavesMax+')');
+  /* T-45: اللي مالوش يوم إجازة ثابت بياخد راحته إجازة بإذن، فعددها مش مخالفة. والغياب عليه ممكن يكون راحة ما اتسجلتش */
+  const noFix=!st.orphan&&!(st.dayOff>=0),absN=days.filter(d=>d.status==='absent').length;
+  if(noFix&&absN)warns.push('مفيش يوم إجازة ثابت، وعليه '+(absN===1?'يوم غياب':absN===2?'يومين غياب':absN<=10?absN+' أيام غياب':absN+' يوم غياب')+'. راجع لو منهم راحة');
+  if(leaves.length>cfg.leavesMax)warns.push('إجازات بإذن '+leaves.length+(noFix?'':' أكتر من المسموح ('+cfg.leavesMax+')'));
   if(leaves.some(d=>leaves.indexOf(env.addDays(d,1))>=0))warns.push('فيه إجازات ورا بعض');
   its.forEach(i=>{
     const a=c100(n(i.amount));
@@ -598,5 +603,5 @@ function monthRows(month,recs,fresh){
   const e=env();return staffFor(recs,month).map(s=>compute(s,P.pay[s.id],recs,P.items,P.cfg,month,e));
 }
 let lastPub=0;function autoPub(){if(Date.now()-lastPub<180000)return;lastPub=Date.now();publish().catch(()=>{})}
-window.ThrillsPay={openId:()=>P.openId,hero(){if(!ready()||!P.month)return null;const sn=P.months[P.month],lk=!!(sn&&sn.locked);if(!lk&&(P.recsFor!==P.month||!P.recs))return null;return {month:P.month,rows:rows(),paid:(sn&&sn.paid)||{},due:shiftM(P.month,1)+'-'+pad(P.cfg.payDay)}},autoPub,ensure:ready2,monthRows,ready,publish,suggest,month:()=>P.month,items:()=>P.items,defMonth:()=>defMonth(),shiftM,payCfg:()=>P.cfg,addItem,payable,split,owed,salaryCost,isLocked,tab(name){return name==='payset'?tabSet():tabPayroll()},clear,_t:{compute,DEF,c100,salAt,nextPay,salEdit,payable,split}};
+window.ThrillsPay={openId:()=>P.openId,hero(){if(!ready()||!P.month)return null;const sn=P.months[P.month],lk=!!(sn&&sn.locked);if(!lk&&(P.recsFor!==P.month||!P.recs))return null;return {month:P.month,rows:rows(),paid:(sn&&sn.paid)||{},due:shiftM(P.month,1)+'-'+pad(P.cfg.payDay)}},autoPub,ensure:ready2,monthRows,ready,publish,suggest,month:()=>P.month,items:()=>P.items,defMonth:()=>defMonth(),shiftM,payCfg:()=>P.cfg,addItem,payable,split,owed,salaryCost,isLocked,tab(name){return name==='payset'?tabSet():tabPayroll()},clear,absentCut:(id,salary)=>ready()?absentCut(id?wasOf(P.pay[id]):salary,P.cfg):0,_t:{absentCut,compute,DEF,c100,salAt,nextPay,salEdit,payable,split}};
 })();

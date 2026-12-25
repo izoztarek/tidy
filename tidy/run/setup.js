@@ -5,7 +5,6 @@ const T=()=>window.__T;
 const AR='٠١٢٣٤٥٦٧٨٩';
 const num=v=>{const x=parseFloat(String(v==null?'':v).replace(/[٠-٩]/g,d=>AR.indexOf(d)).replace(/[٫,]/g,'.'));return isFinite(x)?x:0};
 const STEPS=['المحل والفروع','الشيفتات والتأخير','الموظفين','خلصنا'];
-const DAYS=['الأحد','الاتنين','التلات','الأربع','الخميس','الجمعة','السبت'];
 let W=null;
 const randPin=()=>String(Math.floor(1000+Math.random()*9000));
 
@@ -38,7 +37,7 @@ function body(){
       (W.branches.filter(b=>b.name.trim()).length>1?'<label class="f">الفرع<select id="wz-sb" class="inp">'+brOpt+'</select></label>':'')+
       '<label class="f">الشيفت<select id="wz-ss" class="inp">'+shOpt+'</select></label>'+
       '<label class="f">المرتب الشهري (ج)<input id="wz-sal" class="inp num" type="number" inputmode="decimal" min="0" step="any" placeholder="اختياري"></label>'+
-      '<label class="f">يوم الإجازة<select id="wz-so" class="inp"><option value="-1">من غير</option>'+DAYS.map((d,i)=>'<option value="'+i+'">'+d+'</option>').join('')+'</select></label>'+
+      '<label class="f">يوم الإجازة<select id="wz-so" class="inp" data-wrap="1">'+T().dayOpts(null)+'</select></label><div id="wz-on" aria-live="polite"></div>'+
       '<label class="f">الرقم السري (4 أرقام)<input id="wz-sp" class="inp num" inputmode="numeric" maxlength="4" value="'+randPin()+'"></label>'+
       '<button type="submit" class="btn pri" data-wz="add-st">+ ضيف الموظف</button></form>';
   }
@@ -51,6 +50,7 @@ function draw(){
     (W.step>0&&W.step<3?'<button class="btn" data-wz="back">رجوع</button>':'')+
     (W.step<2?'<button class="btn pri" data-wz="next">التالي</button>':W.step===2?'<button class="btn pri" data-wz="finish">'+(W.staff.length?'احفظ وخلّص':'احفظ من غير موظفين')+'</button>':'<button class="btn pri" data-act="close">تمام</button>')+
     (W.step<3?'<button class="btn" data-act="close">بعدين</button>':'')+'</div>','wide');
+  const {$}=T(),so=$('#wz-so');if(so){const sal=$('#wz-sal'),up=T().offNote(so,$('#wz-on'),()=>window.ThrillsPay.absentCut(null,num(sal.value)));sal.addEventListener('input',up)}
 }
 function capture(){
   const {$}=T();if(!W)return;
@@ -73,6 +73,7 @@ function validate(){
 function addStaff(){
   const {$}=T();const name=$('#wz-sn').value.trim(),pin=$('#wz-sp').value.trim();
   if(!name)return err('اكتب اسم الموظف');if(!/^\d{4}$/.test(pin))return err('الرقم السري لازم يكون 4 أرقام');
+  if($('#wz-so').value==='')return err(T().OFF_ERR);
   if(W.staff.some(s=>s.pin===pin))return err('الرقم السري ده مستخدم، غيّره');
   const brs=W.branches.filter(b=>b.name.trim());const sb=$('#wz-sb');
   {const t=T();if(t.inTenant()&&W.staff.length>=t.staffLimit())return err('وصلت للحد بتاع باقتك: لحد '+t.staffLimit()+' موظفين. تقدر تضيف الباقي بعد ترقية الباقة.')}

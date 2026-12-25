@@ -209,7 +209,7 @@ function pick(s){
   const real=[...s.options].filter(o=>o.value!==''&&!o.disabled),staff=T().S.staff,fc=real.length&&real.every(o=>o.value==='all'||staff.some(x=>x.id===o.value));
   if(real.length<1||(!fc&&real.length>12))return;
   s.__u2=1;s.classList.add('u2hs');s.tabIndex=-1;s.setAttribute('aria-hidden','true');
-  const lb=s.closest('label'),nm=lb?(lb.childNodes[0].textContent||'').trim():'',b=mk('<div class="u2pk'+(fc?' fc':'')+'" role="group"></div>');if(nm)b.setAttribute('aria-label',nm);
+  const lb=s.closest('label'),nm=lb?(lb.childNodes[0].textContent||'').trim():'',b=mk('<div class="u2pk'+(fc?' fc':'')+(s.dataset.wrap?' wr':'')+'" role="group"></div>');if(nm)b.setAttribute('aria-label',nm);
   if(lb)lb.after(b);else s.after(b);
   let q=null;if(fc&&real.length>10){q=mk('<input class="inp u2pq" type="search" autocomplete="off" placeholder="دوّر بالاسم" aria-label="دوّر على موظف">');b.before(q);q.addEventListener('input',()=>{const v=nrm(q.value);b.querySelectorAll('button').forEach(x=>{x.hidden=!!v&&nrm(x.textContent).indexOf(v)<0})})}
   const draw=()=>{const O=[...s.options].filter(o=>o.value!=='');b.__n=O.map(o=>o.value).join('|');

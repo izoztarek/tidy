@@ -1110,7 +1110,17 @@ function tabStaff(){
     (off.length&&showOff?'<h3>موقوفين</h3><div class="list'+pf+'">'+off.map(item).join('')+'</div>':'')+
     (window.ThrillsX&&S.staff.some(s=>s.active!==false)?window.ThrillsX.bestBox():'');
 }
-const dayOpts=sel=>'<option value="-1">مفيش</option>'+DAYS.map((d,i)=>'<option value="'+i+'"'+(sel===i?' selected':'')+'>'+d+'</option>').join('');
+/* T-45: يوم من السبعة أو "مفيش يوم ثابت". للموظف الجديد مفيش اختيار جاهز (sel = null) ومن غيره مفيش حفظ */
+const dayOpts=sel=>(sel===null?'<option value="">اختار</option>':'')+DAYS.map((d,i)=>'<option value="'+i+'"'+(sel===i?' selected':'')+'>'+d+'</option>').join('')+'<option value="-1"'+(sel!==null&&!(sel>=0)?' selected':'')+'>مفيش يوم ثابت</option>';
+const OFF_ERR='اختار يوم الإجازة، أو "مفيش يوم ثابت"';
+/* تنبيه قبل الحفظ لو مفيش يوم ثابت. cut() = خصم يوم الغياب بالقروش، أو 0 لو المرتب مش معروف */
+function offNote(sel,box,cut){
+  const up=()=>{if(!box.isConnected)return;if(sel.value!=='-1'){box.innerHTML='';return}
+    const c=cut?cut():0;box.innerHTML='<div class="fnote">⚠ أي يوم مايجيش فيه من غير إجازة بإذن هيتخصم غياب'+(c>0?' ('+Number(c/100).toLocaleString(window.TLOC,{maximumFractionDigits:2})+' ج في اليوم)':'')+'. سجّل أيام راحته إجازة بإذن.</div>'};
+  sel.addEventListener('change',up);up();
+  const Pay=window.ThrillsPay;if(cut&&Pay&&!Pay.ready())Pay.ensure().then(up).catch(()=>{});
+  return up;
+}
 const brOpts=sel=>(S.cfg.branches||[]).map(b=>'<option value="'+esc(b.id)+'"'+(sel===b.id?' selected':'')+'>'+esc(b.name)+'</option>').join('');
 const shOpts=sel=>(S.cfg.shifts||[]).map(x=>'<option value="'+esc(x.id)+'"'+(sel===x.id?' selected':'')+'>'+esc(x.name)+' - '+fmtHM(x.start)+'</option>').join('');
 /* حد الموظفين حسب الباقة (الفرض الحقيقي في قواعد Firestore عن طريق خانات slots، وده التحقق السريع في الواجهة) */
@@ -1131,18 +1141,20 @@ function staffModal(id){
   const avp=window.TidyAv.picker(s);
   openModal('<h2>'+(s?'تعديل موظف':'موظف جديد')+'</h2><label class="f">الاسم<input id="s-name" class="inp" value="'+esc(s?s.name:'')+'" autocomplete="off"></label>'+avp.html+
     '<div class="row2"><label class="f">الفرع<select id="s-br" class="inp">'+brOpts(s?s.branch:S.branch)+'</select></label><label class="f">الشيفت<select id="s-sh" class="inp">'+shOpts(s?s.shift:'')+'</select></label></div>'+
-    '<div class="row2"><label class="f">يوم الإجازة الأسبوعي<select id="s-off" class="inp">'+dayOpts(s?s.dayOff:-1)+'</select></label>'+
+    '<div class="row2"><label class="f">يوم الإجازة الأسبوعي<select id="s-off" class="inp" data-wrap="1">'+dayOpts(s?(s.dayOff>=0?s.dayOff:-1):null)+'</select></label>'+
     '<label class="f">الرقم السري (4 أرقام)<input id="s-pin" class="inp num" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="'+(s?'سيبه فاضي لو مش هتغيره':'مثلاً 4821')+'"></label></div>'+
-    '<div class="actions"><button class="btn sm" id="s-rand">رقم عشوائي</button></div>'+
+    '<div class="actions"><button class="btn sm" id="s-rand">رقم عشوائي</button></div><div id="s-offn" aria-live="polite"></div>'+
     (s?'<label class="f" style="flex-direction:row;align-items:center;gap:10px"><input id="s-act" type="checkbox"'+(s.active!==false?' checked':'')+' style="width:24px;height:24px"> شغّال دلوقتي</label>':'')+
     '<div class="err" id="s-err"></div><div class="actions"><button class="btn pri" id="s-save">حفظ</button><button class="btn" data-act="close">إلغاء</button>'+
     (s?'<button class="btn bad" id="s-del" style="margin-inline-start:auto">حذف</button>':'')+'</div>');
   avp.mount($('#modal'));
+  offNote($('#s-off'),$('#s-offn'),s?()=>window.ThrillsPay.absentCut(s.id):null);
   $('#s-rand').onclick=()=>{$('#s-pin').value=randPin()};
   $('#s-save').onclick=async()=>{
     const name=$('#s-name').value.trim(),pin=$('#s-pin').value.trim();
     if(!name){$('#s-err').textContent='اكتب الاسم';return}
     const rv=avp.value();if(!rv){$('#s-err').textContent='اختار وظيفة الموظف';return}
+    if($('#s-off').value===''){$('#s-err').textContent=OFF_ERR;return}
     if(!s&&!/^\d{4}$/.test(pin)){$('#s-err').textContent='الرقم السري لازم يكون 4 أرقام';return}
     if(pin&&!/^\d{4}$/.test(pin)){$('#s-err').textContent='الرقم السري لازم يكون 4 أرقام';return}
     const sid=s?s.id:uid('s');
@@ -1169,12 +1181,14 @@ function staffModal(id){
 function bulkModal(){
   openModal('<h2>إضافة كذا موظف</h2><label class="f">الأسماء، كل اسم في سطر<textarea id="b-names" class="inp" placeholder="أحمد محمد&#10;منى علي&#10;..."></textarea></label>'+
     '<div class="row2"><label class="f">الفرع<select id="b-br" class="inp">'+brOpts(S.branch)+'</select></label><label class="f">الشيفت<select id="b-sh" class="inp">'+shOpts('')+'</select></label></div>'+
-    '<label class="f">يوم الإجازة الأسبوعي<select id="b-off" class="inp">'+dayOpts(-1)+'</select></label>'+
+    '<label class="f">يوم الإجازة الأسبوعي<select id="b-off" class="inp" data-wrap="1">'+dayOpts(null)+'</select></label><div id="b-offn" aria-live="polite"></div>'+
     '<small>هيتعمل لكل موظف رقم سري عشوائي، وهيظهرلك مرة واحدة بس عشان تسلمه.</small><div class="err" id="b-err"></div>'+
     '<div class="actions"><button class="btn pri" id="b-save">إضافة</button><button class="btn" data-act="close">إلغاء</button></div>');
+  offNote($('#b-off'),$('#b-offn'),null);
   $('#b-save').onclick=async()=>{
     const names=$('#b-names').value.split('\n').map(x=>x.trim()).filter(Boolean);
     if(!names.length){$('#b-err').textContent='اكتب اسم واحد على الأقل';return}
+    if($('#b-off').value===''){$('#b-err').textContent=OFF_ERR;return}
     if(names.length>staffRoom()){closeModal();limitModal(names.length);return}
     $('#b-save').disabled=true;const out=[];const slots=inTenant()?freeSlots(names.length):[];
     for(const n of names){
@@ -1622,7 +1636,7 @@ function startData(){
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 document.addEventListener('click',e=>{const i=e.target;if(i&&i.matches&&i.matches('.stp-date input')&&i.showPicker){try{i.showPicker()}catch(x){}}});
-window.__T={reportRows,tilesHtml,staffLimit,staffRoom,freeSlots,limitModal,inTenant,monthStepper,pickMonth,dayStatus,dayRows,forgotList,permNeed,permLeft,swapOf,swTxt,shiftIdOn,hoursOf,shiftAt,doAction,isOffOn,openPin,S,$,esc,toast,wr,offsetOf,atTime,addDays,fromKey,OPEN_MAX,DAYS,fmtDateY,shiftOf,fmtHM,hm,push,openModal,closeModal,mapDocs,fmtT,fmtDate,fmtDur,dkey,uid,brName,hashPin,newTopic,setApp,head,render,norm,adminBody};
+window.__T={dayOpts,offNote,OFF_ERR,reportRows,tilesHtml,staffLimit,staffRoom,freeSlots,limitModal,inTenant,monthStepper,pickMonth,dayStatus,dayRows,forgotList,permNeed,permLeft,swapOf,swTxt,shiftIdOn,hoursOf,shiftAt,doAction,isOffOn,openPin,S,$,esc,toast,wr,offsetOf,atTime,addDays,fromKey,OPEN_MAX,DAYS,fmtDateY,shiftOf,fmtHM,hm,push,openModal,closeModal,mapDocs,fmtT,fmtDate,fmtDur,dkey,uid,brName,hashPin,newTopic,setApp,head,render,norm,adminBody};
 boot();
 
 

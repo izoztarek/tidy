@@ -299,3 +299,17 @@ describe('T-52 بصمة تانية في نفس اليوم', () => {
   test('بصمتين متكررتين على نفس الوقت: مفيش إضافي مرتين', () => chk(W([T(9), T(20)], [T(9, 1), T(20)]), 0, 120));
   test('نسي ينصرف في البصمة التانية: الإضافي من البصمة المقفولة بس', () => chk(W([T(9), T(18)], [T(21), null]), 0, 0));
 });
+
+// وثيقة 107، قسم 6: الحساب مايتغيّرش، التحذير بس. 4 أيام راحة = الجمعة 6 و13 و20 و27
+describe('T-45 مفيش يوم إجازة ثابت', () => {
+  const rest = [6, 13, 20, 27], nf = { st: { dayOff: -1 } }, off = () => { const o = {}; rest.forEach((i) => { o[i] = []; }); return o; }, lv = rest.map((i) => ({ type: 'leave', date: D(i) }));
+  const PAY = { salary: 9000 }, has = (r, t) => r.warns.some((w) => w.includes(t));
+  test('4 أيام راحة من غير تسجيل: 9,000 − 1,200 = 7,800، والكشف بيحذّر بالعدد', () => { const r = runP(PAY, off(), [], nf); assert.equal(net(r), 7800); assert.ok(has(r, 'مفيش يوم إجازة ثابت، وعليه 4 أيام غياب'), r.warns.join('|')); });
+  test('اتسجلوا إجازة بإذن: 9,000، ومكتوب العدد من غير "أكتر من المسموح"', () => { const r = runP(PAY, off(), lv, nf); assert.equal(net(r), 9000); assert.ok(has(r, 'إجازات بإذن 4')); assert.ok(!has(r, 'أكتر من المسموح')); assert.ok(!has(r, 'مفيش يوم إجازة ثابت')); });
+  test('موظف قديم من غير الخانة أصلًا: نفس الحساب ونفس التحذير', () => { const r = runP(PAY, off(), [], { st: { dayOff: undefined } }); assert.equal(net(r), 7800); assert.ok(has(r, 'مفيش يوم إجازة ثابت')); });
+  test('يوم ثابت: 9,000 من غير تحذير، و4 إجازات لسه "أكتر من المسموح"', () => {
+    const r = runP(PAY, off()); assert.equal(net(r), 9000); assert.ok(!has(r, 'مفيش يوم إجازة ثابت'));
+    const q = runP(PAY, { 2: [], 4: [], 9: [], 11: [] }, [2, 4, 9, 11].map((i) => ({ type: 'leave', date: D(i) }))); assert.ok(has(q, 'أكتر من المسموح'));
+  });
+  test('المبلغ في التنبيه = خصم الغياب الفعلي', () => { const { absentCut } = win.ThrillsPay._t; assert.equal(absentCut(9000, DEF), 30000); assert.equal(absentCut(9000, Object.assign({}, DEF, { absentDays: 3 })), 90000); assert.equal(absentCut(0, DEF), 0); });
+});
