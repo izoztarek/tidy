@@ -189,6 +189,12 @@ function sub(){
   const t=T(),S=t.S;const u=S.fbUser&&S.fbUser.uid;if(!S.db||!u||P.uid===u)return;
   P.unsubs.forEach(f=>{try{f()}catch(e){}});P.unsubs=[];P.uid=u;P.ok={p:false,i:false,m:false,c:false};if(!P.month)P.month=defMonth();
   const fail=()=>{P.uid=null};
+  if(!t.seePay()){   // T-06: مفتاح المرتبات مقفول: إجازات وإعفاءات التأخير وقواعد الحساب بس. مفيش أي مبلغ بيتحمّل
+    P.pay={};P.months={};P.cr=[];P.ok.p=P.ok.m=true;
+    P.unsubs.push(S.db.collection('payitems').where('type','in',['leave','late_ok']).onSnapshot(q=>{P.raw=t.mapDocs(q);mergeItems();P.ok.i=true;refresh()},()=>{P.ok.i=true;fail();refresh()}));
+    P.unsubs.push(S.db.doc('paycfg/main').onSnapshot(s=>{P.cfg=Object.assign({},DEF,s.exists?s.data():{});P.ok.c=true;refresh()},()=>{P.ok.c=true;fail();refresh()}));
+    return;
+  }
   P.unsubs.push(S.db.collection('pay').onSnapshot(q=>{P.pay={};q.docs.forEach(d=>{P.pay[d.id]=d.data()});P.ok.p=true;refresh()},()=>{P.ok.p=true;fail();refresh()}));
   P.unsubs.push(S.db.collection('payitems').onSnapshot(q=>{P.raw=t.mapDocs(q);mergeItems();P.ok.i=true;refresh()},()=>{P.ok.i=true;fail();refresh()}));
   P.unsubs.push(S.db.collection('credits').onSnapshot(q=>{P.cr=t.mapDocs(q);mergeItems();refresh()},()=>{}));
@@ -259,11 +265,11 @@ function tabPayroll(){
   const card=r=>'<article class="item rc" data-pa="det" data-id="'+esc(r.id)+'" role="button" tabindex="0"><div class="who">'+window.TidyAv.row(r)+'<div><b>'+esc(r.name)+'</b><small>'+esc((r.branch?T().brName(r.branch):'')+(r.salary>0?' · مرتب '+nf(r.salary,0):''))+'</small></div></div>'+
     '<div class="st">'+(r.salary>0?'':'<span class="pill warn">حدد المرتب</span>')+(r.cnt&&r.cnt.late?'<span class="pill warn">تأخير '+r.cnt.late+'</span>':'')+(r.cnt&&r.cnt.warn?'<span class="pill">تأخير من غير خصم '+r.cnt.warn+'</span>':'')+(r.cnt&&r.cnt.absent?'<span class="pill bad">غياب '+r.cnt.absent+'</span>':'')+(r.cnt&&r.cnt.forgot?'<span class="pill">نسيان '+r.cnt.forgot+'</span>':'')+(r.cnt&&r.cnt.pend&&!locked?'<span class="pill warn">مستني قرارك '+r.cnt.pend+'</span>':'')+((r.warns||[]).length?'<span class="pill warn">⚠ راجع</span>':'')+
     (paid[r.id]?'<span class="pill ok">اتدفع</span>':'')+(r.salary>0?'<b class="num" style="font-family:var(--f-display);font-size:1.15rem">'+money(r.net)+'</b>':'')+'</div></article>';
-  const LY=window.ThrillsLayout,tools=LY?LY.bar('pay','<button class="btn pri" data-xa="fin-open">+ بند مالي</button>',[locked?{label:'إعادة فتح الشهر',attrs:'data-pa="unlock"',tone:'bad',keep:true}:{label:'اقفل الشهر',attrs:'data-pa="lock"',keep:true},{label:'تصدير Excel (ملخص)',attrs:'data-pa="csv"'},{label:'تصدير Excel (التفاصيل)',attrs:'data-pa="csvd"'}]):
-    '<div class="ctrl"><button class="btn" data-pa="csv">تصدير Excel (ملخص)</button><button class="btn" data-pa="csvd">تصدير Excel (التفاصيل)</button>'+(locked?'<button class="btn bad sm" data-pa="unlock">إعادة فتح الشهر</button>':'<button class="btn pri" data-pa="lock">اقفل الشهر</button>')+'</div>';
+  const LY=window.ThrillsLayout,tools=LY?LY.bar('pay','<button class="btn pri" data-xa="fin-open">+ بند مالي</button>',[locked?(T().isBoss()?{label:'إعادة فتح الشهر',attrs:'data-pa="unlock"',tone:'bad',keep:true}:null):{label:'اقفل الشهر',attrs:'data-pa="lock"',keep:true},{label:'تصدير Excel (ملخص)',attrs:'data-pa="csv"'},{label:'تصدير Excel (التفاصيل)',attrs:'data-pa="csvd"'}].filter(Boolean)):
+    '<div class="ctrl"><button class="btn" data-pa="csv">تصدير Excel (ملخص)</button><button class="btn" data-pa="csvd">تصدير Excel (التفاصيل)</button>'+(locked?(T().isBoss()?'<button class="btn bad sm" data-pa="unlock">إعادة فتح الشهر</button>':''):'<button class="btn pri" data-pa="lock">اقفل الشهر</button>')+'</div>';
   const sumH=LY?LY.sum([{v:nf(tot(r=>r.base)/100,0),l:'إجمالي المرتبات'},{v:nf(Math.abs(ded)/100,0),l:'خصومات',tone:'bad'},{v:nf(add/100,0),l:'إضافي ومكافآت',tone:'ok'},{v:nf(payable(rs)/100,0),l:'إجمالي الصافي',tone:'ok'}]):tiles;
   return head+(window.TidyChart&&rs.length?TidyChart.btn('pay'):'')+sumH+tools+
-    (locked?'<div class="fnote" style="background:var(--ok-bg);color:var(--ok)">الشهر مقفول، الأرقام ثابتة ومش هتتأثر بأي تعديل بعد كده. لو محتاج تعدّل افتحه الأول.</div>':'<div class="muted" style="font-size:.9rem">الأرقام مبدئية لحد ما تراجعها وتقفل الشهر. اضغط على أي موظف تشوف التفاصيل وتعدّل.</div>')+
+    (locked?'<div class="fnote" style="background:var(--ok-bg);color:var(--ok)">الشهر مقفول، الأرقام ثابتة ومش هتتأثر بأي تعديل بعد كده. '+(T().isBoss()?'لو محتاج تعدّل افتحه الأول.':'صاحب المحل بس اللي يقدر يفتحه.')+'</div>':'<div class="muted" style="font-size:.9rem">الأرقام مبدئية لحد ما تراجعها وتقفل الشهر. اضغط على أي موظف تشوف التفاصيل وتعدّل.</div>')+
     (pendN?'<div class="fnote">⚠ أيام مستنية قرارك: '+pendN+' (يوم ناقص عن الوردية أو شغل يوم إجازة). محسوبة دلوقتي كأنها كاملة ومن غير زيادة.</div>':'')+
     (split(rs,paid).paid?'<div class="fnote">إجمالي الصافي: '+money(split(rs,paid).total)+'. اتدفع منه: '+money(split(rs,paid).paid)+'. الباقي: '+money(split(rs,paid).left)+'.</div>':'')+
     (owed(rs)?'<div class="fnote">صافي بالسالب: '+money(owed(rs))+' ('+rs.filter(r=>r.salary>0&&r.net<0).map(r=>esc(r.name)).join('، ')+'). مش مطروح من إجمالي الصافي.</div>':'')+
@@ -323,11 +329,18 @@ function openDetail(id){
   const adds=locked?'':'<div class="actions"><button class="btn sm" data-pa="add" data-t="advance">+ سلفة</button><button class="btn sm" data-pa="add" data-t="shortage">+ عجز كاشير</button><button class="btn sm" data-pa="add" data-t="bonus">+ مكافأة</button><button class="btn sm" data-pa="add" data-t="penalty">+ جزاء</button><button class="btn sm" data-pa="add" data-t="leave">+ إجازة بإذن</button><button class="btn sm" data-pa="add" data-t="ot">+ إضافي</button></div>';
   const snap=P.months[P.month],paid=snap&&snap.paid&&snap.paid[id];
   openModal('<div class="pd"><header class="pdh"><h2>'+esc(r.name)+'</h2><span class="pdm">'+fmtMonth(P.month)+'</span></header>'+
-    (r.salary>0?'<div class="pdr"><span>اليوم <b>'+money(r.day||0)+'</b></span><span>الساعة <b>'+money(r.hour||0)+'</b></span></div>':'<div class="fnote">مفيش مرتب مسجّل للموظف ده. حدده من "المرتبات والقواعد".</div>')+
+    (r.salary>0?'<div class="pdr"><span>اليوم <b>'+money(r.day||0)+'</b></span><span>الساعة <b>'+money(r.hour||0)+'</b></span></div>':'<div class="fnote">مفيش مرتب مسجّل للموظف ده. '+(t.isBoss()?'حدده من "المرتبات والقواعد".':'صاحب المحل هو اللي يحدده.')+'</div>')+
     (warns?'<div class="pdw">'+warns+'</div>':'')+sum+(table?'<section class="pds">'+table+'</section>':'')+(itemsHTML?'<section class="pds">'+itemsHTML+'</section>':'')+(adds?'<section class="pds"><h3>تسجيل بند</h3>'+adds+'</section>':'')+
     (locked&&r.salary>0?'<div class="actions"><button class="btn '+(paid?'':'pri')+'" data-pa="paid" data-id="'+esc(id)+'">'+(paid?'اتدفع ✓ (دوس للإلغاء)':'تم دفع المرتب')+'</button></div>':'')+
     '<div class="actions"><button class="btn" data-act="close">إغلاق</button></div></div>','wide');
 }
+/* T-06: المرتب مايتحفظش من غير سطر في سجل المالك فيه القديم والجديد (القواعد بترفضه) */
+function payWrite(b,id,patch,name){
+  const t=T(),old=P.pay[id]||null,now=Object.assign({},old,patch),pk=x=>x?{salary:x.salary==null?null:x.salary,from:x.from||null,start:x.start||null}:null;
+  const log=t.olog(b,'salary',id,name||(t.S.staff.find(s=>s.id===id)||{}).name,pk(old),pk(now));
+  b.set(t.S.db.doc('pay/'+id),Object.assign({},patch,{log,updatedAt:Date.now()}),{merge:true});
+}
+const paySave=(id,patch)=>T().wr(()=>{const b=T().S.db.batch();payWrite(b,id,patch);return b.commit()});
 async function addItem(o,key){
   const t=T(),S=t.S;const id=key||t.uid('pi');
   const doc=Object.assign({ts:Date.now(),by:(S.fbUser&&S.fbUser.email)||''},o);
@@ -441,7 +454,7 @@ async function salSave(){
   const t=T(),f=P.sal;if(!f||P.salBusy)return;const from=salPick(),err=m=>{t.$('#ps-err').textContent=m};
   if(from===undefined)return err(t.$('#ps-m').value==='d'?'اختار التاريخ':'اختار المرتب الجديد بيبدأ من إمتى');
   if(f.seen!==from)return err('استنى لحد ما الحساب يظهر');
-  P.salBusy=true;try{if(await t.wr(()=>t.S.db.doc('pay/'+f.id).set(Object.assign(nextPay(oldPay(f.id),f.v,from),{was:null,updatedAt:Date.now()}),{merge:true}))){P.sal=null;t.closeModal();t.toast('اتحفظ');refresh()}}finally{P.salBusy=false}
+  P.salBusy=true;try{if(await paySave(f.id,Object.assign(nextPay(oldPay(f.id),f.v,from),{was:null}))){P.sal=null;t.closeModal();t.toast('اتحفظ');refresh()}}finally{P.salBusy=false}
 }
 function tabSet(){
   sub();if(!ready())return '<div class="empty cloading">جاري التحميل...</div>';
@@ -449,7 +462,7 @@ function tabSet(){
   const f=(k,label,hint,step)=>'<label class="f">'+label+'<input class="inp num" type="number" inputmode="decimal" min="0" step="'+(step||'any')+'" data-pc="'+k+'" value="'+esc(c[k])+'">'+(hint?'<small>'+hint+'</small>':'')+'</label>';
   const list=S.staff.filter(s=>s.active!==false).sort((a,b)=>a.name.localeCompare(b.name,'ar',{numeric:true}));
   return '<h2 style="font-size:1.3rem">المرتبات والقواعد</h2>'+
-    '<section class="sec"><h3>مرتب كل موظف (شهري)</h3><small class="muted">المرتبات دي ما بتظهرش غير ليك.</small><div class="list">'+
+    '<section class="sec"><h3>مرتب كل موظف (شهري)</h3><small class="muted">المرتبات دي بتظهر ليك، وللمدير اللي فتحت له المرتبات بس.</small><div class="list">'+
     (list.length?list.map(s=>'<div class="item"><div class="who">'+window.TidyAv.h(s)+'<div><b>'+esc(s.name)+'</b><small>'+esc(T().brName(s.branch))+'</small></div></div>'+
       '<div class="psal"><input class="inp num" type="number" inputmode="decimal" min="0" step="any" placeholder="المرتب" data-psal="'+esc(s.id)+'" value="'+((P.pay[s.id]&&P.pay[s.id].salary)||'')+'" aria-label="مرتب '+esc(s.name)+'">'+salNote(P.pay[s.id])+'<label class="pstart">بداية الشغل<input class="inp" type="date" data-pstart="'+esc(s.id)+'" value="'+esc((P.pay[s.id]&&P.pay[s.id].start)||'')+'" aria-label="بداية شغل '+esc(s.name)+'"></label></div></div>').join(''):'<div class="empty">ضيف موظفين الأول. <div class="actions"><button class="btn pri" data-act="tab" data-t="staff">+ ضيف موظف</button></div></div>')+'</div></section>'+
     '<section class="sec"><h3>قواعد الحساب</h3>'+
@@ -531,12 +544,14 @@ document.addEventListener('click',async e=>{
         el.textContent=lt||pn?[lt.split('،')[0],pn?'أيام من غير قرار: '+pn:''].filter(Boolean).join('. ')+'. تقفل برضه؟ دوس تاني':'اقفل الشهر؟ دوس تاني (تقدر تفتحه بعدين)';break}
       P.sure=null;const rs=rows().map(r=>({id:r.id,name:r.name,branch:r.branch||'',salary:r.salary,base:r.base,day:r.day,hour:r.hour,lines:r.lines,warns:r.warns||[],net:r.net,late:r.late,early:r.early,absent:r.absent,forgot:r.forgot,adv:r.adv,short:r.short,pen:r.pen,ot:r.ot,bonus:r.bonus,cover:r.cover,cnt:r.cnt}));
       const old=P.months[P.month]||{};
-      if(await wr(()=>S.db.doc('paymonths/'+P.month).set({locked:true,lockedAt:Date.now(),by:(S.fbUser&&S.fbUser.email)||'',rows:rs,paid:old.paid||{}}))){if($('#modal .lmsheet'))closeModal();toast('الشهر اتقفل')}
+      if(await wr(()=>{const b=S.db.batch();b.set(S.db.doc('paymonths/'+P.month),{locked:true,lockedAt:Date.now(),by:(S.fbUser&&S.fbUser.email)||'',rows:rs,paid:old.paid||{}});
+        t.olog(b,'lock',P.month,fmtMonth(P.month),null,{net:payable(rs)/100,n:rs.length});return b.commit()})){if($('#modal .lmsheet'))closeModal();toast('الشهر اتقفل')}
     }break;
     case 'unlock':{
       if(P.sure!=='unlock'){P.sure='unlock';el.textContent='دوس تاني للتأكيد';break}
       P.sure=null;const old=P.months[P.month]||{};
-      if(await wr(()=>S.db.doc('paymonths/'+P.month).set({locked:false,rows:null,paid:old.paid||{}}))){if($('#modal .lmsheet'))closeModal();toast('الشهر اتفتح')}
+      if(await wr(()=>{const b=S.db.batch(),log=t.olog(b,'unlock',P.month,fmtMonth(P.month),{rows:old.rows||null,lockedAt:old.lockedAt||null,lockedBy:old.by||'',net:payable(old.rows||[])/100});
+        b.set(S.db.doc('paymonths/'+P.month),{locked:false,rows:null,paid:old.paid||{},log});return b.commit()})){if($('#modal .lmsheet'))closeModal();toast('الشهر اتفتح')}
     }break;
     case 'paid':{
       const old=P.months[P.month]||{},paid=Object.assign({},old.paid||{});const id=el.dataset.id;if(paid[id])delete paid[id];else paid[id]=Date.now();
@@ -549,7 +564,7 @@ document.addEventListener('click',async e=>{
       if(!(c.divisor>=1))return toast('أيام الشهر لازم تكون 1 أو أكتر');
       if(c.lateMin===false&&c.grace>c.fullAfter)return toast('السماح لازم يكون أقل من حد اليوم الكامل');
       if(c.lateMin===false&&c.halfAfter>0&&c.halfAfter>c.fullAfter)return toast('حد الخصم لازم يكون أقل من حد اليوم الكامل');
-      if(await wr(()=>S.db.doc('paycfg/main').set(c))){P.cfg=Object.assign({},DEF,c);toast('اتحفظت القواعد');publish().catch(()=>{})}
+      if(await wr(()=>{const b=S.db.batch(),d=t.chg(P.cfg,c);b.set(S.db.doc('paycfg/main'),c);if(d)t.olog(b,'rules','main','',d[0],d[1]);return b.commit()})){P.cfg=Object.assign({},DEF,c);toast('اتحفظت القواعد');publish().catch(()=>{})}
     }break;
   }
   if(a!=='lock'&&a!=='unlock')P.sure=null;
@@ -560,11 +575,11 @@ document.addEventListener('change',async e=>{
   const x=e.target;if(!x||!x.dataset)return;const t=T();
   if(x.id==='ps-m'||x.id==='ps-from'){salPreview();return}
   if(x.dataset.pstart){const id=x.dataset.pstart,v=x.value||null;
-    if(await t.wr(()=>t.S.db.doc('pay/'+id).set({start:v,updatedAt:Date.now()},{merge:true})))t.toast('اتحفظ');return}
+    if(await paySave(id,{start:v}))t.toast('اتحفظ');return}
   if(!x.dataset.psal)return;
   const v=n(x.value),id=x.dataset.psal,p=P.pay[id],ed=salEdit(p,v);
   if(!ed.save){x.value=(p&&p.salary)||'';if(ed.ask)salForm(id,v);return}   // مرتب متسجّل قبل كده (حتى لو اتمسح): لازم نعرف الجديد بيبدأ من إمتى
-  if(await t.wr(()=>t.S.db.doc('pay/'+id).set(Object.assign(ed.save,{updatedAt:Date.now()}),{merge:true})))t.toast('اتحفظ');
+  if(await paySave(id,ed.save))t.toast('اتحفظ');
 });
 
 async function salaryCost(month){
@@ -591,7 +606,7 @@ async function ready2(){
 }
 /* ملخص الموظف (من غير مرتبات ولا خصم تأخير بالجنيه) بيتنشر في pub/{id} */
 async function publish(){
-  const t=T(),S=t.S;if(!(await ready2()))return false;
+  const t=T(),S=t.S;if(!t.seePay()||!(await ready2()))return false;
   await loadRecs();for(let i=0;i<50&&P.recsFor!==P.month;i++)await sleepP(150);
   const rs=rows().filter(r=>!r.snap||r.lines);const b=S.db.batch();
   rs.forEach(r=>{
@@ -602,6 +617,7 @@ async function publish(){
   return t.wr(()=>b.commit());
 }
 function suggest(){
+  if(!T().seePay())return [];   // من غير البنود المالية مانعرفش مين عليه جزاء
   return rows().filter(r=>r.cnt&&!r.cnt.late&&!r.cnt.absent&&!r.cnt.forgot&&!r.pen&&(r.days||[]).some(d=>d.status==='present'))
     .map(r=>({id:r.id,name:r.name,present:(r.days||[]).filter(d=>d.status==='present').length,bonus:(r.bonus||0)/100})).sort((a,b)=>b.present-a.present||b.bonus-a.bonus);
 }
@@ -612,5 +628,5 @@ function monthRows(month,recs,fresh){
   const e=env();return staffFor(recs,month).map(s=>compute(s,P.pay[s.id],recs,P.items,P.cfg,month,e));
 }
 let lastPub=0;function autoPub(){if(Date.now()-lastPub<180000)return;lastPub=Date.now();publish().catch(()=>{})}
-window.ThrillsPay={openId:()=>P.openId,hero(){if(!ready()||!P.month)return null;const sn=P.months[P.month],lk=!!(sn&&sn.locked);if(!lk&&(P.recsFor!==P.month||!P.recs))return null;return {month:P.month,rows:rows(),paid:(sn&&sn.paid)||{},due:shiftM(P.month,1)+'-'+pad(P.cfg.payDay)}},autoPub,ensure:ready2,monthRows,ready,publish,suggest,month:()=>P.month,items:()=>P.items,defMonth:()=>defMonth(),shiftM,payCfg:()=>P.cfg,addItem,payable,split,owed,salaryCost,isLocked,tab(name){return name==='payset'?tabSet():tabPayroll()},clear,absentCut:(id,salary)=>ready()?absentCut(id?wasOf(P.pay[id]):salary,P.cfg):0,_t:{salFar,monthLeft,absentCut,compute,DEF,c100,salAt,nextPay,salEdit,payable,split}};
+window.ThrillsPay={payWrite,openId:()=>P.openId,hero(){if(!ready()||!P.month||!T().seePay())return null;const sn=P.months[P.month],lk=!!(sn&&sn.locked);if(!lk&&(P.recsFor!==P.month||!P.recs))return null;return {month:P.month,rows:rows(),paid:(sn&&sn.paid)||{},due:shiftM(P.month,1)+'-'+pad(P.cfg.payDay)}},autoPub,ensure:ready2,monthRows,ready,publish,suggest,month:()=>P.month,items:()=>P.items,defMonth:()=>defMonth(),shiftM,payCfg:()=>P.cfg,addItem,payable,split,owed,salaryCost,isLocked,tab(name){return name==='payset'?tabSet():tabPayroll()},clear,absentCut:(id,salary)=>ready()?absentCut(id?wasOf(P.pay[id]):salary,P.cfg):0,_t:{salFar,monthLeft,absentCut,compute,DEF,c100,salAt,nextPay,salEdit,payable,split}};
 })();

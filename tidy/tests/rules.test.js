@@ -906,6 +906,7 @@ describe('15) T-06: المالك والمدير المدعو', () => {
     await no(o.doc(T + 'olog/a4').set(log('ownerA', { kind: 'xx' }))); await no(o.doc(T + 'olog/a5').set({ ...log('ownerA', { kind: 'settings' }), x: 1 }));
     await no(o.doc(T + 'olog/a1').update({ name: 'x' })); await no(o.doc(T + 'olog/a1').delete());
     await ok(user('mgrOn').doc(T + 'olog/b1').set(log('mgrOn', { kind: 'lock', ref: '2026-10' }))); await no(user('mgrOff').doc(T + 'olog/b2').set(log('mgrOff', { kind: 'lock', ref: '2026-10' })));
+    await ok(user('mgrOff').doc(T + 'olog/b4').set(log('mgrOff', { kind: 'closed', ref: 'closed' })));
     await no(user('mgrOn').doc(T + 'olog/b3').set(log('mgrOn', { kind: 'salary', ref: 'sA' })));
     await no(devA().doc(T + 'olog/c1').set({ kind: 'lock' })); await no(devA().collection(T + 'olog').get()); await no(user('ownerB').collection(T + 'olog').get());
     await ok(o.collection(T + 'olog').orderBy('ts', 'desc').limit(40).get());

@@ -24,7 +24,7 @@ async function run(key){
     srv(col('attendance').where('date','>=',from)),
     srv(col('expenses').where('date','>=',pms).where('date','<=',me)),
     srv(col('closings').where('date','>=',ms).where('date','<=',me)),
-    srv(S.db.doc('acfg/main')),
+    t.seePay()?srv(S.db.doc('acfg/main')):Promise.resolve({exists:false}),
     srv(col('leavereqs').where('date','>',today).where('date','<=',nextTo)),
     inv()?srv(col('inv_moves').where('date','>=',pms).where('date','<=',me)):Promise.resolve(null),
     Pay?ok(Pay.ensure()):Promise.resolve(false)
@@ -76,10 +76,10 @@ function metrics(branch){
   const B=D.base;if(!B)return null;
   const t=T(),S=t.S,Pay=window.ThrillsPay,Acct=window.ThrillsAcct,Stk=window.ThrillsStock,today=S.today,month=B.month,[ms,me]=rangeOf(month);
   const br=branch||'all',inBr=x=>br==='all'||x===br;
-  const recs=recsNow(),M={month,branch:br,ok:{pay:false,ex:false,waste:false,trend:false,lv:false}};
+  const recs=recsNow(),see=t.seePay(),M={month,branch:br,hid:!see,ok:{pay:false,ex:false,waste:false,trend:false,lv:false}};
   const staffBr=new Map((S.staff||[]).map(s=>[s.id,s.branch]));
   /* ---- المرتبات (نفس compute بتاع تبويب المرتبات) ---- */
-  if(B.payOk&&Pay&&Pay.ready&&Pay.ready()&&recs){
+  if(see&&B.payOk&&Pay&&Pay.ready&&Pay.ready()&&recs){
     const recsM=recs.filter(r=>r.date>=ms&&r.date<=me);
     const all=Pay.monthRows(month,recsM),rows=all.filter(r=>inBr(r.branch));
     const sum=(rs,f)=>rs.reduce((a,r)=>a+(f(r)||0),0);
@@ -101,7 +101,7 @@ function metrics(branch){
     M.exp={prev:prevTot,month:Math.round(real.reduce((a,x)=>a+amt(x),0)*100)/100,today:Math.round(real.filter(x=>x.date===today).reduce((a,x)=>a+amt(x),0)*100)/100,
       rows:real,todayRows:real.filter(x=>x.date===today),n:real.length};
     M.ok.ex=true;
-    if(Acct&&Acct.monthPnl)M.pnl=Acct.monthPnl(exAll,B.cfg,B.cl||[],month,M.pay?M.pay.salCents:null);
+    if(see&&Acct&&Acct.monthPnl)M.pnl=Acct.monthPnl(exAll,B.cfg,B.cl||[],month,M.pay?M.pay.salCents:null);
   }
   /* ---- هالك الشهر مقابل اللي فات (Pro+) ---- */
   if(inv()&&B.moves&&Stk&&Stk.wasteValue&&Stk.ensure&&Stk.ensure()){
@@ -132,7 +132,7 @@ function metrics(branch){
     sw.sort((a,b)=>a.date<b.date?-1:1);
     const off=[];days.forEach(k=>{(S.staff||[]).filter(s=>s.active!==false&&inBr(s.branch)).forEach(s=>{if(t.isOffOn(s,k))off.push({k,name:s.name,id:s.id})})});
     M.week={lv,sw,off,days,ok:!!B.lv};
-    if(Pay&&Pay.ready&&Pay.ready()){
+    if(see&&Pay&&Pay.ready&&Pay.ready()){
       const cfg=Pay.payCfg(),pd=Math.min(28,Math.max(1,Number(cfg.payDay)||5)),dd=Number(today.slice(8));
       const pm=B.pm,hadPrev=(S.staff||[]).some(s=>s.createdAt&&t.dkey(s.createdAt)<ms),prevOpen=hadPrev&&!Pay.isLocked(pm);
       /* مرتبات الشهر اللي فات بتتصرف يوم payDay من الشهر ده. لو اتقفلت (أو المحل جديد) بنبص على الشهر الحالي ويتصرف يوم payDay من الشهر الجاي */

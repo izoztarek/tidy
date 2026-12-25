@@ -6,7 +6,7 @@ const AR='٠١٢٣٤٥٦٧٨٩';
 const num=v=>{const x=parseFloat(String(v==null?'':v).replace(/[٠-٩]/g,d=>AR.indexOf(d)).replace(/[٫,]/g,'.'));return isFinite(x)?x:0};
 const nf=x=>Number(x).toLocaleString(window.TLOC,{maximumFractionDigits:2});
 const tsMs=v=>v&&v.toMillis?v.toMillis():(typeof v==='number'?v:0);
-const FT={advance:'سلفة',bonus:'مكافأة',penalty:'جزاء',leave:'إجازة بإذن',absent_ok:'غياب بعذر (معفى)',shortage:'عجز كاشير',short:'خصم يوم ناقص',short_ok:'إعفاء يوم ناقص',off_ot:'شغل يوم إجازة: إضافي',off_ok:'شغل يوم إجازة: من غير زيادة'};
+const FT={late_ok:'إعفاء تأخير',advance:'سلفة',bonus:'مكافأة',penalty:'جزاء',leave:'إجازة بإذن',absent_ok:'غياب بعذر (معفى)',shortage:'عجز كاشير',short:'خصم يوم ناقص',short_ok:'إعفاء يوم ناقص',off_ot:'شغل يوم إجازة: إضافي',off_ok:'شغل يوم إجازة: من غير زيادة'};
 const SWD=7;                       // الموظف يقدر يبدّل لحد كام يوم قدّام
 const state={fin:null,swap:null};
 
@@ -113,21 +113,21 @@ async function finOpen(preStaff,preType){
   const t=T(),{S,esc,openModal}=t;const P=window.ThrillsPay;if(!P)return;
   openModal('<div class="empty">بيحمّل...</div>');
   await P.ensure();
-  state.fin={type:preType==='leave'?'leave':'advance',staff:preStaff||''};finDraw();
+  state.fin={type:preType==='leave'||!t.seePay()?'leave':'advance',staff:preStaff||''};finDraw();
 }
 function finDraw(){
   const t=T(),{S,esc,openModal,dkey}=t,f=state.fin;if(!f)return;
   const act=S.staff.filter(s=>s.active!==false).sort((a,b)=>a.name.localeCompare(b.name,'ar',{numeric:true}));
   const today=dkey(Date.now());
-  const types=['advance','bonus','penalty','leave','absent_ok','shortage'];
-  const needDate=f.type==='leave'||f.type==='absent_ok'||f.type==='shortage';
+  const types=t.seePay()?['advance','bonus','penalty','leave','absent_ok','shortage']:['leave','late_ok'];   // T-06: المرتبات مقفولة = من غير مبالغ
+  const needDate=f.type==='leave'||f.type==='late_ok'||f.type==='absent_ok'||f.type==='shortage';
   const needAmt=f.type==='advance'||f.type==='bonus'||f.type==='penalty'||f.type==='shortage';
   openModal('<h2>تسجيل بند</h2><label class="f">الموظف<select id="fn-st" class="inp"><option value="">اختار موظف</option>'+act.map(s=>'<option value="'+esc(s.id)+'"'+(s.id===f.staff?' selected':'')+'>'+esc(s.name)+'</option>').join('')+'</select></label>'+
     '<div class="chips" role="group">'+types.map(k=>'<button class="chip" data-xa="fin-type" data-k="'+k+'" aria-pressed="'+(f.type===k)+'">'+FT[k]+'</button>').join('')+'</div>'+
     (needAmt?'<label class="f">المبلغ (ج)<input id="fn-amt" class="inp num" type="number" inputmode="decimal" min="0" step="any"></label>':'')+
     (f.type==='advance'?'<label class="f">يتخصم على كام شهر؟<input id="fn-parts" class="inp num" type="number" min="1" max="12" value="1"></label>':'')+
     (needDate?'<label class="f">التاريخ<input id="fn-date" class="inp" type="date" value="'+today+'"></label>':'')+
-    (f.type!=='leave'&&f.type!=='absent_ok'?'<label class="f">السبب / ملاحظة<input id="fn-note" class="inp" autocomplete="off"></label>':'')+
+    (f.type!=='leave'&&f.type!=='late_ok'&&f.type!=='absent_ok'?'<label class="f">السبب / ملاحظة<input id="fn-note" class="inp" autocomplete="off"></label>':'')+
     (f.type==='bonus'||f.type==='penalty'?'<small>السبب بيظهر للموظف في سجله.</small>':'')+
     '<div class="err" id="fn-err"></div><div class="actions"><button class="btn pri" data-xa="fin-save">حفظ</button><button class="btn" data-act="close">قفل</button></div>'+
     '<small>الخصم والإضافة بيتحسبوا تلقائي في كشف المرتبات. غياب من غير إذن بيتحسب لوحده من الحضور.</small>');
@@ -168,12 +168,12 @@ function tabLedger(){
   let fin='';
   if(P){
     const m=P.month(),its=P.items().slice().sort((a,b)=>(b.ts||0)-(a.ts||0)).slice(0,40);
-    fin='<section class="sec"><h3>البنود المالية</h3><div class="bar"><small>شهر المرتبات الحالي: '+esc(m||'')+'</small><button class="btn sm pri" data-xa="fin-open">+ تسجيل بند</button></div>'+
+    const see=t.seePay();fin='<section class="sec"><h3>'+(see?'البنود المالية':'الإجازات وإعفاءات التأخير')+'</h3><div class="bar"><small>'+(see?'شهر المرتبات الحالي: '+esc(m||''):'')+'</small><button class="btn sm pri" data-xa="fin-open">+ تسجيل بند</button></div>'+
       (its.length?'<div class="list">'+its.map(i=>'<article class="item"><div class="who" style="flex:1 1 200px"><div><b>'+esc(nm(i.staffId))+'</b><small>'+esc(FT[i.type]||i.type)+(i.note?' · '+esc(i.note):'')+(i.date?' · '+esc(i.date):'')+'</small></div></div>'+
-        '<div class="st">'+(i.amount!=null?'<b class="num">'+nf(i.amount)+' ج</b>':'')+'<span class="pill">'+esc(i.month||'')+'</span></div></article>').join('')+'</div>':'<div class="empty">مفيش بنود.</div>')+
-      '<small>التعديل والمسح من تفاصيل الموظف في تبويب المرتبات.</small></section>';
+        '<div class="st">'+(i.amount!=null?'<b class="num">'+nf(i.amount)+' ج</b>':'')+'<span class="pill">'+esc(i.month||'')+'</span>'+(see?'':'<button class="btn sm bad" data-pa="delitem" data-id="'+esc(i.id)+'">شيل</button>')+'</div></article>').join('')+'</div>':'<div class="empty">مفيش بنود.</div>')+
+      (see?'<small>التعديل والمسح من تفاصيل الموظف في تبويب المرتبات.</small>':'')+'</section>';
   }
-  return '<div class="actions"><button class="btn pri" data-xa="fin-open">+ تسجيل بند مالي</button><button class="btn" data-act="swap-open">تبديل شيفت (مدير)</button></div>'+leaveSection()+swaps+fin+auditBox();
+  return '<div class="actions"><button class="btn pri" data-xa="fin-open">'+(t.seePay()?'+ تسجيل بند مالي':'+ إجازة أو إعفاء تأخير')+'</button><button class="btn" data-act="swap-open">تبديل شيفت (مدير)</button></div>'+leaveSection()+swaps+fin+(t.isBoss()?ologBox():'')+auditBox();
 }
 /* الموظف المثالي: بيظهر في تبويب الموظفين */
 function bestBox(){
@@ -196,6 +196,36 @@ const AL={create:'تسجيل يدوي',edit:'تعديل',delete:'حذف','fix-fo
 function auditLoad(){
   const t=T();if(audBusy)return;audBusy=true;
   t.S.db.collection('audit').orderBy('ts','desc').limit(40).get().then(q=>{AUD=t.mapDocs(q);audBusy=false;if(t.S.view==='admin'&&t.S.tab==='ledger')t.adminBody()}).catch(()=>{AUD=[];audBusy=false});
+}
+/* T-06: سجل المالك. المالك بس بيشوفه */
+let OL=null,olUid='',olBusy=false,olN=20;
+const OK={salary:'مرتب',lock:'قفل شهر',unlock:'فتح شهر مقفول','staff-del':'حذف موظف','exp-del':'حذف مصروف',settings:'تعديل إعدادات',rules:'تعديل قواعد المرتبات',closed:'أيام الإغلاق',invite:'دعوة مدير',uninvite:'إلغاء دعوة','mgr-del':'شيل مدير','mgr-pay':'مفتاح مرتبات المدير'};
+const CK={shopName:'اسم المحل',branches:'الفروع',shifts:'الشيفتات',grace:'السماح',earlyMin:'حضر بدري',absentAfter:'تنبيه الغياب',forgotHours:'نسيان الانصراف',shiftHours:'ساعات الوردية',earlyTol:'سماح الانصراف المبكر',owners:'الملّاك',alertOn:'التنبيهات',geoLock:'قفل الموقع',geoRadius:'المسافة',permitOn:'الاستئذان',divisor:'أيام الشهر',payDay:'يوم الصرف',halfAfter:'حد خصم التأخير',fullAfter:'حد اليوم الكامل',lateHalf:'خصم التأخير العادي',lateFull:'خصم التأخير الكبير',lateMin:'التأخير بالدقيقة',absentDays:'خصم الغياب',leavesMax:'الإجازات المسموحة',forgotFree:'تحذيرات نسيان الانصراف',forgotDays:'خصم نسيان الانصراف',permFree:'الاستئذانات المسموحة',permDecideDays:'مهلة الاستئذان',permExtraDays:'جزاء الاستئذان الزيادة',permRejDays:'جزاء الاستئذان المرفوض',otRate:'معامل الإضافي',otMin:'أقل إضافي',coverReplace:'التغطية'};
+const CKE={shopName:'Shop name',branches:'Branches',shifts:'Shifts',grace:'Grace',earlyMin:'Early arrival',absentAfter:'Absence alert',forgotHours:'Forgotten clock-out',shiftHours:'Shift hours',earlyTol:'Early leave grace',owners:'Owners',alertOn:'Alerts',geoLock:'Location lock',geoRadius:'Distance',permitOn:'Permission to leave',divisor:'Days in month',payDay:'Pay day',halfAfter:'Late deduction limit',fullAfter:'Full day limit',lateHalf:'Normal late deduction',lateFull:'Big late deduction',lateMin:'Late by the minute',absentDays:'Absence deduction',leavesMax:'Leave days allowed',forgotFree:'Forgotten clock-out warnings',forgotDays:'Forgotten clock-out deduction',permFree:'Permissions allowed',permDecideDays:'Permission decision time',permExtraDays:'Extra permission penalty',permRejDays:'Refused permission penalty',otRate:'Overtime rate',otMin:'Minimum overtime',coverReplace:'Cover'};
+function ologTxt(a){
+  const en=window.__lang==='en',lb=k=>(en?CKE:CK)[k]||k;
+  const dt=k=>k?T().fmtDateY(k):'—',b=a.before||{},c=a.after||{},g=v=>!v?'من غير مرتب':nf(v)+' ج',v=x=>x==null?'—':x===true?(en?'on':'شغال'):x===false?(en?'off':'مقفول'):typeof x==='object'?'':String(x);
+  if(a.kind==='salary'){const o=[];if((b.salary==null?null:b.salary)!==(c.salary==null?null:c.salary))o.push((!b.salary?(en?'New salary: ':'المرتب بقى ')+g(c.salary):!c.salary?(en?'Cleared, was ':'اتمسح، وكان ')+g(b.salary):(en?'':'من ')+g(b.salary)+(en?' → ':' لـ ')+g(c.salary))+(c.from?'، بداية من '+dt(c.from):''));else if((b.from||null)!==(c.from||null))o.push('بداية المرتب: '+dt(c.from));if((b.start||null)!==(c.start||null))o.push('بداية الشغل: '+dt(c.start));return o.join('. ')||'اتحفظ من غير تغيير'}
+  const m=v=>nf(v||0)+' ج';
+  if(a.kind==='lock')return 'إجمالي الصافي '+m(c.net);
+  if(a.kind==='unlock')return 'الأرقام اللي كانت مقفولة محفوظة هنا. إجمالي الصافي كان '+m(b.net);
+  if(a.kind==='exp-del')return m(b.amount)+(b.date?' · '+dt(b.date):'');
+  if(a.kind==='mgr-pay'||a.kind==='invite')return c.pay?'يشوف المرتبات':'مايشوفش المرتبات';
+  if(a.kind==='closed')return [(c.days||[]).length?'اتقفل: '+c.days.map(dt).join('، '):'',(b.days||[]).length?'اتشال: '+b.days.map(dt).join('، '):''].filter(Boolean).join('. ');
+  if(a.kind==='settings'||a.kind==='rules')return Object.keys(c).map(k=>lb(k)+(typeof c[k]==='object'&&c[k]||typeof b[k]==='object'&&b[k]?'':': '+v(b[k])+(en?' → ':' ← ')+v(c[k]))).join('، ');
+  return '';
+}
+function ologSnap(id){
+  const t=T(),a=(OL||[]).find(x=>x.id===id),R=a&&a.before&&a.before.rows;if(!R)return;
+  t.openModal('<h2>'+t.esc(a.name||a.ref)+' قبل الفتح</h2><div class="list">'+R.map(r=>'<div class="item"><div class="who"><div><b>'+t.esc(r.name||'')+'</b><small>المرتب '+nf((r.base||0)/100)+' ج</small></div></div><div class="st"><b class="num">'+nf((r.net||0)/100)+' ج</b></div></div>').join('')+'</div><div class="actions"><button class="btn" data-act="close">قفل</button></div>');
+}
+function ologBox(){
+  const t=T(),{S,esc,fmtT,fmtDate}=t,u=S.fbUser&&S.fbUser.uid;if(olUid!==u){olUid=u;OL=null;olBusy=false}
+  if(OL===null&&!olBusy){olBusy=true;S.db.collection('olog').orderBy('ts','desc').limit(olN+1).onSnapshot(q=>{OL=t.mapDocs(q);if(S.view==='admin'&&S.tab==='ledger')t.adminBody()},()=>{OL=[];olUid=''})}
+  return '<section class="sec"><h3>سجل المالك</h3>'+(OL===null?'<div class="empty">بيحمّل…</div>':OL.length?'<div class="list">'+OL.slice(0,olN).map(a=>{const x=ologTxt(a);
+    return '<article class="item"><div class="who" style="flex:1 1 240px"><div><b>'+esc(OK[a.kind]||a.kind)+(a.name?' · '+esc(a.name):'')+'</b>'+(x?'<small style="display:block">'+esc(x)+'</small>':'')+'<small class="muted" style="display:block"><span dir="ltr">'+esc(a.email||'')+'</span>'+(tsMs(a.ts)?' · '+esc(fmtDate(t.dkey(tsMs(a.ts))))+' '+esc(fmtT(tsMs(a.ts))):'')+'</small>'+
+      (a.kind==='unlock'&&a.before&&a.before.rows?'<button class="btn sm" style="margin-top:8px" data-xa="ol-snap" data-id="'+esc(a.id)+'">شوف الأرقام القديمة</button>':'')+'</div></div></article>'}).join('')+'</div>'+(OL.length>olN?'<small>آخر '+olN+' حركة.</small>':''):'<div class="empty">مفيش حركات لسه.</div>')+
+    '<small>مرتبات، وقفل وفتح شهور، وحذف، وإعدادات، ومديرين. إنت بس اللي بتشوفه، ومحدش يقدر يعدّله أو يمسحه.</small></section>';
 }
 function auditBox(){
   const t=T(),{esc,fmtT,fmtDate}=t;if(AUD===null)auditLoad();
@@ -351,6 +381,7 @@ document.addEventListener('click',async e=>{
     case 'fin-save':await finSave();break;
     case 'best-set':await bestSet();break;
     case 'best-clear':await bestClear();break;
+    case 'ol-snap':ologSnap(b.dataset.id);break;
     case 'swap-cancel':await swapCancelReq(b.dataset.id);break;
   }
 });

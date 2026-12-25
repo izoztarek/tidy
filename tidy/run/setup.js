@@ -8,7 +8,7 @@ const STEPS=['المحل والفروع','الشيفتات والتأخير','ا
 let W=null;
 const randPin=()=>String(Math.floor(1000+Math.random()*9000));
 
-function needed(){const t=T();if(!t)return false;const S=t.S;return !!(S.isAdmin&&S.cfg&&!S.cfg.setupDone&&S.loaded&&S.loaded.staff===true&&(S.staff||[]).length===0)}
+function needed(){const t=T();if(!t)return false;const S=t.S;return !!(S.isAdmin&&t.isBoss()&&S.cfg&&!S.cfg.setupDone&&S.loaded&&S.loaded.staff===true&&(S.staff||[]).length===0)}
 function button(){return '<section class="sec"><h3>معالج الإعداد</h3><small>خطوات سريعة لتجهيز محل جديد: الاسم والفروع والشيفتات والموظفين.</small><div class="actions"><button class="btn" data-wz="open">افتح معالج الإعداد</button></div></section>'}
 function open(){
   const {S}=T(),c=S.cfg||{};
@@ -87,7 +87,8 @@ async function finish(){
   const shifts=W.shifts.filter(x=>x.name.trim()).map(x=>{const o={id:x.id,name:x.name.trim(),start:x.start};if(x.days)o.days=x.days;return o});
   if(t.inTenant()&&W.staff.length>t.staffRoom()){W.busy=false;if(btn)btn.disabled=false;t.limitModal(W.staff.length);return}
   const b=S.db.batch();
-  b.set(S.db.doc('config/main'),{shopName:W.shopName,branches,shifts,grace:num(W.grace),shiftHours:num(W.shiftHours),setupDone:true},{merge:true});
+  const cf={shopName:W.shopName,branches,shifts,grace:num(W.grace),shiftHours:num(W.shiftHours),setupDone:true},cd=t.chg(S.cfg,Object.assign({},S.cfg,cf));
+  b.set(S.db.doc('config/main'),cf,{merge:true});if(cd)t.olog(b,'settings','main','',cd[0],cd[1]);
   /* كل موظف ياخد خانة (حد الباقة)، وبنكتبهم على دفعات صغيرة عشان حد قواعد Firestore في العملية الواحدة */
   const slots=t.inTenant()?t.freeSlots(W.staff.length):[],chunks=[[]];
   for(let i=0;i<W.staff.length;i++){const s=W.staff[i],sid=uid('s'),sl=slots[i]||null;
@@ -95,7 +96,7 @@ async function finish(){
     if(chunks[chunks.length-1].length>=3)chunks.push([]);chunks[chunks.length-1].push({sid,d,sl,salary:s.salary})}
   const ok=await wr(async()=>{await b.commit();
     for(const ch of chunks){if(!ch.length)continue;const c=S.db.batch();
-      ch.forEach(x=>{c.set(S.db.doc('staff/'+x.sid),x.d);if(x.sl)c.set(S.db.doc('slots/'+x.sl),{staffId:x.sid});if(x.salary>0)c.set(S.db.doc('pay/'+x.sid),{salary:x.salary,updatedAt:Date.now()},{merge:true})});
+      ch.forEach(x=>{c.set(S.db.doc('staff/'+x.sid),x.d);if(x.sl)c.set(S.db.doc('slots/'+x.sl),{staffId:x.sid});if(x.salary>0)window.ThrillsPay.payWrite(c,x.sid,{salary:x.salary},x.d.name)});
       await c.commit()}});W.busy=false;
   if(ok){W.step=3;draw();toast('اتجهّز المحل')}else if(btn)btn.disabled=false;
 }

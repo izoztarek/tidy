@@ -204,6 +204,7 @@ function render(){
     setApp(noClk(head(false,'ربط التابلت'))+'<div class="sec" style="max-width:440px;margin:10vh auto 0;text-align:center">'+tidyMark()+'<h2>التابلت ده مش مربوط بالمحل</h2><p class="muted">اطلب من المدير كود الربط (لوحة المدير ← الرئيسية ← ربط تابلت)، وبعدين اكتبه في الصفحة اللي هتفتح.</p><div class="actions" style="justify-content:center"><a class="btn pri lg" href="/tablet/">اكتب كود الربط</a></div><p><button class="linkbtn" data-act="go-mgr">أنا المدير، دخول</button></p></div>');return}
   if(!S.loaded.cfg){setApp(head()+'<div class="grid"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>');return}
   if(!S.cfg&&S.cfgErr){setApp(head()+'<div class="empty">'+esc(S.cfgErr)+'</div>');return}
+  if(!S.cfg&&S.isAdmin&&!isBoss()){setApp(head()+'<div class="empty">صاحب المحل لسه ما جهّزش المحل. أول ما يدخل ويجهّزه، افتح الصفحة تاني.</div>');return}
   if(!S.cfg&&S.isAdmin&&S.fbUser&&window.TIDY&&window.TIDY.tenant&&!S.booting&&!S.bootTried){
     S.booting=true;S.bootTried=true;S.draft=newDraft({shopName:window.TIDY.tenant.name});
     saveCfg(true).then(()=>{S.tab='home'}).finally(()=>{S.booting=false});
@@ -225,6 +226,7 @@ function render(){
     return;
   }
   if(S.view==='admin'&&S.isAdmin){
+    if(hid(S.tab))S.tab='home';
     const sec=SECT_().find(x=>x[2].indexOf(S.tab)>=0)||SECT_()[0];
     setApp(adminShell(sec));
     adminBody();return;
@@ -240,7 +242,9 @@ function render(){
   fillGrid();tick();if(window.ThrillsStock&&window.ThrillsStock.hasItems())window.ThrillsStock.watch();
 }
 const SECT0=[['home','الرئيسية',['home','mirror']],['att','الحضور',['today','report','staff','ledger']],['ord','الطلبات',['orders','oset']],['inv','المخزون والتكلفة',['stock','count','po','expiry','moves','ings','recs','calc']],['pay','المالية',['payroll','exps','pnl','acc','payset']],['cfg','الإعدادات',['settings']]];
-const SECT_=()=>SECT0;
+const hid=t=>!!(window.TIDY&&window.TIDY.hid&&window.TIDY.hid(t));   // T-06: تبويبات مش بتاعة المدير ده
+const isBoss=()=>!(window.TIDY&&window.TIDY.role==='manager'),seePay=()=>!(window.TIDY&&window.TIDY.seePay)||window.TIDY.seePay();
+const SECT_=()=>isBoss()?SECT0:SECT0.map(x=>[x[0],x[1],x[2].filter(t=>!hid(t))]).filter(x=>x[2].length);
 const LKI='<svg class="lk" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-label="مقفول" role="img"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 const isLocked=t=>!!(window.TIDY&&window.TIDY.locked(t));
 const TABN={home:'الرئيسية',mirror:'شاشة الحضور',moves:'الحركات',count:'الجرد والهدر',po:'أوامر الشراء',today:'اليوم',report:'التقارير',staff:'الموظفين',alerts:'التنبيهات',ledger:'السجل والتنبيهات',orders:'الطلبات',oset:'الأقسام',ings:'الخامات',recs:'الوصفات',calc:'حاسبة كوست',stock:'المخزون',expiry:'الصلاحية',payroll:'كشف الشهر',payset:'المرتبات والقواعد',exps:'المصروفات',acc:'تقرير المحاسب',pnl:'ملخص الشهر',settings:'الإعدادات'};
@@ -643,6 +647,7 @@ function bindLogin(){
       const cred=await S.auth.signInWithEmailAndPassword(em,pw);
       const d=await S.db.doc('admins/'+cred.user.uid).get();
       if(!d.exists){await S.auth.signOut();err('الحساب ده مش حساب المدير');$('#l-go').disabled=false;return}
+      if(window.TIDY)window.TIDY.setRole(d.data());
       S.isAdmin=true;S.adm.keep=keep;try{keep?localStorage.setItem('tidyrun.keep','1'):localStorage.removeItem('tidyrun.keep')}catch(e){}
       S.needPair=false;startData();subAlerts();closeModal();enterAdmin();
     }catch(e){err(authMsg(e));$('#l-go').disabled=false;const p=$('#l-pw');if(p){p.select&&p.select()}}
@@ -770,6 +775,7 @@ function tabAlerts(){
 
 function adminBody(){
   const el=$('#abody');if(!el)return;
+  if(hid(S.tab)){S.tab='home';render();return}
   if(isLocked(S.tab)){el.innerHTML=window.TIDY.upsell(S.tab);return}
   const __h=({home:()=>window.ThrillsHome.tab(),mirror:tabMirror,moves:()=>window.ThrillsStock.tab('moves'),count:()=>window.ThrillsStock.tab('count'),po:()=>window.ThrillsStock.tab('po'),today:tabToday,report:tabReport,staff:tabStaff,alerts:tabAlerts,ledger:()=>window.ThrillsX.tabLedger()+tabAlerts(),settings:tabSettings,orders:()=>window.ThrillsOrders.tabOrders(),oset:()=>window.ThrillsOrders.tabOset(),ings:()=>window.ThrillsCost.tab('ings'),recs:()=>window.ThrillsCost.tab('recs'),calc:()=>window.ThrillsCost.tab('calc'),stock:()=>window.ThrillsStock.tab('stock'),expiry:()=>window.ThrillsStock.tab('expiry'),payroll:()=>window.ThrillsPay.tab('payroll'),payset:()=>window.ThrillsPay.tab('payset'),exps:()=>window.ThrillsAcct.tab('exps'),pnl:()=>window.ThrillsAcct.tab('pnl'),acc:()=>window.ThrillsAcct.tab('acc')}[S.tab]||(()=>window.ThrillsAcct.tab('exps')))();
   setBody(el,__h);if(window.TidyU2)window.TidyU2.sync();
@@ -906,9 +912,18 @@ function tabToday(){
 
 /* سجل تدقيق: كل تعديل/حذف/تسجيل يدوي من المدير بيتسجل (مين، إيه، قبل وبعد) */
 const snap=r=>r?{inAt:r.inAt||null,outAt:r.outAt||null}:null;
-function auditLog(action,rec,before,after){
-  try{S.db.collection('audit').add({action,recId:rec.id||'',staffId:rec.staffId||'',name:rec.name||'',date:rec.date||'',before:before||null,after:after||null,by:(S.fbUser&&S.fbUser.uid)||'',ts:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{})}catch(e){}
+const auditDoc=(action,rec,before,after)=>({action,recId:rec.id||'',staffId:rec.staffId||'',name:rec.name||'',date:rec.date||'',before:before||null,after:after||null,by:(S.fbUser&&S.fbUser.uid)||'',email:(S.fbUser&&S.fbUser.email)||'',ts:firebase.firestore.FieldValue.serverTimestamp()});
+function auditLog(action,rec,before,after){try{S.db.collection('audit').add(auditDoc(action,rec,before,after)).catch(()=>{})}catch(e){}}
+/* T-06: سجل المالك (مرتبات، قفل وفتح شهر، حذف، إعدادات). بيتكتب في نفس العملية، والقواعد بترفض أي اسم أو وقت مش من السيرفر. بيرجّع رقم السطر */
+function olog(b,kind,ref,name,before,after){
+  const id=uid('g');
+  b.set(S.db.doc('olog/'+id),{kind,ref:String(ref||''),name:String(name||'').slice(0,120),before:before||null,after:after||null,by:(S.fbUser&&S.fbUser.uid)||'',email:(S.fbUser&&S.fbUser.email)||'',ts:firebase.firestore.FieldValue.serverTimestamp()});
+  return id;
 }
+/* اللي اتغيّر بس، قبل وبعد */
+function chg(a,b){const x={},y={};a=a||{};Object.keys(Object.assign({},a,b)).forEach(k=>{if(k==='createdAt'||k==='updatedAt'||k==='setupDone'||JSON.stringify(a[k])===JSON.stringify(b[k]))return;x[k]=a[k]===undefined?null:a[k];y[k]=b[k]===undefined?null:b[k]});return Object.keys(y).length?[x,y]:null}
+/* حفظ config/main ومعاه سطر في السجل */
+function cfgWrite(next){const b=S.db.batch(),d=chg(S.cfg,next);b.set(S.db.doc('config/main'),next);if(d)olog(b,'settings','main','',d[0],d[1]);return b.commit()}
 /* records */
 function recModal(rec,staffId){
   const isNew=!rec;
@@ -941,7 +956,7 @@ function recModal(rec,staffId){
   const del=$('#r-del');
   if(del)del.onclick=async()=>{
     if(del.dataset.sure!=='1'){del.dataset.sure='1';del.textContent='اضغط تاني للتأكيد';return}
-    if(await wr(()=>S.db.doc('attendance/'+rec.id).delete())){auditLog('delete',rec,snap(rec),null);S.dayCache={};closeModal();adminBody();toast('اتحذف')}
+    if(await wr(()=>{const b=S.db.batch();b.delete(S.db.doc('attendance/'+rec.id));b.set(S.db.doc('audit/'+uid('a')),auditDoc('delete',rec,snap(rec),null));return b.commit()})){S.dayCache={};closeModal();adminBody();toast('اتحذف')}
   };
 }
 
@@ -1147,7 +1162,7 @@ function staffModal(id){
     '<div class="actions"><button class="btn sm" id="s-rand">رقم عشوائي</button></div>'+
     (s?'<label class="f" style="flex-direction:row;align-items:center;gap:10px"><input id="s-act" type="checkbox"'+(s.active!==false?' checked':'')+' style="width:24px;height:24px"> شغّال دلوقتي</label>':'')+
     '<div class="err" id="s-err"></div><div class="actions"><button class="btn pri" id="s-save">حفظ</button><button class="btn" data-act="close">إلغاء</button>'+
-    (s?'<button class="btn bad" id="s-del" style="margin-inline-start:auto">حذف</button>':'')+'</div>');
+    (s&&isBoss()?'<button class="btn bad" id="s-del" style="margin-inline-start:auto">حذف</button>':'')+'</div>');
   avp.mount($('#modal'));
   offNote($('#s-off'),$('#s-offn'),s?()=>window.ThrillsPay.absentCut(s.id):null);
   $('#s-rand').onclick=()=>{$('#s-pin').value=randPin()};
@@ -1176,7 +1191,7 @@ function staffModal(id){
   const del=$('#s-del');
   if(del)del.onclick=async()=>{
     if(del.dataset.sure!=='1'){del.dataset.sure='1';del.textContent='اضغط تاني للحذف (حضوره ومرتبه هيفضلوا ظاهرين)';return}
-    if(await wr(()=>{if(!s.slot)return S.db.doc('staff/'+s.id).delete();const b=S.db.batch();b.delete(S.db.doc('staff/'+s.id));b.delete(S.db.doc('slots/'+s.slot));return b.commit()})){closeModal();toast('اتحذف. سجلاته القديمة فضلت موجودة')}
+    if(await wr(()=>{const b=S.db.batch();b.delete(S.db.doc('staff/'+s.id));if(s.slot)b.delete(S.db.doc('slots/'+s.slot));olog(b,'staff-del',s.id,s.name);return b.commit()})){closeModal();toast('اتحذف. سجلاته القديمة فضلت موجودة')}
   };
 }
 function bulkModal(){
@@ -1402,10 +1417,17 @@ function closedSec(){
     '<div id="closedbox">'+closedInner()+'</div></section>';
 }
 async function closedSave(next,msg){
-  if(await wr(()=>S.db.doc('config/closed').set({days:[...next].sort(),updatedAt:Date.now()}))){S.closed=next;inval('att');const b=$('#closedbox');if(b)b.innerHTML=closedInner();toast(msg)}
+  if(await wr(()=>{const b=S.db.batch(),was=[...(S.closed||[])];b.set(S.db.doc('config/closed'),{days:[...next].sort(),updatedAt:Date.now()});
+    olog(b,'closed','closed','',{days:was.filter(k=>!next.has(k)).sort()},{days:[...next].filter(k=>was.indexOf(k)<0).sort()});return b.commit()})){S.closed=next;inval('att');const b=$('#closedbox');if(b)b.innerHTML=closedInner();toast(msg)}
 }
 function setupHTML(){return '<main class="panel">'+tidyMark()+'<h2>إعداد أولي</h2><p class="muted" style="margin:0">خطوة واحدة بس. بعدها تضيف الموظفين من لوحة المدير.</p>'+cfgForm(true)+'</main>'}
-function tabSettings(){if(!S.draft)S.draft=newDraft(S.cfg);const acct=(window.TIDY&&window.TIDY.isOwner?'<div id="tidy-acctbox">'+window.TIDY.acctTab()+'</div>':(window.TIDY?'<section class="sec"><h3>الاشتراك</h3><small class="muted">الباقة والدفع وتجديد الاشتراك.</small><div class="actions"><a class="btn" href="../app/?tab=bill">فتح صفحة الاشتراك</a></div></section>':''))+'<section class="sec"><h3>حساب المدير</h3><small>داخل بـ <b dir="ltr">'+esc(S.fbUser&&S.fbUser.email||'')+'</b></small><div class="actions"><button class="btn sm" data-act="reset-pw">ابعتلي لينك تغيير الباسورد</button></div></section>',tools=(window.ThrillsSetup?window.ThrillsSetup.button():'')+(window.ThrillsLeads?window.ThrillsLeads.button():''),LY=window.ThrillsLayout,tn=window.TIDY&&window.TIDY.tenant,lim=staffLimit(),strip=LY&&tn?LY.sum([{v:tn.plan||'Starter',l:'الباقة',tone:'warn'},{v:S.staff.length+(lim===Infinity?'':'/'+lim),l:'الموظفين',tone:lim!==Infinity&&S.staff.length>=lim?'bad':''}]):'';return strip+(window.TidyU2sw?window.TidyU2sw.box():'')+cfgForm(false,acct,tools)}
+/* T-06: المدير يشوف الشيفتات ويسجّل يوم إغلاق. الفروع والقواعد للمالك بس (والقواعد بترفضها من السيرفر) */
+function mgrSettings(){
+  const c=S.cfg||{};
+  return '<section class="sec"><h3>الشيفتات</h3><div class="list">'+(c.shifts||[]).map(x=>'<div class="item"><div class="who"><div><b>'+esc(x.name)+'</b><small>بيبدأ '+esc(fmtHM(x.start))+'</small></div></div></div>').join('')+'</div><small class="muted">الفروع والشيفتات والقواعد بيغيّرها صاحب المحل بس.</small></section>'+
+    closedSec()+pushBox()+'<section class="sec"><h3>حساب المدير</h3><small>داخل بـ <b dir="ltr">'+esc(S.fbUser&&S.fbUser.email||'')+'</b></small><div class="actions"><button class="btn sm" data-act="reset-pw">ابعتلي لينك تغيير الباسورد</button></div></section>'+(window.TidyU2sw?window.TidyU2sw.box():'');
+}
+function tabSettings(){if(!isBoss())return mgrSettings();if(!S.draft)S.draft=newDraft(S.cfg);const acct=(window.TIDY&&window.TIDY.isOwner?'<div id="tidy-acctbox">'+window.TIDY.acctTab()+'</div>':(window.TIDY?'<section class="sec"><h3>الاشتراك</h3><small class="muted">الباقة والدفع وتجديد الاشتراك.</small><div class="actions"><a class="btn" href="../app/?tab=bill">فتح صفحة الاشتراك</a></div></section>':''))+'<section class="sec"><h3>حساب المدير</h3><small>داخل بـ <b dir="ltr">'+esc(S.fbUser&&S.fbUser.email||'')+'</b></small><div class="actions"><button class="btn sm" data-act="reset-pw">ابعتلي لينك تغيير الباسورد</button></div></section>',tools=(window.ThrillsSetup?window.ThrillsSetup.button():'')+(window.ThrillsLeads?window.ThrillsLeads.button():''),LY=window.ThrillsLayout,tn=window.TIDY&&window.TIDY.tenant,lim=staffLimit(),strip=LY&&tn?LY.sum([{v:tn.plan||'Starter',l:'الباقة',tone:'warn'},{v:S.staff.length+(lim===Infinity?'':'/'+lim),l:'الموظفين',tone:lim!==Infinity&&S.staff.length>=lim?'bad':''}]):'';return strip+(window.TidyU2sw?window.TidyU2sw.box():'')+cfgForm(false,acct,tools)}
 async function saveCfg(setup){
   const d=S.draft,err=m=>{const e=$('#c-err');if(e)e.textContent=m};
   const branches=d.branches.map(b=>({id:b.id,name:b.name.trim(),lat:b.lat==null?null:b.lat,lng:b.lng==null?null:b.lng})).filter(b=>b.name);
@@ -1436,13 +1458,13 @@ async function saveCfg(setup){
   if(setup){
     if(!S.fbUser){err('لازم تدخل بحساب Tidy الأول');return}
     if(btn)btn.disabled=true;err('');
-    try{await S.db.doc('config/main').set(next)}
+    try{await cfgWrite(next)}
     catch(e){err(errMsg(e));if(btn)btn.disabled=false;return}
     S.cfg=next;S.draft=null;S.isAdmin=true;S.adm.keep=false;
     S.view='admin';S.tab='home';S.adm.until=Date.now()+5*60000;render();toast('محلك جاهز. ضيف الموظفين وافتح رابط الحضور على التابلت');
     return;
   }
-  if(await wr(()=>S.db.doc('config/main').set(next))){
+  if(await wr(()=>cfgWrite(next))){
     S.cfg=next;S.draft=newDraft(next);adminBody();toast('اتحفظت الإعدادات');
   }
 }
@@ -1511,7 +1533,7 @@ document.addEventListener('click',async e=>{
         /* لو الفرع محفوظ قبل كده، المكان بيتحفظ فورًا (من غير ما تحتاج تدوس حفظ) عشان ما يضيعش لو خرجت من الصفحة */
         const sv=b&&S.cfg&&(S.cfg.branches||[]).some(x=>x.id===b.id);let saved=false;
         if(sv&&S.isAdmin){const nb=S.cfg.branches.map(x=>x.id===b.id?Object.assign({},x,{lat:p.lat,lng:p.lng}):x);
-          saved=await wr(()=>S.db.doc('config/main').update({branches:nb}));if(saved)S.cfg=Object.assign({},S.cfg,{branches:nb})}
+          saved=await wr(()=>cfgWrite(Object.assign({},S.cfg,{branches:nb})));if(saved)S.cfg=Object.assign({},S.cfg,{branches:nb})}
         toast(saved?'اتحدد مكان المحل واتحفظ (دقة ±'+Math.round(p.acc)+' م)':'اتحدد المكان (دقة ±'+Math.round(p.acc)+' م). اضغط حفظ');S.view==='admin'?adminBody():render()}).catch(er=>{t.disabled=false;toast(geoMsg(er))})}break;
     case 'sd-add':{const x=S.draft.shifts[Number(t.dataset.i)];x.sd=x.sd||[];const used=x.sd.map(r=>String(r.day)),free=[5,6,0,1,2,3,4].find(n=>!used.includes(String(n)));x.sd.push({day:String(free==null?5:free),start:'',hours:''});S.view==='admin'?adminBody():render()}break;
     case 'sd-del':{S.draft.shifts[Number(t.dataset.i)].sd.splice(Number(t.dataset.j),1);S.view==='admin'?adminBody():render()}break;
@@ -1588,7 +1610,7 @@ async function boot(){
   }catch(e){S.db=null;S.cfgErr='إعداد Firebase غلط. راجع firebase-config.js';render();return}
   S.auth.onAuthStateChanged(async u=>{
     S.fbUser=u;if(S.settingUp)return;let adm=false,devOk=false;
-    if(u&&!u.isAnonymous){try{const d=await S.db.doc('admins/'+u.uid).get();adm=d.exists}catch(e){}}
+    if(u&&!u.isAnonymous){try{const d=await S.db.doc('admins/'+u.uid).get();adm=d.exists;if(adm&&window.TIDY)window.TIDY.setRole(d.data())}catch(e){}}
     let keep=false;try{keep=localStorage.getItem('tidyrun.keep')==='1'}catch(e){}
     if(u&&!u.isAnonymous&&!adm){S.auth.signOut().catch(()=>{})}
     if(u&&u.isAnonymous)devOk=await devCheck(u);
@@ -1618,6 +1640,18 @@ async function devCheck(u){
   catch(e){if(e&&e.code==='permission-denied'){try{localStorage.removeItem('tidy.dev')}catch(x){}}return false}
 }
 /* اشتراكات البيانات: بتبدأ بس لما يكون فيه وصول (مدير أو تابلت مربوط) */
+/* ملخص الموظفين (pub) فيه مبالغ مكافآت وجزاءات: المدير اللي مرتباته مقفولة بياخد الموظف المثالي وقايمة الخامات بس */
+let unsubPub=[];
+function subPub(){
+  unsubPub.forEach(f=>{try{f()}catch(e){}});S.pub={};
+  const go=()=>{if(S.view==='kiosk'||S.view==='me')render();else inval('pub')};
+  unsubPub=S.isAdmin&&!seePay()?['_best','_items'].map(k=>S.db.doc('pub/'+k).onSnapshot(d=>{if(d.exists)S.pub[k]=d.data();else delete S.pub[k];go()},()=>{})):
+    [S.db.collection('pub').onSnapshot(q=>{S.pub={};q.docs.forEach(d=>{S.pub[d.id]=d.data()});go()},()=>{})];
+}
+if(window.TIDY)window.TIDY.onRole=()=>{
+  ['ThrillsPay','ThrillsAcct','ThrillsDash'].forEach(k=>{if(window[k])window[k].clear()});if(S.dataOn)subPub();
+  if(S.view==='admin'){closeModal();render();toast(seePay()?'صاحب المحل فتح لك المرتبات':'صاحب المحل قفل المرتبات عنك')}
+};
 function startData(){
   if(S.dataOn)return;S.dataOn=true;
   if(window.TIDY)window.TIDY.init(S.db.__real,()=>{if((S.view==='admin'||S.view==='kiosk')&&!document.querySelector('#modal .sheet')){if(S.view==='admin'&&typingNow()){S.pendInval=true;return}render()}});
@@ -1628,7 +1662,7 @@ function startData(){
   S.db.doc('config/closed').onSnapshot(s=>{S.closed=new Set((s.exists&&s.data().days)||[]);inval('att');if(S.view==='admin'&&S.tab==='settings'&&$('#closedbox'))$('#closedbox').innerHTML=closedInner()},()=>{});
   S.db.collection('staff').onSnapshot(q=>{S.staff=mapDocs(q);S.loaded.staff=true;inval('staff')},()=>{});
   S.db.collection('swapreqs').where('date','>=',addDays(dkey(Date.now()),-62)).onSnapshot(q=>{S.swapreqs=mapDocs(q);inval('att');inval('swapreqs')},()=>{});
-  S.db.collection('pub').onSnapshot(q=>{S.pub={};q.docs.forEach(d=>{S.pub[d.id]=d.data()});if(S.view==='kiosk'||S.view==='me')render();else inval('pub')},()=>{});
+  subPub();
   subAtt();checkSkew();setInterval(checkSkew,30*60000);
   window.addEventListener('offline',()=>toast('مفيش نت دلوقتي. البصمات هتتسجل على الجهاز وتترفع لوحدها أول ما النت يرجع.'));
   window.addEventListener('online',()=>toast('النت رجع. بيرفع البصمات اللي كانت مستنية.'));
@@ -1637,7 +1671,7 @@ function startData(){
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 document.addEventListener('click',e=>{const i=e.target;if(i&&i.matches&&i.matches('.stp-date input')&&i.showPicker){try{i.showPicker()}catch(x){}}});
-window.__T={dayOpts,offNote,OFF_ERR,reportRows,tilesHtml,staffLimit,staffRoom,freeSlots,limitModal,inTenant,monthStepper,pickMonth,dayStatus,dayRows,forgotList,permNeed,permLeft,swapOf,swTxt,shiftIdOn,hoursOf,shiftAt,doAction,isOffOn,openPin,S,$,esc,toast,wr,offsetOf,atTime,addDays,fromKey,OPEN_MAX,DAYS,fmtDateY,shiftOf,fmtHM,hm,push,openModal,closeModal,mapDocs,fmtT,fmtDate,fmtDur,dkey,uid,brName,hashPin,newTopic,setApp,head,render,norm,adminBody};
+window.__T={olog,chg,isBoss,seePay,dayOpts,offNote,OFF_ERR,reportRows,tilesHtml,staffLimit,staffRoom,freeSlots,limitModal,inTenant,monthStepper,pickMonth,dayStatus,dayRows,forgotList,permNeed,permLeft,swapOf,swTxt,shiftIdOn,hoursOf,shiftAt,doAction,isOffOn,openPin,S,$,esc,toast,wr,offsetOf,atTime,addDays,fromKey,OPEN_MAX,DAYS,fmtDateY,shiftOf,fmtHM,hm,push,openModal,closeModal,mapDocs,fmtT,fmtDate,fmtDur,dkey,uid,brName,hashPin,newTopic,setApp,head,render,norm,adminBody};
 boot();
 
 

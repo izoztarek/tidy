@@ -435,8 +435,9 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['kind','ref','name','before','after','by','email','ts'])
           && request.resource.data.ref is string && request.resource.data.ref.size() <= 200
           && request.resource.data.name is string && request.resource.data.name.size() <= 200
-          && ((boss() && request.resource.data.kind in ['salary','lock','unlock','att-del','staff-del','exp-del','settings','rules','invite','uninvite','mgr-del','mgr-pay'])
+          && ((boss() && request.resource.data.kind in ['salary','lock','unlock','staff-del','exp-del','settings','rules','invite','uninvite','mgr-del','mgr-pay'])
             || (isOwner(tid) && request.resource.data.kind in ['invite','uninvite','mgr-del','mgr-pay'])
+            || (isAdmin() && request.resource.data.kind == 'closed')
             || (money() && request.resource.data.kind == 'lock'));
         allow update, delete: if false;
       }

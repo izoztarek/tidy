@@ -30,7 +30,8 @@ function sub(){
   const [a,b]=range(A.month),fail=()=>{A.uid=null};
   A.unsubs.push(S.db.collection('closings').where('date','>=',a).where('date','<=',b).onSnapshot(q=>{A.cl=t.mapDocs(q);A.ok.c=true;refresh()},()=>{A.ok.c=true;fail();refresh()}));
   A.unsubs.push(S.db.collection('expenses').where('date','>=',a).where('date','<=',b).onSnapshot(q=>{A.ex=t.mapDocs(q);A.ok.e=true;refresh()},()=>{A.ok.e=true;fail();refresh()}));
-  A.unsubs.push(S.db.doc('acfg/main').onSnapshot(s=>{A.cfg=s.exists?s.data():{};A.ok.g=true;refresh()},()=>{A.ok.g=true;fail();refresh()}));
+  if(!t.seePay())A.ok.g=true;   // T-06: المبيعات وملخص الشهر مع مفتاح المرتبات
+  else A.unsubs.push(S.db.doc('acfg/main').onSnapshot(s=>{A.cfg=s.exists?s.data():{};A.ok.g=true;refresh()},()=>{A.ok.g=true;fail();refresh()}));
 }
 function clear(){
   A.unsubs.forEach(f=>{try{f()}catch(e){}});A.unsubs=[];A.uid=null;A.subMonth='';A.cl=[];A.ex=[];A.cfg={};A.ok={c:false,e:false,g:false};A.month='';A.sal=null;A.cat='all';A.xform=null;
@@ -117,7 +118,7 @@ function xForm(id){
     '<label class="f">اتدفع إزاي<select class="inp" id="xf-from">'+['drawer','owner','bank','credit'].map(k=>'<option value="'+k+'"'+(d.from===k?' selected':'')+'>'+FROM[k]+'</option>').join('')+'</select></label>'+
     '<label class="f">مين دفع (لو شريك)<input class="inp" id="xf-payer" maxlength="40" value="'+esc(d.payer||'')+'"></label></details>'+
     '<div class="err" id="xf-err"></div>'+
-    '<div class="actions"><button class="btn pri" data-aa="xsave">حفظ</button>'+(x?'<button class="btn bad" data-aa="xdel" data-id="'+esc(id)+'">حذف</button>':'')+'<button class="btn" data-act="close">إلغاء</button></div></div>');
+    '<div class="actions"><button class="btn pri" data-aa="xsave">حفظ</button>'+(x&&t.isBoss()?'<button class="btn bad" data-aa="xdel" data-id="'+esc(id)+'">حذف</button>':'')+'<button class="btn" data-act="close">إلغاء</button></div></div>');
 }
 function expDoc(old,v){
   const S=T().S;
@@ -267,7 +268,7 @@ document.addEventListener('click',async e=>{
     case 'xquick':e.preventDefault();await saveQuick();break;
     case 'xedit':xForm(el.dataset.id);break;
     case 'xsave':await saveX();break;
-    case 'xdel':{const {wr,closeModal}=t;if(await wr(()=>S.db.doc('expenses/'+el.dataset.id).delete())){closeModal();toast('اتحذف')}}break;
+    case 'xdel':{const {wr,closeModal}=t;const id=el.dataset.id,x=A.ex.find(e=>e.id===id)||{};if(await wr(()=>{const b=S.db.batch();b.delete(S.db.doc('expenses/'+id));t.olog(b,'exp-del',id,titleOf(x),{amount:x.amount==null?null:x.amount,date:x.date||'',cat:x.cat||''});return b.commit()})){closeModal();toast('اتحذف')}}break;
     case 'xcat':A.cat=el.dataset.c;rerender();break;
     case 'csv':csv();break;
     case 'print':printReport();break;

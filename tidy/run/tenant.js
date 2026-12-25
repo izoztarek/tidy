@@ -32,6 +32,12 @@ TD.stage=function(){return stage(TD.tenant)};
 TD.pub=null;
 TD.modOk=function(m){if(!m||m==='att')return true;var p=TD.tenant?(PLANS[TD.tenant.plan]||PLANS.Starter):(TD.pub&&TD.pub.mods);return !!(p&&p[m])};
 TD.allow=function(tab){return TD.modOk(TABMOD[tab])};
+/* T-06: المالك له كل حاجة. المدير المدعو: مفتاح "يشوف المرتبات" (pay) في مستند عضويته، ومن غير الخانة = مفتوح (مدير قديم).
+   ده إخفاء للشاشات بس. المنع الحقيقي في firestore.rules */
+TD.role='owner';TD.payOn=true;TD.isOwner=false;TD.admin=false;TD.ask=0;
+TD.setRole=function(m){TD.role=m&&m.role==='manager'?'manager':'owner';TD.payOn=TD.role==='owner'||m.pay==null||m.pay===true};
+TD.seePay=function(){return TD.role==='owner'||TD.payOn};
+TD.hid=function(tab){return TD.role==='manager'&&(tab==='payset'||(!TD.payOn&&(tab==='payroll'||tab==='pnl'||tab==='acc')))};
 TD.locked=function(tab){var m=TABMOD[tab];if(!m||!TD.tenant)return false;return !TD.modOk(m)};
 var MODINFO={att:['الحضور والانصراف','Starter'],pay:['المرتبات والسلف والإجازات','Starter'],exp:['المصروفات','Starter'],inv:['المخزون والريسبي والصلاحية','Pro'],po:['أوامر الشراء وطلبات الفروع','Pro'],acc:['تقرير المحاسب','Business'],cmp:['مقارنة الفروع','Business']};
 var PRICE={Starter:299,Pro:599,Business:1199};
@@ -103,10 +109,10 @@ function bar(){
   var el=document.getElementById('tidybar'),s=stage(TD.tenant),t=TD.tenant;
   var ov=document.getElementById('tidylock');
   var lockedStage=(s.k==='locked'||s.k==='suspended'||s.k==='cancelled');
-  if(lockedStage&&TD.isOwner){
+  if(lockedStage&&TD.admin){
     if(!ov){ov=document.createElement('div');ov.id='tidylock';ov.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(251,243,228,.97);display:grid;place-items:center;padding:24px;text-align:center;font-family:Readex Pro,system-ui,sans-serif;color:#1B1416';document.body.appendChild(ov)}
     var msg=s.k==='suspended'?'الحساب موقوف. كلّمنا على واتساب.':s.k==='cancelled'?'الاشتراك ملغي.':'انتهت فترتك. جدّد الاشتراك عشان التطبيق يرجع يشتغل.';
-    ov.innerHTML='<div style="max-width:380px"><h2 style="margin:0 0 8px">التطبيق مقفول مؤقتًا</h2><p style="margin:0 0 16px">'+msg+'</p><a href="../app/?tab=bill" style="display:inline-block;padding:12px 22px;border:2.5px solid #1B1416;border-radius:14px;background:#FFC93C;color:#1B1416;font-weight:700;text-decoration:none;box-shadow:3px 3px 0 #1B1416">الاشتراك والدفع</a>'+dlHtml(t,s.k)+'</div>';
+    ov.innerHTML='<div style="max-width:380px"><h2 style="margin:0 0 8px">التطبيق مقفول مؤقتًا</h2><p style="margin:0 0 16px">'+(TD.isOwner?msg:'اشتراك المحل منتهي. كلّم صاحب المحل عشان يجدده.')+'</p>'+(TD.isOwner?'<a href="../app/?tab=bill" style="display:inline-block;padding:12px 22px;border:2.5px solid #1B1416;border-radius:14px;background:#FFC93C;color:#1B1416;font-weight:700;text-decoration:none;box-shadow:3px 3px 0 #1B1416">الاشتراك والدفع</a>'+dlHtml(t,s.k):'')+'</div>';
   }else if(ov)ov.remove();
   if(!TD.isOwner||!t){if(el)el.remove();document.documentElement.style.removeProperty('--tbpad');return}
   var txt='',warn=false;
@@ -121,7 +127,7 @@ function bar(){
 }
 TD.init=function(realDb,fire){
   TD.onChange=fire;
-  realDb.doc('tenants/'+tid+'/config/tidy').onSnapshot(function(d){TD.pub=d.exists?d.data():null;TD.pubReady=true;if(TD.isOwner&&TD.tenant)TD.sync(realDb);if(fire)fire()},function(){});
+  realDb.doc('tenants/'+tid+'/config/tidy').onSnapshot(function(d){TD.pub=d.exists?d.data():null;TD.pubReady=true;if(TD.admin&&TD.tenant)TD.sync(realDb);if(fire)fire()},function(){});
 };
 TD.sync=function(realDb){
   var t=TD.tenant;if(!t||!TD.pubReady||TD.syncing)return;
@@ -130,7 +136,12 @@ TD.sync=function(realDb){
   if(!same){TD.syncing=true;try{realDb.doc('tenants/'+tid+'/config/tidy').set({plan:t.plan,mods:mods,at:Date.now()}).catch(function(){}).then(function(){TD.syncing=false})}catch(e){TD.syncing=false}}
 };
 TD.start=function(realDb){
-  if(TD.unsub)return;TD.isOwner=true;
+  if(TD.unsub)return;TD.admin=true;TD.isOwner=TD.role==='owner';
+  var me=(firebase.auth().currentUser||{}).uid;
+  /* المالك قلب المفتاح والمدير فاتح: الشاشات بتتغيّر على طول */
+  if(me&&!TD.isOwner)try{TD.unsubMe=realDb.doc('tenants/'+tid+'/members/'+me).onSnapshot(function(d){if(!d.exists)return;var was=TD.payOn;TD.setRole(d.data());if(was!==TD.payOn&&TD.onRole)TD.onRole()},function(){})}catch(e){}
+  /* مديرين من قبل الصلاحيات الجديدة: المالك لسه ما قررش مفتاح المرتبات */
+  if(TD.isOwner)try{realDb.collection('tenants/'+tid+'/members').get().then(function(q){TD.ask=q.docs.filter(function(d){var m=d.data();return m.role==='manager'&&m.pay==null}).length;if(TD.ask&&TD.onChange)TD.onChange()}).catch(function(){})}catch(e){}
   try{if(window.TidyPair)window.TidyPair.init({db:realDb,tid:tid,uid:(firebase.auth().currentUser||{}).uid})}catch(e){}
   try{if(window.TidySlug)window.TidySlug.init({db:realDb,tid:tid})}catch(e){}
   TD.rdb=realDb;try{TD.unsubPay=realDb.collection('payReqs').where('tid','==',tid).onSnapshot(function(q){TD.pay.reqs=q.docs.map(function(d){return Object.assign({id:d.id},d.data())}).sort(function(a,b){return ms(b.createdAt)-ms(a.createdAt)});var ae=document.activeElement;if(!(ae&&ae.closest&&ae.closest('#tpf')&&/INPUT|SELECT/.test(ae.tagName)&&!TD.pay.sent))TD.refresh()},function(){})}catch(e){}
@@ -261,5 +272,5 @@ document.addEventListener('submit',function(e){
   P.busy=true;er.textContent='';var u=firebase.auth().currentUser||{};
   TD.rdb.collection('payReqs').add({tid:tid,plan:plan,amount:PLP[plan]*mo,months:mo,method:m,ref:ref,status:'pending',createdAt:firebase.firestore.FieldValue.serverTimestamp(),by:u.email}).then(function(){P.busy=false;P.sent=1;P.mo=1;P.plan=null;P.open=false;P.err='';TD.refresh();P.sent=0}).catch(function(x){P.busy=false;P.err='مقدرناش نبعت الطلب ('+(x.code||x.message)+'). كلم الدعم.';var e2=document.getElementById('tp_err');if(e2)e2.textContent=P.err});
 });
-TD.stop=function(){try{if(window.TidySlug)window.TidySlug.stop()}catch(e){}try{if(window.TidyPair)window.TidyPair.stop()}catch(e){}if(TD.unsub){TD.unsub();TD.unsub=null}if(TD.unsubPay){TD.unsubPay();TD.unsubPay=null}TD.isOwner=false;TD.tenant=null;bar()};
+TD.stop=function(){try{if(window.TidySlug)window.TidySlug.stop()}catch(e){}try{if(window.TidyPair)window.TidyPair.stop()}catch(e){}if(TD.unsub){TD.unsub();TD.unsub=null}if(TD.unsubPay){TD.unsubPay();TD.unsubPay=null}if(TD.unsubMe){TD.unsubMe();TD.unsubMe=null}TD.isOwner=false;TD.admin=false;TD.ask=0;TD.tenant=null;bar()};
 })();

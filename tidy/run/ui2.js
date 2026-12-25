@@ -299,7 +299,7 @@ function more(){
 function home(dr,M,D,o){
   const P=M&&M.pay,X=M&&M.exp,W=M&&M.waste,PN=M&&M.pnl,st=D&&D.state?D.state():{},c=v=>Math.round((v||0)/100),la=P?c(P.late):0,ab=P?c(P.absent):0,w=W?Math.round(W.cur.v):0,t=la+ab+w,ld='<b>…</b>';
   const seg2=(v,k)=>v>0?'<i style="flex:'+Math.max(v,t*.06)+';background:'+k+'"></i>':'',ln=(k,l,v,d)=>v==null?'':'<button type="button" class="u2ln" data-hm="d" data-k="'+d+'"><i style="background:'+k+'"></i><span>'+l+'</span><b>'+eg(v)+'</b></button>';
-  const lost=!P&&!st.err?'<div class="u2ink"><small>'+L('ضاع منك الشهر ده','Lost this month')+'</small><strong>…</strong></div>':P?'<div class="u2ink"><small>'+L('ضاع منك الشهر ده','Lost this month')+'</small><strong>'+eg(t)+'</strong>'+(t?'<div class="u2br">'+seg2(ab,'#F28C82')+seg2(la,'#FFC93C')+seg2(w,'#A9DFC6')+'</div>':'')+ln('#F28C82',L('غياب من غير إذن','Absence'),ab,'lateabs')+ln('#FFC93C',L('تأخير','Lateness'),la,'lateabs')+(W?ln('#A9DFC6',L('هالك ومنتهي','Waste'),w,'waste'):'')+'</div>':'<div class="fnote">'+L('مقدرتش أحمّل أرقام الشهر.','Could not load this month.')+' <button class="btn sm" data-hm="retry">'+L('جرّب تاني','Retry')+'</button></div>';
+  const lost=M&&M.hid&&!st.err?'':!P&&!st.err?'<div class="u2ink"><small>'+L('ضاع منك الشهر ده','Lost this month')+'</small><strong>…</strong></div>':P?'<div class="u2ink"><small>'+L('ضاع منك الشهر ده','Lost this month')+'</small><strong>'+eg(t)+'</strong>'+(t?'<div class="u2br">'+seg2(ab,'#F28C82')+seg2(la,'#FFC93C')+seg2(w,'#A9DFC6')+'</div>':'')+ln('#F28C82',L('غياب من غير إذن','Absence'),ab,'lateabs')+ln('#FFC93C',L('تأخير','Lateness'),la,'lateabs')+(W?ln('#A9DFC6',L('هالك ومنتهي','Waste'),w,'waste'):'')+'</div>':'<div class="fnote">'+L('مقدرتش أحمّل أرقام الشهر.','Could not load this month.')+' <button class="btn sm" data-hm="retry">'+L('جرّب تاني','Retry')+'</button></div>';
   const row=(l,v,d,s)=>'<button type="button" class="u2rw" data-hm="d" data-k="'+d+'"><span>'+l+(s?'<small>'+s+'</small>':'')+'</span><b>'+v+'</b></button>';
   const R=(P?row(L('مرتبات لحد دلوقتي','Salaries so far'),eg(c(P.net)),'pay')+(P.adv?row(L('سلف','Advances'),eg(c(P.adv)),'adv'):'')+(P.add?row(L('إضافي ومكافآت','Overtime and bonuses'),eg(c(P.add)),'add'):''):'')+(X?row(L('مصروفات الشهر','Expenses this month'),eg(X.month),'exp',L('النهارده ','Today ')+eg(X.today)):'')+
     (PN&&PN.profit!=null?row(L('الفاضل بعد المصروفات','Left after expenses'),eg(PN.profit),'profit',L('المشتريات محسوبة كلها، حتى اللي لسه في المخزن','All purchases are counted, even stock still on the shelf')+(P&&!P.locked?L(' · تقديري',' · Estimate'):'')):PN&&PN.sales==null?'<button type="button" class="u2rw" data-act="tab" data-t="pnl"><span>'+L('الفاضل بعد المصروفات','Left after expenses')+'<small>'+L('اكتب مبيعات الشهر عشان يتحسب','Add this month\'s sales first')+'</small></span><b>'+L('اكتبها','Add')+'</b></button>':'');
@@ -346,7 +346,7 @@ function dayLine(id,k){
 }
 function open(id){
   const t=T(),S=t.S,e=t.esc,s=S.staff.find(x=>x.id===id);if(!s)return;
-  if(U.pid!==id){U.pid=id;U.fp=false}
+  if(U.pid!==id||!t.seePay()){U.pid=id;U.fp=false}
   const P=window.ThrillsProfile,c=P.calc(P.rowOf(id)),sh=t.shiftOf(s.shift),rl=window.TidyAv.roleLabel(s.role),mo=S.today.slice(0,7);
   let st='';try{const x=t.dayRows(S.today,'all').rows.find(q=>q.st.id===id);st=x?x.status:''}catch(x){}
   const inn=S.att.find(q=>q.staffId===id&&!q.outAt&&Date.now()-q.inAt<t.OPEN_MAX);
@@ -364,9 +364,9 @@ function open(id){
       '<div class="u2dl" id="u2dl" aria-live="polite">'+dayLine(id,sel)+'</div>'+LG().replace('k-p"','" style="background:var(--u-card)"');
   }else cal='<p>بيحمّل…</p>';
   t.openModal('<div class="u2" style="--rc:'+rc(s)+'"><div class="u2top"><div class="u2bar"><button type="button" data-act="close">قفل</button><button type="button" data-act="staff-edit" data-id="'+e(id)+'">تعديل</button></div>'+
-    '<div class="u2bw"><div class="u2bd'+(U.fp?' on':'')+'" id="u2bd"><div class="u2fc a"'+(U.fp?' inert':'')+'><div class="u2ph">'+av(s)+'</div><div class="tx"><h2>'+e(s.name)+'</h2><p>'+sub+'</p>'+(pl?'<span class="pill '+pl[0]+'">'+pl[1]+'</span>':'')+'</div><button type="button" class="u2fl" data-u2="flip">اقلب الكارت وشوف المرتب</button></div>'+
-    '<div class="u2fc b"'+(U.fp?'':' inert')+'><h2>مرتب '+mn+'</h2>'+back+'<button type="button" class="u2fl" data-u2="flip">رجّع الكارت</button></div></div></div>'+
-    '<div class="u2act"><button class="btn pri" data-xa="fin-open" data-id="'+e(id)+'">سلفة أو خصم أو مكافأة</button><button class="btn" data-pfa="rec" data-id="'+e(id)+'">سجل الحضور</button><button class="btn" data-xa="fin-open" data-id="'+e(id)+'" data-type="leave">تسجيل إجازة</button></div></div>'+
+    '<div class="u2bw"><div class="u2bd'+(U.fp?' on':'')+'" id="u2bd"><div class="u2fc a"'+(U.fp?' inert':'')+'><div class="u2ph">'+av(s)+'</div><div class="tx"><h2>'+e(s.name)+'</h2><p>'+sub+'</p>'+(pl?'<span class="pill '+pl[0]+'">'+pl[1]+'</span>':'')+'</div>'+(t.seePay()?'<button type="button" class="u2fl" data-u2="flip">اقلب الكارت وشوف المرتب</button>':'')+'</div>'+
+    (t.seePay()?'<div class="u2fc b"'+(U.fp?'':' inert')+'><h2>مرتب '+mn+'</h2>'+back+'<button type="button" class="u2fl" data-u2="flip">رجّع الكارت</button></div>':'')+'</div></div>'+
+    '<div class="u2act">'+(t.seePay()?'<button class="btn pri" data-xa="fin-open" data-id="'+e(id)+'">سلفة أو خصم أو مكافأة</button>':'')+'<button class="btn" data-pfa="rec" data-id="'+e(id)+'">سجل الحضور</button><button class="btn" data-xa="fin-open" data-id="'+e(id)+'" data-type="leave">تسجيل إجازة</button></div></div>'+
     '<div class="u2dn">'+cal+'</div></div>','u2p');
 }
 

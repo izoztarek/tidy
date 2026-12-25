@@ -63,7 +63,7 @@ function open(id){
   const today=S.att.find(q=>q.staffId===id&&q.date===S.today&&!q.outAt);
   const since=s.createdAt?'معانا من '+esc(fmtDateY(dkey(s.createdAt)))+' · '+nf(Math.max(1,Math.floor((Date.now()-s.createdAt)/864e5)))+' يوم.':'';
   const now=today?' جوه المحل دلوقتي من '+esc(fmtT(today.inAt))+'.':'';
-  const money=!c?'<div class="pf-box"><small class="muted">بيحمّل أرقام المرتب...</small></div>':
+  const money=!t.seePay()?'':!c?'<div class="pf-box"><small class="muted">بيحمّل أرقام المرتب...</small></div>':
     (c.salary>0?'<div class="pf-box"><div class="pf-l"><span>المرتب الأساسي</span><b class="num">'+nf(c.base/100)+' ج</b></div>'+
       '<div class="pf-l"><span>سلف</span><b class="num">'+(c.adv?'−'+nf(Math.abs(c.adv)/100):'0')+' ج</b></div>'+
       '<div class="pf-l"><span>خصومات (تأخير وغياب وغيره)</span><b class="num">'+(c.ded?'−'+nf(Math.abs(c.ded)/100):'0')+' ج</b></div>'+
@@ -83,7 +83,7 @@ function open(id){
     '<p class="pf-since">'+(since+now||'&nbsp;')+'</p>'+
     '<div class="pf-stats"><div><b class="num">'+(c?c.present:'–')+'</b><small>يوم حضور</small></div><div class="w"><b class="num">'+(c?c.late:'–')+'</b><small>مرات تأخير'+(c&&c.lateMin?' · '+esc(fmtDur(c.lateMin)):'')+'</small></div><div class="b"><b class="num">'+(c?c.absent:'–')+'</b><small>يوم غياب</small></div></div>'+
     '<small class="muted pf-mo">أرقام شهر '+esc(month)+'</small>'+money+'</div>'+
-    '<div class="pf-act"><button class="pf-b" data-pfa="rec" data-id="'+esc(id)+'">'+ICON.clock+'سجل الحضور</button><button class="pf-b" data-xa="fin-open" data-id="'+esc(id)+'">'+ICON.coin+'بند مالي</button><button class="pf-b" data-xa="fin-open" data-id="'+esc(id)+'" data-type="leave">'+ICON.cal+'تسجيل إجازة</button></div>'+
+    '<div class="pf-act"><button class="pf-b" data-pfa="rec" data-id="'+esc(id)+'">'+ICON.clock+'سجل الحضور</button>'+(t.seePay()?'<button class="pf-b" data-xa="fin-open" data-id="'+esc(id)+'">'+ICON.coin+'بند مالي</button>':'')+'<button class="pf-b" data-xa="fin-open" data-id="'+esc(id)+'" data-type="leave">'+ICON.cal+'تسجيل إجازة</button></div>'+
     '<div class="actions pf-close"><button class="btn" data-act="close">قفل</button></div></div>','wide pfs');
 }
 const ICON={

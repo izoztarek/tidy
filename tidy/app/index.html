@@ -42,7 +42,7 @@ input,select,textarea,button{font-size:16px}
 .steps li{counter-increment:s;display:flex;gap:10px;align-items:flex-start}
 .steps li::before{content:counter(s);flex:none;width:30px;height:30px;border-radius:50%;background:var(--coral);border:2.5px solid var(--ink);color:#1B1416;font-weight:700;display:grid;place-items:center}
 .ck{display:flex;gap:10px;align-items:center;padding:8px 2px;cursor:pointer}
-.ck input{width:22px;height:22px;accent-color:var(--coral)}
+.ck input{width:22px;height:22px;flex:none;accent-color:var(--coral)}
 .ck.done span{text-decoration:line-through;color:var(--muted)}
 .ban{border:2.5px solid var(--ink);border-radius:12px;padding:12px 14px;margin-bottom:14px;background:var(--yellow);color:#1B1416;font-weight:500}
 .ban.bad{background:var(--bad);color:#1B1416}
@@ -491,17 +491,27 @@ function finishSignup(u,p){
 }
 function acceptInvite(u,inv){
   var TS=fb.firestore.FieldValue.serverTimestamp(),em=String(u.email).toLowerCase(),b=db.batch();
-  b.set(db.doc('tenants/'+inv.tid+'/members/'+u.uid),{role:'manager',email:em,createdAt:TS});
+  b.set(db.doc('tenants/'+inv.tid+'/members/'+u.uid),{role:'manager',email:em,createdAt:TS,pay:inv.pay===true});   // T-06: مفتاح المرتبات زي ما المالك اختار في الدعوة
   b.set(db.doc('userTenants/'+u.uid),{tid:inv.tid,role:'manager',email:em});
   b.delete(db.doc('invites/'+em));
   return b.commit().then(function(){clearPend();loadTenant(u)}).catch(function(e){stopNo('مقدرناش نفعّل الدعوة ('+((e&&e.code)||'')+'). كلم صاحب المحل.')});
 }
+/* T-06: سطر في سجل المالك، في نفس العملية. القواعد بترفض أي اسم أو وقت مش من السيرفر */
+function olog(b,kind,ref,name,before,after){b.set(db.collection('tenants/'+S.tenant.id+'/olog').doc(),{kind:kind,ref:String(ref),name:String(name||''),before:before||null,after:after||null,by:S.user.uid,email:S.user.email,ts:fb.firestore.FieldValue.serverTimestamp()})}
+function mgrPay(id,on){
+  var m=S.members.filter(function(x){return x.id===id})[0];if(!m)return;var b=db.batch();
+  b.update(db.doc('tenants/'+S.tenant.id+'/members/'+id),{pay:on});olog(b,'mgr-pay',id,m.email||id,{pay:m.pay!==false},{pay:on});
+  b.commit().then(function(){toast(on?'المدير بيشوف المرتبات':'المرتبات اتقفلت عن المدير')}).catch(function(){toast('مقدرناش نحفظ، جرب تاني.')});
+}
 function teamView(t){
-  var me=S.user&&S.user.uid;
-  var mem=S.members.filter(function(m){return m.id!==t.id}).map(function(m){return '<div class="card"><div class="top"><h3 dir="ltr">'+esc(m.email||m.id)+'</h3><span class="chip">مدير</span></div><div class="row2"><button class="btn s" data-a="rmmgr" data-v="'+esc(m.id)+'">شيل</button></div></div>'}).join('');
-  var inv=S.invites.map(function(i){return '<div class="card"><div class="top"><h3 dir="ltr">'+esc(i.email)+'</h3><span class="chip">دعوة مستنية</span></div><div class="row2"><button class="btn s" data-a="rminv" data-v="'+esc(i.id)+'">إلغاء الدعوة</button></div></div>'}).join('');
-  return '<div class="sec"><h2>المديرين</h2><small class="muted">المدير بيشوف لوحة المحل كلها (الحضور والمرتبات والمخزون) بس مش بيشوف الاشتراك والدفع ولا بيقدر يدعو غيره. إنت (المالك) الوحيد اللي بتدير الاشتراك.</small>'+
-    '<form id="tf" novalidate style="margin-top:12px"><div class="fld"><label for="t_em">إيميل المدير الجديد</label><input id="t_em" type="email" dir="ltr" autocomplete="off" placeholder="manager@example.com"></div><div class="err" id="terr" role="alert"></div><button class="btn dark" type="submit">ابعت دعوة</button></form>'+
+  var mem=S.members.filter(function(m){return m.id!==t.id}).map(function(m){return '<div class="card"><div class="top"><h3 dir="ltr">'+esc(m.email||m.id)+'</h3><span class="chip">مدير</span></div>'+
+    (m.pay==null?'<div class="ban" style="margin:10px 0 0">المدير ده موجود من قبل الصلاحيات الجديدة، وبيشوف المرتبات دلوقتي. تسيبها مفتوحة ولا تقفلها؟</div><div class="row2"><button class="btn s" data-a="payon" data-v="'+esc(m.id)+'">سيبها مفتوحة</button><button class="btn s dark" data-a="payoff" data-v="'+esc(m.id)+'">اقفلها</button>':
+    '<small class="muted">'+(m.pay?'بيشوف المرتبات، وبيسجّل السلف، وبيقفل الشهر':'مابيشوفش المرتبات')+'</small><div class="row2"><button class="btn s" data-a="'+(m.pay?'payoff':'payon')+'" data-v="'+esc(m.id)+'">'+(m.pay?'اقفل المرتبات عنه':'خلّيه يشوف المرتبات')+'</button>')+
+    '<button class="btn s" data-a="rmmgr" data-v="'+esc(m.id)+'">شيل</button></div></div>'}).join('');
+  var inv=S.invites.map(function(i){return '<div class="card"><div class="top"><h3 dir="ltr">'+esc(i.email)+'</h3><span class="chip">دعوة مستنية</span></div><small class="muted">'+(i.pay?'هيشوف المرتبات':'مش هيشوف المرتبات')+'</small><div class="row2"><button class="btn s" data-a="rminv" data-v="'+esc(i.id)+'">إلغاء الدعوة</button></div></div>'}).join('');
+  return '<div class="sec"><h2>المديرين</h2><small class="muted">المدير بيدير الحضور والموظفين والمصروفات والمخزون. المرتبات بيشوفها بس لو إنت فتحتها له. رقم المرتب، وفتح شهر مقفول، والفروع، والقواعد، والحذف، والاشتراك: ليك إنت بس.</small>'+
+    '<form id="tf" novalidate style="margin-top:12px"><div class="fld"><label for="t_em">إيميل المدير الجديد</label><input id="t_em" type="email" dir="ltr" autocomplete="off" placeholder="manager@example.com"></div>'+
+    '<fieldset style="border:0;padding:0;margin:14px 0 0"><legend style="font-weight:600;padding:0">يشوف المرتبات؟</legend><label class="ck"><input type="radio" name="t_pay" value="0" checked><span>لأ. مايشوفش أي مبلغ، وبيسجّل الإجازات بس</span></label><label class="ck"><input type="radio" name="t_pay" value="1"><span>أيوه. يشوف كشف الشهر، ويسجّل سلف ومكافآت وجزاءات، ويقفل الشهر</span></label></fieldset><div class="err" id="terr" role="alert"></div><button class="btn dark" type="submit">ابعت دعوة</button></form>'+
     '<ol class="steps" style="margin-top:14px"><li><div><b>اكتب إيميل المدير واضغط "ابعت دعوة".</b></div></li><li><div><b>خلّيه يفتح صفحة Tidy ويختار "انضم كمدير"</b> ويسجّل بنفس الإيميل ده ويأكّده.</div></li><li><div><b>بعدها هيدخل لوحة المحل بحسابه</b>، وتقدر تشيله في أي وقت من هنا.</div></li></ol></div>'+
     ((mem||inv)?'<div class="sec"><h2>الفريق</h2><div class="list">'+(mem||'')+(inv||'')+'</div></div>':'');
 }
@@ -510,7 +520,9 @@ function doInvite(){
   if(!/^[^\/@\s]+@[^\/\s]+\.[^\/\s]+$/.test(em))return setErr('اكتب إيميل صحيح.','terr');
   if(em===String(S.user.email).toLowerCase())return setErr('ده إيميلك إنت.','terr');
   if(S.members.filter(function(m){return m.id!==t.id}).length+S.invites.length>=3)return setErr('الحد الأقصى 3 مديرين.','terr');
-  db.doc('invites/'+em).set({tid:t.id,email:em,role:'manager',by:S.user.uid,createdAt:fb.firestore.FieldValue.serverTimestamp()}).then(function(){toast('اتبعتت الدعوة ✓');var e=document.getElementById('t_em');if(e)e.value=''}).catch(function(){setErr('مقدرناش نبعت الدعوة. جرب تاني.','terr')});
+  var po=document.querySelector('input[name=t_pay]:checked'),pay=!!po&&po.value==='1',b=db.batch();
+  b.set(db.doc('invites/'+em),{tid:t.id,email:em,role:'manager',by:S.user.uid,createdAt:fb.firestore.FieldValue.serverTimestamp(),pay:pay});olog(b,'invite',em,em,null,{pay:pay});
+  b.commit().then(function(){toast('اتبعتت الدعوة ✓');var e=document.getElementById('t_em');if(e)e.value='';var n=document.querySelector('input[name=t_pay][value="0"]');if(n)n.checked=true}).catch(function(){setErr('مقدرناش نبعت الدعوة. جرب تاني.','terr')});
 }
 function doForgot(){
   var em=val('a_em').trim().toLowerCase();
@@ -540,8 +552,9 @@ document.addEventListener('click',function(e){
     S.who=v;S.msg='';render();
   }
   else if(a==='verified'){S.ready=false;render();loadTenant(auth.currentUser)}
-  else if(a==='rmmgr'){var bb=db.batch();bb.delete(db.doc('tenants/'+S.tenant.id+'/members/'+v));bb.delete(db.doc('userTenants/'+v));bb.commit().then(function(){toast('اتشال المدير')}).catch(function(){toast('مقدرناش نشيله، جرب تاني.')})}
-  else if(a==='rminv'){db.doc('invites/'+v).delete().then(function(){toast('اتلغت الدعوة')}).catch(function(){toast('جرب تاني.')})}
+  else if(a==='rmmgr'){var bb=db.batch();bb.delete(db.doc('tenants/'+S.tenant.id+'/members/'+v));bb.delete(db.doc('userTenants/'+v));var mm=S.members.filter(function(x){return x.id===v})[0]||{};olog(bb,'mgr-del',v,mm.email||v);bb.commit().then(function(){toast('اتشال المدير')}).catch(function(){toast('مقدرناش نشيله، جرب تاني.')})}
+  else if(a==='payon'||a==='payoff'){mgrPay(v,a==='payon')}
+  else if(a==='rminv'){var bi=db.batch();bi.delete(db.doc('invites/'+v));olog(bi,'uninvite',v,v);bi.commit().then(function(){toast('اتلغت الدعوة')}).catch(function(){toast('جرب تاني.')})}
   else if(a==='forgot'){doForgot()}
   else if(a==='verify'||a==='verifyui'){
     if(a==='verifyui'){S.needVerify=true;S.noTenant=true;S.msg='';render()}
