@@ -78,15 +78,16 @@ function compute(st,pay,recs,items,cfg,month,env){
           else if(m>0){row.offMin=m;row.offDec=has('off_ot')?'ot':has('off_ok')?'ok':'';if(row.offDec==='ot')L('ot','شغل يوم الإجازة '+hm(m),c100(m/60*hourAt(k)*cfg.otRate),k)}
         }else if(!open){
           let gap=0,hole=0;for(let i=0;i<rs.length-1;i++){const g=Math.max(0,(rs[i+1].inAt-rs[i].outAt)/60000);if(rs[i].earlyLeave&&rs[i].earlyLeave.perm)gap+=g;else hole+=g}
-          const lastR=rs.slice().sort((a,b)=>b.outAt-a.outAt)[0],permOut=!!(lastR.earlyLeave&&lastR.earlyLeave.perm);   // استأذن ومرجعش: قواعد الاستئذان بس
+          const lastR=rs.slice().sort((a,b)=>b.outAt-a.outAt)[0],permOk=!!(lastR.earlyLeave&&lastR.earlyLeave.perm&&lastR.permOk==='ok');   // استأذن ومرجعش: قرار زي أي يوم ناقص. لو الاستئذان اتوافق عليه بيتدفع كامل، والخصم اختياري
           const end=(off!=null?r0.inAt-off*60000+hrs*3600e3:r0.inAt+hrs*3600e3)+gap*60000;
           const m=Math.round(Math.min(Math.max(0,(end-lastR.outAt)/60000)+hole,hrs*60-worked));   // التأخير محسوب لوحده فمش داخل هنا
-          if(!permOut&&env.now>=end&&m>tol){
+          if(env.now>=end&&m>tol){
+            row.shortOpt=permOk;
             row.short=m;row.shortDec=has('short')?'cut':has('short_ok')?'ok':'';
             if(row.shortDec==='cut')L('early','ناقص '+hm(m)+' من الوردية',-Math.min(c100(m/60/hrs*dayAt(k)),Math.max(0,c100(dayAt(k))-c100(dd*dayAt(k)))),k);
           }
         }
-        row.pend=(row.short&&!row.shortDec?1:0)+(row.offMin&&!row.offDec?1:0);
+        row.pend=(row.short&&!row.shortDec&&!row.shortOpt?1:0)+(row.offMin&&!row.offDec?1:0);
       }
       {const pe=rs.filter(r=>r.earlyLeave&&r.earlyLeave.perm);pe.forEach(r=>{const e=r.earlyLeave,inf=!!(e&&e.to&&e.to!=='لسه ماستأذنش'&&e.to!=='—'),lapsed=!r.permOk&&!inf&&cfg.permDecideDays>0&&(r.outAt||0)+cfg.permDecideDays*864e5<env.now;permAll.push({k,no:r.permOk==='no'||lapsed,lapsed,ok:r.permOk==='ok'})});if(pe.length){row.perm=pe.length;row.permNo=pe.some(r=>r.permOk==='no');row.permBack=pe.every(r=>rs.some(x=>x!==r&&x.inAt>=(r.outAt||0)))}}
       {const ee=rs.find(r=>r.earlyLeave&&!r.earlyLeave.perm);if(ee)row.early=ee.earlyLeave;else if(rs.some(r=>r.earlyLeave&&r.earlyLeave.perm)&&!row.permBack)row.early=rs.find(r=>r.earlyLeave).earlyLeave}

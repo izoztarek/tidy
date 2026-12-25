@@ -67,7 +67,6 @@ describe('T-01 اليوم الناقص', () => {
     assert.equal(run({ 1: [R(D(1), at(D(1), 9), at(D(1), 12), p), R(D(1), at(D(1), 13), at(D(1), 19))] }).cnt.pend, 0);
     assert.equal(day(run({ 1: [R(D(1), at(D(1), 9), at(D(1), 12), p), R(D(1), at(D(1), 13), at(D(1), 17))] }), 1).short, 120);
   });
-  test('استأذن وما رجعش: قواعد الاستئذان بس', () => assert.equal(run({ 1: [R(D(1), at(D(1), 9), at(D(1), 12), { earlyLeave: { to: 'المدير', perm: true, rem: 360 } })] }).cnt.pend, 0));
   test('نسي الانصراف: قاعدة النسيان بس', () => { const r = run({ 1: [R(D(1), at(D(1), 9), null)] }); assert.equal(r.cnt.pend, 0); assert.equal(r.cnt.forgot, 1); });
   test('وردية بعد نص الليل', () => {
     const n = (h, plus) => [R(D(1), at(D(1), 18), at(D(1), h, 0, plus), { shiftStart: '18:00' })];
@@ -182,4 +181,16 @@ describe('T-26 الإضافي اليدوي', () => {
   test('يوم إجازة بحضور 9 ساعات وإضافيين 60 و60 و"احسبه إضافي": 9 ساعات بس = 9,300', () => {
     assert.equal(net(run({ 6: [R(D(6), at(D(6), 9), at(D(6), 18))] }, [{ type: 'ot', date: D(6), mins: 60 }, { type: 'ot', date: D(6), mins: 60 }, { type: 'off_ot', date: D(6) }])), 9300);
   });
+});
+
+describe('T-27 استأذن ومرجعش', () => {
+  const P1 = (x = {}, h = 10) => ({ 1: [R(D(1), at(D(1), 9), at(D(1), h), Object.assign({ earlyLeave: { to: 'المدير', perm: true, rem: 480 } }, x))] });
+  test('اشتغل ساعة والمدير رفض: قرار مستني ومفيش خصم تلقائي', () => { const r = run(P1({ permOk: 'no' })); assert.equal(net(r), 9000); assert.equal(r.cnt.pend, 1); assert.equal(day(r, 1).short, 480); });
+  test('اخصم الناقص: 9,000 − 480÷540×300 = 8,733.33', () => { const r = run(P1({ permOk: 'no' }), [{ type: 'short', date: D(1) }]); assert.equal(net(r), 8733.33); assert.equal(r.cnt.pend, 0); });
+  test('اعفيه: 9,000 ومفيش قرار مستني', () => { const r = run(P1({ permOk: 'no' }), [{ type: 'short_ok', date: D(1) }]); assert.equal(net(r), 9000); assert.equal(r.cnt.pend, 0); });
+  test('من غير رد المدير: قرار مستني برضه', () => assert.equal(run(P1()).cnt.pend, 1));
+  test('المدير وافق على الاستئذان: مفيش سؤال تاني، 9,000', () => { const r = run(P1({ permOk: 'ok' })); assert.equal(net(r), 9000); assert.equal(r.cnt.pend, 0); });
+  test('استأذن قبل النهاية بـ 5 دقايق: جوه السماح', () => assert.equal(run({ 1: [R(D(1), at(D(1), 9), at(D(1), 17, 55), { earlyLeave: { to: 'المدير', perm: true, rem: 5 } })] }).cnt.pend, 0));
+  test('متأخر ساعة واستأذن بعد 3 ساعات: 9,000 − 33.33 − 300÷540×300 = 8,800', () => assert.equal(net(run({ 1: [R(D(1), at(D(1), 10), at(D(1), 13), { earlyLeave: { to: 'المدير', perm: true, rem: 300 }, permOk: 'no' })] }, [{ type: 'short', date: D(1) }])), 8800));
+  test('الوردية لسه ما خلصتش: ممكن يرجع، مفيش حكم', () => assert.equal(run({ 3: [R(D(3), at(D(3), 9), at(D(3), 10), { earlyLeave: { to: 'المدير', perm: true, rem: 480 } })] }, [], { today: D(3), now: at(D(3), 14) }).cnt.pend, 0));
 });
