@@ -313,3 +313,13 @@ describe('T-45 مفيش يوم إجازة ثابت', () => {
   });
   test('المبلغ في التنبيه = خصم الغياب الفعلي', () => { const { absentCut } = win.ThrillsPay._t; assert.equal(absentCut(9000, DEF), 30000); assert.equal(absentCut(9000, Object.assign({}, DEF, { absentDays: 3 })), 90000); assert.equal(absentCut(0, DEF), 0); });
 });
+
+// 26 يوم غياب × 300 = 7,800، والباقي أجر 4 جمع = 1,200
+describe('T-30 غاب الشهر كله', () => {
+  const none = () => { const o = {}; for (let i = 1; i <= 30; i++) o[i] = []; return o; }, w = (r) => r.warns.filter((x) => x.includes('ما حضرش ولا يوم'));
+  test('الصافي زي ما هو 1,200، ومعاه تحذير بالمبلغ', () => { const r = run(none()); assert.equal(net(r), 1200); assert.equal(w(r).length, 1); assert.ok(w(r)[0].includes('1,200'), w(r)[0]); });
+  test('حضر يوم واحد: مفيش التحذير ده', () => assert.equal(w(run(Object.assign(none(), { 3: [R(D(3), at(D(3), 9), at(D(3), 18))] }))).length, 0));
+  test('اتضاف بعد الشهر أصلًا (مفيش غياب): مفيش تحذير', () => assert.equal(w(runP({ salary: 9000 }, none(), [], { st: { createdAt: at('2026-12-10', 9) } })).length, 0));
+  test('الصافي صفر أو من غير مرتب: مفيش تحذير', () => { assert.equal(w(run(none(), [], {}, { absentDays: 3 })).length, 0); assert.equal(w(runP({}, none())).length, 0); });
+  test('أول الشهر (غاب يومين لحد دلوقتي): مفيش تحذير لسه', () => assert.equal(w(run(none(), [], { today: D(4), now: at(D(4), 12) })).length, 0));
+});

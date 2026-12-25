@@ -159,6 +159,8 @@ function compute(st,pay,recs,items,cfg,month,env){
 lines.forEach(l=>{net+=l.c});
   const sum=ks=>lines.filter(l=>ks.indexOf(l.k)>=0).reduce((a,l)=>a+l.c,0);
   if(salary>0&&net<0)warns.push('الصافي سالب');
+  /* T-30: ماجاش خالص ولسه ليه أجر أيام الراحة. تحذير بس، والقرار للمدير */
+  if(net>0&&absN&&!days.some(d=>d.status==='present')&&(to<env.today||absN>=7))warns.push('ما حضرش ولا يوم في الشهر ده، ولسه ليه '+money(net)+' عن أيام من غير خصم. راجعه قبل الصرف');
   {const dc=c100(day),dcOf=l=>c100(dayAt(l.date))||dc;if(dc>0){   // سقف خصم الجزاءات: مجموع الخصومات الجزائية في الشهر ما يزيدش عن أجر 5 أيام (قانون العمل 14 لسنة 2025، المادة 140). يوم الغياب نفسه مش جزاء، اللي زيادة عنه هو الجزاء.
     const pen=lines.reduce((a,l)=>a+(l.k==='late'||l.k==='forgot'||l.k==='penalty'||l.k==='perm'?-l.c:l.k==='absent'?Math.max(0,-l.c-dcOf(l)):0)*(dc/dcOf(l)),0);
     if(pen>5*dc+1e-6)warns.push('الخصومات الجزائية '+(Math.round(pen/dc*10)/10)+' يوم، وده أكتر من الحد القانوني (5 أيام أجر في الشهر). راجعها قبل الصرف')}}
