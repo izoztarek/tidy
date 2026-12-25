@@ -142,12 +142,12 @@ H.recs=()=>{
 /* المرتبات: تشيل كام كل يوم عشان الفلوس تجهز في ميعادها */
 H.payroll=()=>{
   const P=window.ThrillsPay,h=P&&P.hero&&M1('pay',()=>P.hero());if(!h)return '';const t=T(),S=t.S,R=h.rows.filter(r=>r.salary>0&&r.net>0);if(!R.length)return '';
-  const due=Math.round(R.filter(r=>!h.paid[r.id]).reduce((a,r)=>a+r.net,0)/100),n=Math.round((t.fromKey(h.due)-t.fromKey(S.today))/864e5);
-  if(due<=0)return '<h2>'+L('مرتبات '+mon(h.month)+' اتدفعت كلها',mon(h.month)+' salaries are all paid')+'</h2>';
-  if(n<=0)return '<h2>'+L('مطلوب منك ','You owe ')+eg(due)+L(' مرتبات',' in salaries')+'</h2><p>'+L('مرتبات '+mon(h.month)+'، ميعادها ',mon(h.month)+', due ')+day(h.due)+'.</p>';
+  const sp=P.split(h.rows,h.paid),due=Math.round(sp.left/100),tot=eg(Math.round(sp.total/100)),n=Math.round((t.fromKey(h.due)-t.fromKey(S.today))/864e5);
+  if(due<=0)return '<h2>'+L('مرتبات '+mon(h.month)+' اتدفعت كلها',mon(h.month)+' salaries are all paid')+'</h2><p>'+L('إجمالي الصافي ','Total net pay ')+tot+'.</p>';
+  if(n<=0)return '<h2>'+L('الباقي عليك ','Left to pay: ')+eg(due)+L(' مرتبات',' in salaries')+'</h2><p>'+L('من إجمالي ','Out of ')+tot+L('. مرتبات ','. ')+L(mon(h.month)+'، ميعادها ',mon(h.month)+', due ')+day(h.due)+'.</p>';
   if(n>62)return '';
   const st=due/n>500?50:10,need=Math.ceil(due/n/st)*st,lo=Math.max(st,Math.round(need*.5/st)*st),hi=Math.round(need*2/st)*st,k='sv:'+h.month,v=clamp(gv(k,need),lo,hi),f=Math.ceil(due/v),B=Math.min(12,n);
-  return dyn('<h2>'+L('شيل ','Set aside ')+eg(v)+L(' كل يوم',' a day')+'</h2><p>'+L('والـ ','The ')+eg(due)+(f<=n?L(' تجهز يوم ',' is ready by ')+day(t.addDays(S.today,f))+L(f<n?'، قبل الميعاد.':'، في الميعاد.',f<n?', early.':', on time.'):L(' هتتأخر لـ ',' slips to ')+day(t.addDays(S.today,f))+L('. الميعاد ','. Due ')+day(h.due)+'.')+'</p><div class="u2bars pay">'+Array.from({length:B},(_,i)=>{const x=Math.min(1,v*Math.round((i+1)*n/B)/due);return '<span><i class="'+(x>=.999?'y':'')+'" style="height:'+x*100+'%"></i></span>'}).join('')+'</div><div class="u2ax"><span>'+L('بكرة','Tomorrow')+'</span><b>'+day(h.due)+'</b></div>')+sl(k,L('جرّب تشيل كام في اليوم؟','How much a day?'),lo,hi,st,v)+'<small class="u2nt">'+L('محسوبة كأنك بتبدأ من النهارده، على صافي المرتبات لحد دلوقتي.','Assumes you start today, on net salaries so far.')+'</small>';
+  return dyn('<h2>'+L('شيل ','Set aside ')+eg(v)+L(' كل يوم',' a day')+'</h2><p>'+L('الباقي ','The remaining ')+eg(due)+L(' من إجمالي ',' of ')+tot+(f<=n?L(' يجهز يوم ',' is ready by ')+day(t.addDays(S.today,f))+L(f<n?'، قبل الميعاد.':'، في الميعاد.',f<n?', early.':', on time.'):L(' هيتأخر لـ ',' slips to ')+day(t.addDays(S.today,f))+L('. الميعاد ','. Due ')+day(h.due)+'.')+'</p><div class="u2bars pay">'+Array.from({length:B},(_,i)=>{const x=Math.min(1,v*Math.round((i+1)*n/B)/due);return '<span><i class="'+(x>=.999?'y':'')+'" style="height:'+x*100+'%"></i></span>'}).join('')+'</div><div class="u2ax"><span>'+L('بكرة','Tomorrow')+'</span><b>'+day(h.due)+'</b></div>')+sl(k,L('جرّب تشيل كام في اليوم؟','How much a day?'),lo,hi,st,v)+'<small class="u2nt">'+L('محسوبة كأنك بتبدأ من النهارده، على صافي المرتبات لحد دلوقتي.','Assumes you start today, on net salaries so far.')+'</small>';
 };
 /* المصروفات: البند اللي أعلى من عادته. بيقرا 3 شهور فاتوا مرة واحدة */
 const PX={};

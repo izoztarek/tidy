@@ -214,4 +214,8 @@ describe('T-28 صافي المطلوب دفعه', () => {
     const rows = [{ salary: 40000, net: 4000000 }, { salary: 23589, net: 2358900 }, { salary: 6000, net: -100000 }, { salary: 0, net: 5000 }];
     assert.equal(win.ThrillsPay._t.payable(rows), 6358900);
   });
+  test('40,000 مدفوعين و23,589 لسه و−1,000: الإجمالي 63,589، اتدفع 40,000، الباقي 23,589', () => {
+    const rows = [{ id: 'a', salary: 40000, net: 4000000 }, { id: 'b', salary: 23589, net: 2358900 }, { id: 'c', salary: 6000, net: -100000 }];
+    assert.deepEqual(Object.assign({}, win.ThrillsPay._t.split(rows, { a: 1, c: 1 })), { total: 6358900, paid: 4000000, left: 2358900 });
+  });
 });
