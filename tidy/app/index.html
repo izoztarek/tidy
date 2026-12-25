@@ -475,9 +475,10 @@ function finishSignup(u,p){
     return db.doc('userTenants/'+uid).get({source:'server'}).then(function(s){return s.exists},function(){return false}).then(function(ex){
     if(ex){clearPend();loadTenant(u);return}
     var c=e&&e.code||'';
-    clearPend();
-    var m=(c==='permission-denied'||/permission/i.test(e&&e.message||''))?'رقم الموبايل ده استخدم تجربة مجانية قبل كده. كلم الدعم على واتساب '+SUPPORT_SHOW+' ونفعّل لك.':'حصل خطأ ('+(c||e.message)+'). حاول تاني.';
-    u.delete().catch(function(){return auth.signOut()}).then(function(){S.user=null;S.ready=true;S.mode='signup';S.msg=m;render();S.msg=''});
+    /* T-48: الحساب والخانات بيفضلوا، والمالك يصحّح الرقم من مكانه بدل ما يبدأ التسجيل من الأول */
+    S.msg=(c==='permission-denied'||/permission/i.test(e&&e.message||''))?'رقم الموبايل ده استخدم تجربة مجانية قبل كده. لو مكتوب غلط صحّحه، ولو ده رقمك كلمنا على واتساب '+SUPPORT_SHOW+' ونفعّل لك.':'مقدرناش نكمّل ('+(c||e.message)+'). اتأكد من النت وجرّب تاني.';
+    S.busy=false;S.comp=p;S.who='owner';S.noTenant=true;S.ready=true;render();S.msg='';
+    var er=document.getElementById('aerr');if(er){try{er.scrollIntoView({block:'center'})}catch(x){}}
     });
   });
 }
