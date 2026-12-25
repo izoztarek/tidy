@@ -41,8 +41,9 @@ function compute(st,pay,recs,items,cfg,month,env){
   const coverIn=items.filter(i=>i.type==='cover'&&i.month===month&&i.coverId===st.id);   // اللي غطّى
   const coverOut=items.filter(i=>i.type==='cover'&&i.month===month&&i.lateId===st.id);   // المتأخر
   const startK=pay&&/^\d{4}-\d{2}-\d{2}$/.test(pay.start||'')?pay.start:null;   // تاريخ بداية الشغل (اختياري): قبله مفيش غياب والمرتب بيتناسب
-  const firstRec=mine.reduce((m,r)=>!m||r.date<m?r.date:m,''),created=startK||(st.createdAt?env.dkey(st.createdAt):(st.orphan&&firstRec)||'0000-00-00');   // موظف اتحذف: مفيش تاريخ إضافة، فبنبدأ من أول حضور
-  const addK=st.createdAt?env.dkey(st.createdAt):null;   // يوم إضافته للنظام: من غير غياب ولا تأخير تلقائي (غالبًا اتضاف بعد ما الشيفت بدأ)
+  const firstRec=mine.reduce((m,r)=>!m||r.date<m?r.date:m,''),addK=st.createdAt?env.dkey(st.createdAt):null;   // يوم إضافته للنظام: من غير غياب ولا تأخير تلقائي (غالبًا اتضاف بعد ما الشيفت بدأ)
+  /* T-51: الغياب التلقائي بيبدأ من يوم الإضافة أو بداية الشغل، الأبعد فيهم. "بداية الشغل" لوحدها بتحدد المرتب بيتناسب من إمتى بس */
+  const created=startK&&addK?(startK>addK?startK:addK):startK||addK||(st.orphan&&firstRec)||'0000-00-00';   // موظف اتحذف: مفيش تاريخ إضافة، فبنبدأ من أول حضور
   const endK=(st.active===false||st.orphan)?mine.reduce((m,r)=>r.date>m?r.date:m,'0000-00-00'):null;
   const inBrk=k=>(st.breaks||[]).some(x=>x&&k>=x.a&&(!x.b||k<x.b));   // فترات إيقاف (موظف اتوقف ورجع)   // موظف اتشال: المرتب لحد آخر يوم حضر فيه، وبعده مفيش غياب
   const days=[],lines=[],warns=[],leaves=[],forgot=[],permAll=[];
@@ -94,7 +95,7 @@ function compute(st,pay,recs,items,cfg,month,env){
       {const ee=rs.find(r=>r.earlyLeave&&!r.earlyLeave.perm);if(ee)row.early=ee.earlyLeave;else if(rs.some(r=>r.earlyLeave&&r.earlyLeave.perm)&&!row.permBack)row.early=rs.find(r=>r.earlyLeave).earlyLeave}
       if(rs.some(r=>!r.outAt&&(k<env.today||env.now-r.inAt>=env.openMax))){row.forgot=true;forgot.push(k)}
     }else if((endK&&k>endK)||inBrk(k)){row.status='after'}
-    else if(k<created){row.status='before'}
+    else if(k<created&&!(startK&&k>=startK&&its.some(i=>i.type==='leave'&&i.date===k))){row.status='before'}
     else if(env.isOff?env.isOff(st,k):st.dayOff===env.dow(k)){row.status='off'}
     else if(k===env.today){row.status='today'}
     else if(its.some(i=>i.type==='leave'&&i.date===k)){row.status='leave';leaves.push(k)}
