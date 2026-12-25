@@ -172,6 +172,20 @@ describe('T-25 تسجيل المرتب الجديد', () => {
   test('تصحيح رقم غلط: التاريخ والقديم زي ما هم', () => assert.deepEqual(f()({ salary: 10000, from: '2026-12-01', hist: [{ salary: 9000, from: '' }] }, 10500, null), { salary: 10500 }));
 });
 
+describe('T-25 حالات الناقد (وثيقة 90، 6 و8)', () => {
+  const DEC = { today: '2026-12-28', now: at('2026-12-28', 12) };
+  const jan = Object.assign({}, { salary: 9000 }, win.ThrillsPay._t.nextPay({ salary: 9000 }, 12000, '2027-01-01'));
+  test('زيادة يناير متسجلة يوم 28 ديسمبر: ديسمبر 9,000 ويناير 12,000', () => {
+    assert.equal(net(runP(jan, {}, [], DEC, {}, '2026-12')), 9000);
+    assert.equal(net(runP(jan, {}, [], { today: '2027-02-01', now: at('2027-02-01', 12) }, {}, '2027-01')), 12000);
+  });
+  test('نسخة قديمة غيّرت الرقم بس (merge): نوفمبر يفضل 9,000 وديسمبر ياخد الرقم الجديد', () => {
+    const p = Object.assign({}, RAISE('2026-12-01'), { salary: 13000 });
+    assert.equal(net(runP(p)), 9000);
+    assert.equal(net(runP(p, {}, [], { today: '2027-01-01', now: at('2027-01-01', 12) }, {}, '2026-12')), 13000);
+  });
+});
+
 describe('T-26 الإضافي اليدوي', () => {
   test('ساعتين يوم إجازته من غير بصمة: 9,000 + 2×33.33 = 9,066.67', () => { const r = run({}, [{ type: 'ot', date: D(6), mins: 120 }]); assert.equal(net(r), 9066.67); assert.equal(day(r, 6).otOk, 120); });
   test('30 و60 دقيقة في نفس اليوم: 9,000 + 1.5×33.33 = 9,050', () => assert.equal(net(run({}, [{ type: 'ot', date: D(1), mins: 30 }, { type: 'ot', date: D(1), mins: 60 }])), 9050));

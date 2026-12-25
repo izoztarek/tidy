@@ -355,18 +355,48 @@ function coverForm(staffId,date){
 /* المرتب الجديد بيبدأ من إمتى */
 const salWas=p=>salAt(p,T().addDays(p.from,-1));
 function salNote(p){return p&&p.from?'<small class="muted">من '+T().fmtDateY(p.from)+'، وقبلها '+nf(salWas(p))+' ج</small>':''}
+/* مفيش تاريخ افتراضي: المدير بيختار الشهر بنفسه، وقبل الحفظ بيشوف كل شهر مفتوح هيتغيّر بالرقم قبل وبعد */
+const mStart=m=>m+'-01',curM=()=>T().dkey(Date.now()).slice(0,7);
+function salFloor(id){const t=T(),st=t.S.staff.find(s=>s.id===id)||{},p=P.pay[id]||{};return (p.start||(st.createdAt?t.dkey(st.createdAt):curM()+'-01')).slice(0,7)}
 function salForm(id,v){
-  const t=T(),{esc,openModal,fmtDateY}=t,p=P.pay[id]||{},st=t.S.staff.find(s=>s.id===id)||{};P.openId=null;P.sal={id,v};
-  openModal('<div class="pf"><h2>مرتب '+esc(st.name||'')+'</h2><p class="muted" style="margin:0">القديم: '+nf(p.salary)+' ج. الجديد: '+nf(v)+' ج. الأيام اللي قبل التاريخ ده بتفضل على المرتب القديم، والشهور المقفولة مش بتتغيّر.</p>'+
-    '<label class="f">المرتب الجديد بيبدأ من<input id="ps-from" class="inp" type="date" value="'+esc(P.salFrom||t.dkey(Date.now()).slice(0,8)+'01')+'"></label>'+
+  const t=T(),{esc,openModal,fmtDateY}=t,p=P.pay[id]||{},st=t.S.staff.find(s=>s.id===id)||{},c=curM(),pv=shiftM(c,-1),nx=shiftM(c,1);P.openId=null;P.sal={id,v};
+  const o=(m,l)=>'<option value="'+mStart(m)+'">'+fmtDateY(mStart(m))+' ('+l+')</option>';
+  openModal('<div class="pf"><h2>مرتب '+esc(st.name||'')+'</h2><p class="muted" style="margin:0">القديم: '+nf(p.salary)+' ج. الجديد: '+nf(v)+' ج.</p>'+
+    '<label class="f">المرتب الجديد بيبدأ من<select id="ps-m" class="inp"><option value="">اختار</option>'+(isLocked(pv)||salFloor(id)>pv?'':o(pv,'الشهر اللي فات'))+o(c,'الشهر الحالي')+o(nx,'الشهر الجاي')+'<option value="d">تاريخ تاني</option><option value="fix">مش زيادة، الرقم القديم كان غلط</option></select></label>'+
+    '<label class="f" id="ps-dw" hidden>التاريخ<input id="ps-from" class="inp" type="date" value=""></label>'+
     (p.from?'<div class="fnote">متسجّل قبل كده: '+nf(p.salary)+' ج من '+fmtDateY(p.from)+'. لو اخترت نفس التاريخ أو تاريخ قبله، المرتب الجديد هيحل محله.</div>':'')+
-    '<div class="err" id="ps-err"></div><div class="actions"><button class="btn pri" data-pa="salsave">حفظ</button><button class="btn" data-act="close">إلغاء</button></div>'+
-    '<div class="actions"><button class="btn sm" data-pa="salfix">الرقم القديم كان غلط، صحّحه بس</button></div><small class="muted">التصحيح بيغيّر حساب كل الأيام اللي كانت على الرقم القديم في الشهور المفتوحة.</small></div>');
+    '<div id="ps-pv" aria-live="polite"></div><div class="err" id="ps-err"></div><div class="actions"><button class="btn pri" data-pa="salsave">حفظ</button><button class="btn" data-act="close">إلغاء</button></div></div>');
 }
-async function salSave(from){
-  const t=T(),f=P.sal;if(!f||P.salBusy)return;
-  if(from!==null&&!/^\d{4}-\d{2}-\d{2}$/.test(from)){t.$('#ps-err').textContent='اختار التاريخ';return}
-  P.salBusy=true;try{if(await t.wr(()=>t.S.db.doc('pay/'+f.id).set(Object.assign(nextPay(P.pay[f.id],f.v,from),{updatedAt:Date.now()}),{merge:true}))){if(from)P.salFrom=from;P.sal=null;t.closeModal();t.toast('اتحفظ');refresh()}}finally{P.salBusy=false}
+/* اختيار المدير: undefined = لسه ما اختارش، null = تصحيح، أو تاريخ */
+function salPick(){
+  const {$}=T(),m=($('#ps-m')||{}).value||'';if(!m)return undefined;if(m==='fix')return null;
+  const d=m==='d'?($('#ps-from')||{}).value||'':m;return /^\d{4}-\d{2}-\d{2}$/.test(d)?d:undefined;
+}
+async function salPreview(){
+  const t=T(),{S,$}=t,f=P.sal;if(!f||!$('#ps-pv'))return;
+  $('#ps-dw').hidden=$('#ps-m').value!=='d';$('#ps-err').textContent='';
+  const from=salPick(),tok=P.salTok=(P.salTok||0)+1,box=h=>{if(tok===P.salTok&&P.sal===f&&$('#ps-pv'))$('#ps-pv').innerHTML=h};f.seen=undefined;
+  if(from===undefined)return box('');
+  const old=P.pay[f.id]||{},np=Object.assign({},old,nextPay(old,f.v,from)),c=curM(),fl=salFloor(f.id),a=from?from.slice(0,7):(old.from||fl).slice(0,7),all=[];
+  for(let m=a>fl?a:fl;m<=c&&all.length<120;m=shiftM(m,1))all.push(m);
+  const open=all.filter(m=>!isLocked(m)),show=open.slice(-3),hit=open.indexOf(c)>=0,cn=fmtMonth(c),N=[];
+  if(!hit)N.push('<div class="muted">'+(isLocked(c)?cn+' مقفول، مش هيتغيّر.':'الشهر الحالي ('+cn+') مش هيتغيّر.')+'</div>');
+  if(show.length){
+    box('<div class="muted">بيحسب...</div>');const st=S.staff.find(s=>s.id===f.id);let L=null;
+    try{
+      const q=await Promise.race([S.db.collection('attendance').where('date','>=',mStart(show[0])).where('date','<=',range(show[show.length-1])[1]).get(),new Promise((_,r)=>setTimeout(()=>r(new Error('slow')),8000))]);
+      const e=env(),rc=t.mapDocs(q).filter(r=>r.staffId===f.id),nt=(p,m)=>compute(st,p,rc.filter(r=>r.date.slice(0,7)===m),P.items,P.cfg,m,e).net;
+      L=show.map(m=>'<div>'+fmtMonth(m)+': الصافي هيتحسب بـ <b class="num">'+money(nt(np,m))+'</b> بدل <b class="num">'+money(nt(old,m))+'</b></div>');
+    }catch(e){L=show.map(m=>'<div>'+fmtMonth(m)+' هيتغيّر، ومقدرتش أحسب الرقم. راجع النت واختار تاني.</div>')}
+    N.unshift('<div class="fnote">⚠ '+(hit?'<b>الشهر الحالي هيتغيّر</b>':'<b>شهور فاتت هتتغيّر</b>')+L.join('')+(open.length>show.length?'<div>وكمان شهور مفتوحة قبلهم: '+(open.length-show.length)+'</div>':'')+'</div>');
+  }
+  if(tok!==P.salTok)return;box(N.join(''));f.seen=from;
+}
+async function salSave(){
+  const t=T(),f=P.sal;if(!f||P.salBusy)return;const from=salPick(),err=m=>{t.$('#ps-err').textContent=m};
+  if(from===undefined)return err(t.$('#ps-m').value==='d'?'اختار التاريخ':'اختار المرتب الجديد بيبدأ من إمتى');
+  if(f.seen!==from)return err('استنى لحد ما الحساب يظهر');
+  P.salBusy=true;try{if(await t.wr(()=>t.S.db.doc('pay/'+f.id).set(Object.assign(nextPay(P.pay[f.id],f.v,from),{updatedAt:Date.now()}),{merge:true}))){P.sal=null;t.closeModal();t.toast('اتحفظ');refresh()}}finally{P.salBusy=false}
 }
 function tabSet(){
   sub();if(!ready())return '<div class="empty cloading">جاري التحميل...</div>';
@@ -430,8 +460,7 @@ document.addEventListener('click',async e=>{
     case 'add':form(el.dataset.t,P.openId||P.lastId);break;
     case 'formback':{const id=P.form&&P.form.staffId;P.form=null;if(id)openDetail(id);else closeModal()}break;
     case 'formsave':if(P.formBusy)break;P.formBusy=true;try{await saveForm()}finally{P.formBusy=false}break;
-    case 'salsave':await salSave(($('#ps-from')||{}).value||'');break;
-    case 'salfix':await salSave(null);break;
+    case 'salsave':await salSave();break;
     case 'day':{
       const id=P.openId,d=el.dataset.d,ty=el.dataset.t;
       if(ty==='cover'){coverForm(id,d);break}
@@ -483,6 +512,7 @@ document.addEventListener('click',async e=>{
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('[data-pa="det"]')){e.preventDefault();e.target.click()}});
 document.addEventListener('change',async e=>{
   const x=e.target;if(!x||!x.dataset)return;const t=T();
+  if(x.id==='ps-m'||x.id==='ps-from'){salPreview();return}
   if(x.dataset.pstart){const id=x.dataset.pstart,v=x.value||null;
     if(await t.wr(()=>t.S.db.doc('pay/'+id).set({start:v,updatedAt:Date.now()},{merge:true})))t.toast('اتحفظ');return}
   if(!x.dataset.psal)return;
