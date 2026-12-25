@@ -331,3 +331,10 @@ describe('T-31 قفل الشهر قبل ما يخلص', () => {
   test('الشهر خلص: null من غير تنبيه', () => { assert.equal(monthLeft('2026-11', '2026-12-01'), null); assert.equal(monthLeft('2026-12', '2027-01-01'), null); });
   test('شهر لسه ما بدأش: كل أيامه', () => assert.equal(monthLeft('2027-02', '2026-12-25'), 28));
 });
+
+describe('تنبيه المرتب البعيد عن القديم', () => {
+  const { salFar } = win.ThrillsPay._t;
+  test('صفر زيادة أو صفر ناقص', () => { assert.equal(salFar(9000, 90000), 'أكبر من القديم 10 مرات'); assert.equal(salFar(9000, 900), 'أصغر من القديم 10 مرات'); });
+  test('الحد: الضعف أو النص', () => { assert.equal(salFar(9000, 18000), 'أكبر من القديم مرتين'); assert.equal(salFar(9000, 4500), 'أصغر من القديم مرتين'); });
+  test('زيادة عادية، أو من غير قديم: مفيش تنبيه', () => { ['9500', '12000', '17900', '4600'].forEach((v) => assert.equal(salFar(9000, Number(v)), '')); assert.equal(salFar(0, 9000), ''); });
+});

@@ -397,6 +397,8 @@ function salEdit(p,v){   // المدير كتب رقم في خانة المرت�
   if(!old&&n(p.was)===v)return {save:{salary:v,was:null}};   // رجّع نفس الرقم اللي مسحه
   return {ask:true};
 }
+/* رقم جديد ضعف القديم أو أكتر، أو نصه أو أقل: غالبًا صفر زيادة أو ناقص. تنبيه بس، والحفظ شغال */
+function salFar(old,v){if(!(old>0&&v>0))return '';const up=v>=old,r=up?v/old:old/v;if(r<2)return '';const x=Math.round(r*10)/10;return (up?'أكبر':'أصغر')+' من القديم '+(x===2?'مرتين':nf(x,1)+(x>10||x%1?' مرة':' مرات'))}
 const mStart=m=>m+'-01',curM=()=>T().dkey(Date.now()).slice(0,7);
 function salFloor(id){const t=T(),st=t.S.staff.find(s=>s.id===id)||{},p=P.pay[id]||{};return (p.start||(st.createdAt?t.dkey(st.createdAt):curM()+'-01')).slice(0,7)}
 function salForm(id,v){
@@ -404,6 +406,7 @@ function salForm(id,v){
   const o=(m,l)=>'<option value="'+mStart(m)+'">'+fmtMonth(m)+' ('+l+')</option>';
   openModal('<div class="pf psf"><h2>مرتب '+esc(st.name||'')+'</h2><p class="muted" style="margin:0">'+(p.salary>0?'القديم'+(gone?' (اتمسح)':'')+': '+nf(p.salary)+' ج. ':'')+'الجديد: '+nf(v)+' ج.</p>'+
     (p.salary>0?'':'<div class="fnote">المرتب القديم اتمسح ومش متسجّل. أي شهر قبل البداية اللي هتختارها هيفضل من غير مرتب.</div>')+
+    (salFar(p.salary,v)?'<div class="fnote">⚠ الرقم الجديد '+salFar(p.salary,v)+'. راجع الأصفار قبل ما تحفظ.</div>':'')+
     '<label class="f">المرتب الجديد بيبدأ من<select id="ps-m" class="inp"><option value="">اختار</option>'+(isLocked(pv)||salFloor(id)>pv?'':o(pv,'الشهر اللي فات'))+o(c,'الشهر الحالي')+o(nx,'الشهر الجاي')+'<option value="d">تاريخ تاني</option><option value="fix">مش زيادة، الرقم القديم كان غلط</option></select></label>'+
     '<label class="f" id="ps-dw" hidden>التاريخ<input id="ps-from" class="inp" type="date" value=""></label>'+
     (p.from?'<div class="fnote">متسجّل قبل كده: '+nf(p.salary)+' ج من '+fmtDateY(p.from)+'. لو اخترت نفس التاريخ أو تاريخ قبله، المرتب الجديد هيحل محله.</div>':'')+
@@ -609,5 +612,5 @@ function monthRows(month,recs,fresh){
   const e=env();return staffFor(recs,month).map(s=>compute(s,P.pay[s.id],recs,P.items,P.cfg,month,e));
 }
 let lastPub=0;function autoPub(){if(Date.now()-lastPub<180000)return;lastPub=Date.now();publish().catch(()=>{})}
-window.ThrillsPay={openId:()=>P.openId,hero(){if(!ready()||!P.month)return null;const sn=P.months[P.month],lk=!!(sn&&sn.locked);if(!lk&&(P.recsFor!==P.month||!P.recs))return null;return {month:P.month,rows:rows(),paid:(sn&&sn.paid)||{},due:shiftM(P.month,1)+'-'+pad(P.cfg.payDay)}},autoPub,ensure:ready2,monthRows,ready,publish,suggest,month:()=>P.month,items:()=>P.items,defMonth:()=>defMonth(),shiftM,payCfg:()=>P.cfg,addItem,payable,split,owed,salaryCost,isLocked,tab(name){return name==='payset'?tabSet():tabPayroll()},clear,absentCut:(id,salary)=>ready()?absentCut(id?wasOf(P.pay[id]):salary,P.cfg):0,_t:{monthLeft,absentCut,compute,DEF,c100,salAt,nextPay,salEdit,payable,split}};
+window.ThrillsPay={openId:()=>P.openId,hero(){if(!ready()||!P.month)return null;const sn=P.months[P.month],lk=!!(sn&&sn.locked);if(!lk&&(P.recsFor!==P.month||!P.recs))return null;return {month:P.month,rows:rows(),paid:(sn&&sn.paid)||{},due:shiftM(P.month,1)+'-'+pad(P.cfg.payDay)}},autoPub,ensure:ready2,monthRows,ready,publish,suggest,month:()=>P.month,items:()=>P.items,defMonth:()=>defMonth(),shiftM,payCfg:()=>P.cfg,addItem,payable,split,owed,salaryCost,isLocked,tab(name){return name==='payset'?tabSet():tabPayroll()},clear,absentCut:(id,salary)=>ready()?absentCut(id?wasOf(P.pay[id]):salary,P.cfg):0,_t:{salFar,monthLeft,absentCut,compute,DEF,c100,salAt,nextPay,salEdit,payable,split}};
 })();
