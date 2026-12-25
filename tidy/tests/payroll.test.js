@@ -259,3 +259,23 @@ describe('T-51 بداية الشغل قبل يوم الإضافة', () => {
   });
   test('موظف متضاف من زمان وبداية شغله متسجّلة: الغياب زي ما هو = 9,000 − 300', () => assert.equal(net(runP(P('2026-01-01'), { 10: [] })), 8700));
 });
+
+describe('T-50 مسح المرتب وكتابة رقم جديد', () => {
+  const { salEdit } = win.ThrillsPay._t;
+  test('أول مرتب لموظف جديد: من غير نافذة', () => { assert.deepEqual(salEdit(undefined, 9000), { save: { salary: 9000 } }); assert.deepEqual(salEdit({ start: D(1) }, 9000), { save: { salary: 9000 } }); });
+  test('مسح المرتب: القديم بيفضل متسجّل', () => assert.deepEqual(salEdit({ salary: 9000 }, 0), { save: { salary: 0, was: 9000 } }));
+  test('رقم جديد بعد المسح: لازم النافذة، حتى لو اتمسح من نسخة قديمة من غير was', () => { assert.deepEqual(salEdit({ salary: 0, was: 9000 }, 12000), { ask: true }); assert.deepEqual(salEdit({ salary: 0 }, 12000), { ask: true }); });
+  test('كتب نفس الرقم اللي مسحه: بيرجع زي ما كان', () => assert.deepEqual(salEdit({ salary: 0, was: 9000 }, 9000), { save: { salary: 9000, was: null } }));
+  test('رقم فوق رقم: النافذة. ونفس الرقم: مفيش حفظ', () => { assert.deepEqual(salEdit({ salary: 9000 }, 12000), { ask: true }); assert.deepEqual(salEdit({ salary: 9000 }, 9000), {}); });
+});
+
+describe('T-50 (D-16) المبلغ على زرار اخصم الناقص', () => {
+  test('المبلغ المكتوب = الخصم الفعلي: 527 د ÷ 540 × 300 = 292.78', () => {
+    const o = { 1: [R(D(1), at(D(1), 9), at(D(1), 9, 13))] };
+    assert.equal(day(run(o), 1).shortC, 29278); assert.equal(run(o, [{ type: 'short', date: D(1) }]).early, -29278);
+  });
+  test('مع تأخير ساعتين وشرائح (نص يوم): المكتوب مايعدّيش باقي أجر اليوم = 150', () => {
+    const o = { 1: [R(D(1), at(D(1), 11), at(D(1), 12))] }, c = { lateMin: false };
+    assert.equal(day(run(o, [], {}, c), 1).shortC, 15000); assert.equal(run(o, [{ type: 'short', date: D(1) }], {}, c).early, -15000);
+  });
+});
