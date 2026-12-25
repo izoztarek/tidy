@@ -1117,7 +1117,8 @@ const OFF_ERR='اختار يوم الإجازة، أو "مفيش يوم ثابت
 function offNote(sel,box,cut){
   const up=()=>{if(!box.isConnected)return;if(sel.value!=='-1'){box.innerHTML='';return}
     const c=cut?cut():0;box.innerHTML='<div class="fnote">⚠ أي يوم مايجيش فيه من غير إجازة بإذن هيتخصم غياب'+(c>0?' ('+Number(c/100).toLocaleString(window.TLOC,{maximumFractionDigits:2})+' ج في اليوم)':'')+'. سجّل أيام راحته إجازة بإذن.</div>'};
-  sel.addEventListener('change',up);up();
+  sel.addEventListener('change',()=>{up();   /* T-55: لو التنبيه نزل تحت شريط الحفظ، الفورم بيطلعه قدام المدير */
+    const sh=box.closest('.sheet'),bar=sh&&[...sh.querySelectorAll('.actions')].pop();if(box.firstChild&&bar&&box.getBoundingClientRect().bottom>bar.getBoundingClientRect().top)box.scrollIntoView({block:'center'})});up();
   const Pay=window.ThrillsPay;if(cut&&Pay&&!Pay.ready())Pay.ensure().then(up).catch(()=>{});
   return up;
 }
@@ -1141,9 +1142,9 @@ function staffModal(id){
   const avp=window.TidyAv.picker(s);
   openModal('<h2>'+(s?'تعديل موظف':'موظف جديد')+'</h2><label class="f">الاسم<input id="s-name" class="inp" value="'+esc(s?s.name:'')+'" autocomplete="off"></label>'+avp.html+
     '<div class="row2"><label class="f">الفرع<select id="s-br" class="inp">'+brOpts(s?s.branch:S.branch)+'</select></label><label class="f">الشيفت<select id="s-sh" class="inp">'+shOpts(s?s.shift:'')+'</select></label></div>'+
-    '<div class="row2"><label class="f">يوم الإجازة الأسبوعي<select id="s-off" class="inp" data-wrap="1">'+dayOpts(s?(s.dayOff>=0?s.dayOff:-1):null)+'</select></label>'+
+    '<div class="row2"><label class="f">يوم الإجازة الأسبوعي<select id="s-off" class="inp" data-wrap="1">'+dayOpts(s?(s.dayOff>=0?s.dayOff:-1):null)+'</select></label><div id="s-offn" class="offn" aria-live="polite"></div>'+
     '<label class="f">الرقم السري (4 أرقام)<input id="s-pin" class="inp num" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="'+(s?'سيبه فاضي لو مش هتغيره':'مثلاً 4821')+'"></label></div>'+
-    '<div class="actions"><button class="btn sm" id="s-rand">رقم عشوائي</button></div><div id="s-offn" aria-live="polite"></div>'+
+    '<div class="actions"><button class="btn sm" id="s-rand">رقم عشوائي</button></div>'+
     (s?'<label class="f" style="flex-direction:row;align-items:center;gap:10px"><input id="s-act" type="checkbox"'+(s.active!==false?' checked':'')+' style="width:24px;height:24px"> شغّال دلوقتي</label>':'')+
     '<div class="err" id="s-err"></div><div class="actions"><button class="btn pri" id="s-save">حفظ</button><button class="btn" data-act="close">إلغاء</button>'+
     (s?'<button class="btn bad" id="s-del" style="margin-inline-start:auto">حذف</button>':'')+'</div>');

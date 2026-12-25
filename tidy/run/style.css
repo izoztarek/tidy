@@ -96,6 +96,7 @@ label.f small{font-weight:400}
 @media (min-width:640px){#modal{align-items:center}.sheet{border-radius:28px}}
 .sheet h2{font-size:1.4rem}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.offn{grid-column:1/-1}.offn:empty{display:none}
 @media (max-width:420px){.row2{grid-template-columns:1fr}}
 .actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-start}
 
