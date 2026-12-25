@@ -145,6 +145,10 @@ lines.forEach(l=>{net+=l.c});
     cnt:{warn:days.filter(d=>d.lateWarn).length,late:days.filter(d=>d.lateDays&&!d.lateWaived).length,absent:days.filter(d=>d.status==='absent').length,leave:leaves.length,forgot:forgot.length,pend}};
 }
 
+/* المطلوب دفعه = مجموع الصافي الموجب بس. اللي صافيه بالسالب عليه فلوس للمحل، ومابيقللش حق زمايله */
+const payable=rs=>rs.reduce((a,r)=>a+(r.salary>0&&r.net>0?r.net:0),0);
+const owed=rs=>rs.reduce((a,r)=>a+(r.salary>0&&r.net<0?-r.net:0),0);
+
 /* ---------- data ---------- */
 function env(){
   const t=T();return {today:t.dkey(Date.now()),now:Date.now(),openMax:t.OPEN_MAX,shiftHours:Number(t.S.cfg&&t.S.cfg.shiftHours)||9,earlyTol:t.S.cfg&&t.S.cfg.earlyTol!=null?Number(t.S.cfg.earlyTol):10,offsetOf:t.offsetOf,addDays:t.addDays,dkey:t.dkey,dow:k=>t.fromKey(k).getDay(),isOff:t.isOffOn,hoursOf:t.hoursOf};
@@ -220,17 +224,18 @@ function tabPayroll(){
   const noSal=rs.filter(r=>!(r.salary>0));
   const pendN=locked?0:tot(r=>r.cnt&&r.cnt.pend);
   const ded=tot(r=>r.late+(r.early||0)+r.absent+r.forgot+r.adv+r.short+r.pen+Math.min(0,r.cover)),add=tot(r=>r.ot+r.bonus+Math.max(0,r.cover));
-  const tiles='<div class="tiles"><div class="stat"><b>'+nf(tot(r=>r.base)/100,0)+'</b><span>إجمالي المرتبات</span></div><div class="stat bad"><b>'+nf(Math.abs(ded)/100,0)+'</b><span>خصومات</span></div><div class="stat ok"><b>'+nf(add/100,0)+'</b><span>إضافي ومكافآت</span></div><div class="stat"><b>'+nf(tot(r=>r.salary>0?r.net:0)/100,0)+'</b><span>صافي المطلوب دفعه</span></div></div>';
+  const tiles='<div class="tiles"><div class="stat"><b>'+nf(tot(r=>r.base)/100,0)+'</b><span>إجمالي المرتبات</span></div><div class="stat bad"><b>'+nf(Math.abs(ded)/100,0)+'</b><span>خصومات</span></div><div class="stat ok"><b>'+nf(add/100,0)+'</b><span>إضافي ومكافآت</span></div><div class="stat"><b>'+nf(payable(rs)/100,0)+'</b><span>صافي المطلوب دفعه</span></div></div>';
   const paid=(snap&&snap.paid)||{};
   const card=r=>'<article class="item rc" data-pa="det" data-id="'+esc(r.id)+'" role="button" tabindex="0"><div class="who">'+window.TidyAv.row(r)+'<div><b>'+esc(r.name)+'</b><small>'+esc((r.branch?T().brName(r.branch):'')+(r.salary>0?' · مرتب '+nf(r.salary,0):''))+'</small></div></div>'+
     '<div class="st">'+(r.salary>0?'':'<span class="pill warn">حدد المرتب</span>')+(r.cnt&&r.cnt.late?'<span class="pill warn">تأخير '+r.cnt.late+'</span>':'')+(r.cnt&&r.cnt.warn?'<span class="pill">تأخير من غير خصم '+r.cnt.warn+'</span>':'')+(r.cnt&&r.cnt.absent?'<span class="pill bad">غياب '+r.cnt.absent+'</span>':'')+(r.cnt&&r.cnt.forgot?'<span class="pill">نسيان '+r.cnt.forgot+'</span>':'')+(r.cnt&&r.cnt.pend&&!locked?'<span class="pill warn">مستني قرارك '+r.cnt.pend+'</span>':'')+((r.warns||[]).length?'<span class="pill warn">⚠ راجع</span>':'')+
     (paid[r.id]?'<span class="pill ok">اتدفع</span>':'')+(r.salary>0?'<b class="num" style="font-family:var(--f-display);font-size:1.15rem">'+money(r.net)+'</b>':'')+'</div></article>';
   const LY=window.ThrillsLayout,tools=LY?LY.bar('pay','<button class="btn pri" data-xa="fin-open">+ بند مالي</button>',[locked?{label:'إعادة فتح الشهر',attrs:'data-pa="unlock"',tone:'bad',keep:true}:{label:'اقفل الشهر',attrs:'data-pa="lock"',keep:true},{label:'تصدير Excel (ملخص)',attrs:'data-pa="csv"'},{label:'تصدير Excel (التفاصيل)',attrs:'data-pa="csvd"'}]):
     '<div class="ctrl"><button class="btn" data-pa="csv">تصدير Excel (ملخص)</button><button class="btn" data-pa="csvd">تصدير Excel (التفاصيل)</button>'+(locked?'<button class="btn bad sm" data-pa="unlock">إعادة فتح الشهر</button>':'<button class="btn pri" data-pa="lock">اقفل الشهر</button>')+'</div>';
-  const sumH=LY?LY.sum([{v:nf(tot(r=>r.base)/100,0),l:'إجمالي المرتبات'},{v:nf(Math.abs(ded)/100,0),l:'خصومات',tone:'bad'},{v:nf(add/100,0),l:'إضافي ومكافآت',tone:'ok'},{v:nf(tot(r=>r.salary>0?r.net:0)/100,0),l:'صافي المطلوب دفعه',tone:'ok'}]):tiles;
+  const sumH=LY?LY.sum([{v:nf(tot(r=>r.base)/100,0),l:'إجمالي المرتبات'},{v:nf(Math.abs(ded)/100,0),l:'خصومات',tone:'bad'},{v:nf(add/100,0),l:'إضافي ومكافآت',tone:'ok'},{v:nf(payable(rs)/100,0),l:'صافي المطلوب دفعه',tone:'ok'}]):tiles;
   return head+(window.TidyChart&&rs.length?TidyChart.btn('pay'):'')+sumH+tools+
     (locked?'<div class="fnote" style="background:var(--ok-bg);color:var(--ok)">الشهر مقفول، الأرقام ثابتة ومش هتتأثر بأي تعديل بعد كده. لو محتاج تعدّل افتحه الأول.</div>':'<div class="muted" style="font-size:.9rem">الأرقام مبدئية لحد ما تراجعها وتقفل الشهر. اضغط على أي موظف تشوف التفاصيل وتعدّل.</div>')+
     (pendN?'<div class="fnote">⚠ أيام مستنية قرارك: '+pendN+' (يوم ناقص عن الوردية أو شغل يوم إجازة). محسوبة دلوقتي كأنها كاملة ومن غير زيادة.</div>':'')+
+    (owed(rs)?'<div class="fnote">صافي بالسالب: '+money(owed(rs))+' ('+rs.filter(r=>r.salary>0&&r.net<0).map(r=>esc(r.name)).join('، ')+'). مش مطروح من المطلوب دفعه.</div>':'')+
     '<div class="list">'+(withSal.length?withSal.map(card).join(''):'')+(noSal.length?'<h3 style="margin:10px 0 0">من غير مرتب مسجّل</h3>'+noSal.map(card).join(''):'')+(rs.length?'':'<div class="empty">مفيش موظفين. <div class="actions"><button class="btn pri" data-act="tab" data-t="staff">+ ضيف موظف</button></div></div>')+'</div>';
 }
 
@@ -247,7 +252,7 @@ if(window.TidyChart)TidyChart.reg('pay',function(){
   return {title:'مرتبات '+fmtMonth(P.month),sub:(locked?'الشهر مقفول':'الشهر مفتوح')+' · يُصرف '+payDateTxt(P.month),shop:(T().S.cfg&&T().S.cfg.shopName)||'',file:'payroll-'+P.month,kinds:[
     {id:'net',label:'صافي كل موظف',type:'hbar',data:sal.map(r=>({l:r.name,v:r.net/100})).filter(d=>d.v>0).sort((a,b)=>b.v-a.v).slice(0,12),fmt:fm,note:'الصافي بعد الخصومات والإضافي.'},
     {id:'ded',label:'الخصومات',type:'hbar',data:rs.map(r=>({l:r.name,v:dedOf(r),c:PL.coral})).filter(d=>d.v>0).sort((a,b)=>b.v-a.v).slice(0,12),fmt:fm,note:'تأخير وأيام ناقصة وغياب ونسيان وسلف وعجز وجزاءات.'},
-    {id:'mix',label:'المرتبات والخصومات',type:'donut',total:fm(tot(r=>r.salary>0?r.net:0)/100),totalLabel:'صافي المطلوب دفعه',data:[{l:'إجمالي المرتبات',v:base,c:PL.sky},{l:'خصومات',v:ded,c:PL.coral},{l:'إضافي ومكافآت',v:add,c:PL.mint}],fmt:fm}
+    {id:'mix',label:'المرتبات والخصومات',type:'donut',total:fm(payable(rs)/100),totalLabel:'صافي المطلوب دفعه',data:[{l:'إجمالي المرتبات',v:base,c:PL.sky},{l:'خصومات',v:ded,c:PL.coral},{l:'إضافي ومكافآت',v:add,c:PL.mint}],fmt:fm}
   ]};
 });
 function rowOf(id){return rows().find(r=>r.id===id)}
@@ -531,5 +536,5 @@ function monthRows(month,recs,fresh){
   const e=env();return staffFor(recs,month).map(s=>compute(s,P.pay[s.id],recs,P.items,P.cfg,month,e));
 }
 let lastPub=0;function autoPub(){if(Date.now()-lastPub<180000)return;lastPub=Date.now();publish().catch(()=>{})}
-window.ThrillsPay={openId:()=>P.openId,hero(){if(!ready()||!P.month)return null;const sn=P.months[P.month],lk=!!(sn&&sn.locked);if(!lk&&(P.recsFor!==P.month||!P.recs))return null;return {month:P.month,rows:rows(),paid:(sn&&sn.paid)||{},due:shiftM(P.month,1)+'-'+pad(P.cfg.payDay)}},autoPub,ensure:ready2,monthRows,ready,publish,suggest,month:()=>P.month,items:()=>P.items,defMonth:()=>defMonth(),shiftM,payCfg:()=>P.cfg,addItem,salaryCost,isLocked,tab(name){return name==='payset'?tabSet():tabPayroll()},clear,_t:{compute,DEF,c100,salAt,nextPay}};
+window.ThrillsPay={openId:()=>P.openId,hero(){if(!ready()||!P.month)return null;const sn=P.months[P.month],lk=!!(sn&&sn.locked);if(!lk&&(P.recsFor!==P.month||!P.recs))return null;return {month:P.month,rows:rows(),paid:(sn&&sn.paid)||{},due:shiftM(P.month,1)+'-'+pad(P.cfg.payDay)}},autoPub,ensure:ready2,monthRows,ready,publish,suggest,month:()=>P.month,items:()=>P.items,defMonth:()=>defMonth(),shiftM,payCfg:()=>P.cfg,addItem,payable,owed,salaryCost,isLocked,tab(name){return name==='payset'?tabSet():tabPayroll()},clear,_t:{compute,DEF,c100,salAt,nextPay,payable}};
 })();

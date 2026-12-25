@@ -194,3 +194,10 @@ describe('T-27 استأذن ومرجعش', () => {
   test('متأخر ساعة واستأذن بعد 3 ساعات: 9,000 − 33.33 − 300÷540×300 = 8,800', () => assert.equal(net(run({ 1: [R(D(1), at(D(1), 10), at(D(1), 13), { earlyLeave: { to: 'المدير', perm: true, rem: 300 }, permOk: 'no' })] }, [{ type: 'short', date: D(1) }])), 8800));
   test('الوردية لسه ما خلصتش: ممكن يرجع، مفيش حكم', () => assert.equal(run({ 3: [R(D(3), at(D(3), 9), at(D(3), 10), { earlyLeave: { to: 'المدير', perm: true, rem: 480 } })] }, [], { today: D(3), now: at(D(3), 14) }).cnt.pend, 0));
 });
+
+describe('T-28 صافي المطلوب دفعه', () => {
+  test('63,589 لموظفين وواحد صافيه −1,000: المطلوب 63,589 مش 62,589', () => {
+    const rows = [{ salary: 40000, net: 4000000 }, { salary: 23589, net: 2358900 }, { salary: 6000, net: -100000 }, { salary: 0, net: 5000 }];
+    assert.equal(win.ThrillsPay._t.payable(rows), 6358900);
+  });
+});

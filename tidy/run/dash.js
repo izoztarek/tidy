@@ -85,7 +85,7 @@ function metrics(branch){
     const sum=(rs,f)=>rs.reduce((a,r)=>a+(f(r)||0),0);
     const sal=sum(all,r=>r.net-(r.adv||0)-(r.short||0));   // نفس معادلة ThrillsPay.salaryCost
     M.pay={locked:Pay.isLocked(month),rows,n:rows.length,noSalary:rows.filter(r=>!(r.salary>0)).length,
-      net:sum(rows,r=>r.salary>0?r.net:0),base:sum(rows,r=>r.base),
+      net:Pay.payable(rows),owed:Pay.owed(rows),base:sum(rows,r=>r.base),
       adv:-sum(rows,r=>r.adv),
       ded:-sum(rows,r=>(r.late||0)+(r.early||0)+(r.absent||0)+(r.forgot||0)+(r.short||0)+(r.pen||0)+Math.min(0,r.cover||0)),
       add:sum(rows,r=>(r.ot||0)+(r.bonus||0)+Math.max(0,r.cover||0)),
