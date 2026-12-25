@@ -363,8 +363,8 @@ const mStart=m=>m+'-01',curM=()=>T().dkey(Date.now()).slice(0,7);
 function salFloor(id){const t=T(),st=t.S.staff.find(s=>s.id===id)||{},p=P.pay[id]||{};return (p.start||(st.createdAt?t.dkey(st.createdAt):curM()+'-01')).slice(0,7)}
 function salForm(id,v){
   const t=T(),{esc,openModal,fmtDateY}=t,p=P.pay[id]||{},st=t.S.staff.find(s=>s.id===id)||{},c=curM(),pv=shiftM(c,-1),nx=shiftM(c,1);P.openId=null;P.sal={id,v};
-  const o=(m,l)=>'<option value="'+mStart(m)+'">'+fmtDateY(mStart(m))+' ('+l+')</option>';
-  openModal('<div class="pf"><h2>مرتب '+esc(st.name||'')+'</h2><p class="muted" style="margin:0">القديم: '+nf(p.salary)+' ج. الجديد: '+nf(v)+' ج.</p>'+
+  const o=(m,l)=>'<option value="'+mStart(m)+'">'+fmtMonth(m)+' ('+l+')</option>';
+  openModal('<div class="pf psf"><h2>مرتب '+esc(st.name||'')+'</h2><p class="muted" style="margin:0">القديم: '+nf(p.salary)+' ج. الجديد: '+nf(v)+' ج.</p>'+
     '<label class="f">المرتب الجديد بيبدأ من<select id="ps-m" class="inp"><option value="">اختار</option>'+(isLocked(pv)||salFloor(id)>pv?'':o(pv,'الشهر اللي فات'))+o(c,'الشهر الحالي')+o(nx,'الشهر الجاي')+'<option value="d">تاريخ تاني</option><option value="fix">مش زيادة، الرقم القديم كان غلط</option></select></label>'+
     '<label class="f" id="ps-dw" hidden>التاريخ<input id="ps-from" class="inp" type="date" value=""></label>'+
     (p.from?'<div class="fnote">متسجّل قبل كده: '+nf(p.salary)+' ج من '+fmtDateY(p.from)+'. لو اخترت نفس التاريخ أو تاريخ قبله، المرتب الجديد هيحل محله.</div>':'')+

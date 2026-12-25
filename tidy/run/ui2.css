@@ -348,3 +348,5 @@
 .ui2 .adm .row2:has(>.u2pk){display:flex;flex-direction:column;gap:16px}
 .ui2 .adm .sheet.wide:has(.pd){max-width:540px}.u2cm{max-width:420px}
 .ui2 .adm .stk-exp{border:0;background:none;padding:0}
+/* نافذة المرتب الجديد: كل الاختيارات باينة من غير سحب */
+.ui2 .psf{gap:12px}.ui2 .psf .f{display:flex;flex-direction:column;gap:8px}.ui2 .psf .f[hidden]{display:none}.ui2 .psf .u2pk{flex-wrap:wrap;overflow:visible;margin:0;padding:0}.ui2 .psf .u2pk button{white-space:normal}
