@@ -323,3 +323,11 @@ describe('T-30 غاب الشهر كله', () => {
   test('الصافي صفر أو من غير مرتب: مفيش تحذير', () => { assert.equal(w(run(none(), [], {}, { absentDays: 3 })).length, 0); assert.equal(w(runP({}, none())).length, 0); });
   test('أول الشهر (غاب يومين لحد دلوقتي): مفيش تحذير لسه', () => assert.equal(w(run(none(), [], { today: D(4), now: at(D(4), 12) })).length, 0));
 });
+
+describe('T-31 قفل الشهر قبل ما يخلص', () => {
+  const { monthLeft } = win.ThrillsPay._t;
+  test('25 ديسمبر: فاضل 6 أيام', () => assert.equal(monthLeft('2026-12', '2026-12-25'), 6));
+  test('آخر يوم: صفر، لسه ما خلصش', () => assert.equal(monthLeft('2026-12', '2026-12-31'), 0));
+  test('الشهر خلص: null من غير تنبيه', () => { assert.equal(monthLeft('2026-11', '2026-12-01'), null); assert.equal(monthLeft('2026-12', '2027-01-01'), null); });
+  test('شهر لسه ما بدأش: كل أيامه', () => assert.equal(monthLeft('2027-02', '2026-12-25'), 28));
+});

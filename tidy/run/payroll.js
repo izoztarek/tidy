@@ -45,6 +45,9 @@ function pres(rs,start,hrs){
   o.miss+=mn(at,end);
   return o;
 }
+/* T-31: فاضل كام يوم على آخر الشهر بعد النهارده. null = الشهر خلص */
+const monthLeft=(m,today)=>{const [a,b]=range(m);return b<today?null:a>today?Number(b.slice(8)):Number(b.slice(8))-Number(today.slice(8))};
+const leftTxt=l=>l===null?'':'الشهر لسه ما خلصش. '+(l===0?'النهارده آخر يوم فيه':l===1?'فاضل يوم':l===2?'فاضل يومين':'فاضل '+l+(l<=10?' أيام':' يوم'))+(l?'، وهيتحسبوا من غير غياب ولا تأخير':'');
 /* خصم يوم الغياب بالقروش */
 const absentCut=(salary,cfg)=>c100(cfg.absentDays*n(salary)/cfg.divisor);
 function compute(st,pay,recs,items,cfg,month,env){
@@ -520,8 +523,9 @@ document.addEventListener('click',async e=>{
     case 'delitem':{const di=el.dataset.id;await wr(()=>S.db.doc(di.indexOf('cr:')===0?'credits/'+di.slice(3):'payitems/'+di).delete());break}
     case 'lock':{
       if(P.sure!=='lock'){P.sure='lock';const pn=rows().reduce((x,r)=>x+((r.cnt&&r.cnt.pend)||0),0);
-        if(pn)toast('أيام من غير قرار: '+pn+'. لو قفلت دلوقتي هتتحسب كاملة ومن غير زيادة');
-        el.textContent=pn?'أيام من غير قرار: '+pn+'. تقفل برضه؟ دوس تاني':'اقفل الشهر؟ دوس تاني (تقدر تفتحه بعدين)';break}
+        const lt=leftTxt(monthLeft(P.month,t.dkey(Date.now())));
+        if(lt||pn)toast([lt,pn?'أيام من غير قرار: '+pn+'. لو قفلت دلوقتي هتتحسب كاملة ومن غير زيادة':''].filter(Boolean).join('. '));
+        el.textContent=lt||pn?[lt.split('،')[0],pn?'أيام من غير قرار: '+pn:''].filter(Boolean).join('. ')+'. تقفل برضه؟ دوس تاني':'اقفل الشهر؟ دوس تاني (تقدر تفتحه بعدين)';break}
       P.sure=null;const rs=rows().map(r=>({id:r.id,name:r.name,branch:r.branch||'',salary:r.salary,base:r.base,day:r.day,hour:r.hour,lines:r.lines,warns:r.warns||[],net:r.net,late:r.late,early:r.early,absent:r.absent,forgot:r.forgot,adv:r.adv,short:r.short,pen:r.pen,ot:r.ot,bonus:r.bonus,cover:r.cover,cnt:r.cnt}));
       const old=P.months[P.month]||{};
       if(await wr(()=>S.db.doc('paymonths/'+P.month).set({locked:true,lockedAt:Date.now(),by:(S.fbUser&&S.fbUser.email)||'',rows:rs,paid:old.paid||{}}))){if($('#modal .lmsheet'))closeModal();toast('الشهر اتقفل')}
@@ -605,5 +609,5 @@ function monthRows(month,recs,fresh){
   const e=env();return staffFor(recs,month).map(s=>compute(s,P.pay[s.id],recs,P.items,P.cfg,month,e));
 }
 let lastPub=0;function autoPub(){if(Date.now()-lastPub<180000)return;lastPub=Date.now();publish().catch(()=>{})}
-window.ThrillsPay={openId:()=>P.openId,hero(){if(!ready()||!P.month)return null;const sn=P.months[P.month],lk=!!(sn&&sn.locked);if(!lk&&(P.recsFor!==P.month||!P.recs))return null;return {month:P.month,rows:rows(),paid:(sn&&sn.paid)||{},due:shiftM(P.month,1)+'-'+pad(P.cfg.payDay)}},autoPub,ensure:ready2,monthRows,ready,publish,suggest,month:()=>P.month,items:()=>P.items,defMonth:()=>defMonth(),shiftM,payCfg:()=>P.cfg,addItem,payable,split,owed,salaryCost,isLocked,tab(name){return name==='payset'?tabSet():tabPayroll()},clear,absentCut:(id,salary)=>ready()?absentCut(id?wasOf(P.pay[id]):salary,P.cfg):0,_t:{absentCut,compute,DEF,c100,salAt,nextPay,salEdit,payable,split}};
+window.ThrillsPay={openId:()=>P.openId,hero(){if(!ready()||!P.month)return null;const sn=P.months[P.month],lk=!!(sn&&sn.locked);if(!lk&&(P.recsFor!==P.month||!P.recs))return null;return {month:P.month,rows:rows(),paid:(sn&&sn.paid)||{},due:shiftM(P.month,1)+'-'+pad(P.cfg.payDay)}},autoPub,ensure:ready2,monthRows,ready,publish,suggest,month:()=>P.month,items:()=>P.items,defMonth:()=>defMonth(),shiftM,payCfg:()=>P.cfg,addItem,payable,split,owed,salaryCost,isLocked,tab(name){return name==='payset'?tabSet():tabPayroll()},clear,absentCut:(id,salary)=>ready()?absentCut(id?wasOf(P.pay[id]):salary,P.cfg):0,_t:{monthLeft,absentCut,compute,DEF,c100,salAt,nextPay,salEdit,payable,split}};
 })();
