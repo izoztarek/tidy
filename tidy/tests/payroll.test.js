@@ -172,3 +172,14 @@ describe('T-25 تسجيل المرتب الجديد', () => {
   test('تاريخ أقدم من زيادة متسجّلة: بيحل محلها', () => assert.deepEqual(f()({ salary: 10000, from: '2027-01-01', hist: [{ salary: 9000, from: '' }] }, 11000, '2026-12-01'), { salary: 11000, from: '2026-12-01', hist: [{ salary: 9000, from: '' }] }));
   test('تصحيح رقم غلط: التاريخ والقديم زي ما هم', () => assert.deepEqual(f()({ salary: 10000, from: '2026-12-01', hist: [{ salary: 9000, from: '' }] }, 10500, null), { salary: 10500 }));
 });
+
+describe('T-26 الإضافي اليدوي', () => {
+  test('ساعتين يوم إجازته من غير بصمة: 9,000 + 2×33.33 = 9,066.67', () => { const r = run({}, [{ type: 'ot', date: D(6), mins: 120 }]); assert.equal(net(r), 9066.67); assert.equal(day(r, 6).otOk, 120); });
+  test('30 و60 دقيقة في نفس اليوم: 9,000 + 1.5×33.33 = 9,050', () => assert.equal(net(run({}, [{ type: 'ot', date: D(1), mins: 30 }, { type: 'ot', date: D(1), mins: 60 }])), 9050));
+  test('يوم غياب عليه إضافي ساعتين: 9,000 − 300 + 66.67 = 8,766.67', () => assert.equal(net(run({ 10: [] }, [{ type: 'ot', date: D(10), mins: 120 }])), 8766.67));
+  test('معامل 1.5: 9,000 + 2×33.33×1.5 = 9,100', () => assert.equal(net(run({}, [{ type: 'ot', date: D(6), mins: 120 }], {}, { otRate: 1.5 })), 9100));
+  test('إضافي واحد على يوم حضور: زي ما كان، 9,000 + 33.33', () => assert.equal(net(run({}, [{ type: 'ot', date: D(1), mins: 60 }])), 9033.33));
+  test('يوم إجازة بحضور 9 ساعات وإضافيين 60 و60 و"احسبه إضافي": 9 ساعات بس = 9,300', () => {
+    assert.equal(net(run({ 6: [R(D(6), at(D(6), 9), at(D(6), 18))] }, [{ type: 'ot', date: D(6), mins: 60 }, { type: 'ot', date: D(6), mins: 60 }, { type: 'off_ot', date: D(6) }])), 9300);
+  });
+});

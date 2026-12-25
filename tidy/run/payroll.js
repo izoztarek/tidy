@@ -46,6 +46,7 @@ function compute(st,pay,recs,items,cfg,month,env){
   const inBrk=k=>(st.breaks||[]).some(x=>x&&k>=x.a&&(!x.b||k<x.b));   // فترات إيقاف (موظف اتوقف ورجع)   // موظف اتشال: المرتب لحد آخر يوم حضر فيه، وبعده مفيش غياب
   const days=[],lines=[],warns=[],leaves=[],forgot=[],permAll=[];
   const isOffDay=k=>env.isOff?env.isOff(st,k):st.dayOff===env.dow(k),tol=env.earlyTol==null?10:env.earlyTol,offNoOut=[];
+  const otMins=k=>its.reduce((a,i)=>a+(i.type==='ot'&&i.date===k?Math.max(0,n(i.mins)):0),0);
   const L=(k,label,cents,date)=>{if(cents)lines.push({k,label,c:cents,date:date||null})};
   let k=from;
   while(k<=to){
@@ -72,7 +73,7 @@ function compute(st,pay,recs,items,cfg,month,env){
       {   // قرارات المدير: يوم ناقص عن الوردية، أو شغل يوم الإجازة. مفيش خصم ولا زيادة غير لما المدير يختار
         const open=rs.some(r=>!r.outAt),worked=rs.reduce((a,r)=>a+(r.outAt?Math.max(0,(r.outAt-r.inAt)/60000):0),0),has=t=>its.some(i=>i.type===t&&i.date===k);
         if(isOffDay(k)){
-          const oi0=its.find(i=>i.type==='ot'&&i.date===k),m=Math.floor(worked-(oi0?n(oi0.mins):0));row.ot=0;
+          const m=Math.floor(worked-otMins(k));row.ot=0;
           if(open){if(k<env.today)offNoOut.push(k)}
           else if(m>0){row.offMin=m;row.offDec=has('off_ot')?'ot':has('off_ok')?'ok':'';if(row.offDec==='ot')L('ot','شغل يوم الإجازة '+hm(m),c100(m/60*hourAt(k)*cfg.otRate),k)}
         }else if(!open){
@@ -87,8 +88,6 @@ function compute(st,pay,recs,items,cfg,month,env){
         }
         row.pend=(row.short&&!row.shortDec?1:0)+(row.offMin&&!row.offDec?1:0);
       }
-      const oi=its.find(i=>i.type==='ot'&&i.date===k);
-      if(oi){row.otOk=n(oi.mins);L('ot','إضافي '+row.otOk+' د',c100(row.otOk/60*hourAt(k)*cfg.otRate),k)}
       {const pe=rs.filter(r=>r.earlyLeave&&r.earlyLeave.perm);pe.forEach(r=>{const e=r.earlyLeave,inf=!!(e&&e.to&&e.to!=='لسه ماستأذنش'&&e.to!=='—'),lapsed=!r.permOk&&!inf&&cfg.permDecideDays>0&&(r.outAt||0)+cfg.permDecideDays*864e5<env.now;permAll.push({k,no:r.permOk==='no'||lapsed,lapsed,ok:r.permOk==='ok'})});if(pe.length){row.perm=pe.length;row.permNo=pe.some(r=>r.permOk==='no');row.permBack=pe.every(r=>rs.some(x=>x!==r&&x.inAt>=(r.outAt||0)))}}
       {const ee=rs.find(r=>r.earlyLeave&&!r.earlyLeave.perm);if(ee)row.early=ee.earlyLeave;else if(rs.some(r=>r.earlyLeave&&r.earlyLeave.perm)&&!row.permBack)row.early=rs.find(r=>r.earlyLeave).earlyLeave}
       if(rs.some(r=>!r.outAt&&(k<env.today||env.now-r.inAt>=env.openMax))){row.forgot=true;forgot.push(k)}
@@ -99,6 +98,7 @@ function compute(st,pay,recs,items,cfg,month,env){
     else if(its.some(i=>i.type==='leave'&&i.date===k)){row.status='leave';leaves.push(k)}
     else if(its.some(i=>i.type==='absent_ok'&&i.date===k)){row.status='waived'}
     else{row.status='absent';L('absent','غياب من غير إذن '+k.slice(8)+' ('+cfg.absentDays+' أيام)',-c100(cfg.absentDays*dayAt(k)),k)}
+    row.otOk=otMins(k);if(row.otOk)L('ot','إضافي '+row.otOk+' د',c100(row.otOk/60*hourAt(k)*cfg.otRate),k);   // أي إضافي المدير سجّله بيتدفع، حتى لو اليوم من غير بصمة أو عليه أكتر من بند
     days.push(row);k=env.addDays(k,1);
   }
   const pend=days.filter(d=>d.pend).length;
@@ -273,6 +273,7 @@ function openDetail(id){
       const a=[];
       if(d.status==='present'){if(d.late>0)a.push('وصل متأخر '+d.late+' د'+(d.lateWaived?' (معفى)':d.lateCover?' (اتغطّى)':''));else a.push('في الميعاد');
         if(d.early)a.push(d.early.perm?'استأذن ومرجعش (انصرف بدري)':'انصرف بدري وبلّغ '+d.early.to);if(d.perm&&d.permBack)a.push('استأذن ورجع كمّل'+(d.permNo?' (الاستئذان اترفض)':''));if(d.short)a.push('ناقص '+hm(d.short)+' من الوردية'+(d.shortDec==='cut'?' (اتخصم)':d.shortDec==='ok'?' (معفى)':''));if(d.offMin)a.push('اشتغل يوم إجازته '+hm(d.offMin)+(d.offDec==='ot'?' (إضافي)':d.offDec==='ok'?' (من غير زيادة)':''));if(d.forgot)a.push('نسي الانصراف');if(d.ot)a.push('زيادة '+d.ot+' د'+(d.otOk?' (معتمد)':''))}
+      else if(d.otOk)a.push('إضافي '+d.otOk+' د (معتمد)');
       return a.join(' · ');
     };
     const vis=r.days.filter(d=>d.status!=='future'&&d.status!=='before'&&(d.status!=='present'||d.late>0||d.ot||d.forgot||d.early||d.permNo||d.short||d.offMin));
@@ -290,8 +291,8 @@ function openDetail(id){
     (locked&&r.salary>0?'<div class="actions"><button class="btn '+(paid?'':'pri')+'" data-pa="paid" data-id="'+esc(id)+'">'+(paid?'اتدفع ✓ (دوس للإلغاء)':'تم دفع المرتب')+'</button></div>':'')+
     '<div class="actions"><button class="btn" data-act="close">إغلاق</button></div></div>','wide');
 }
-async function addItem(o){
-  const t=T(),S=t.S;const id=t.uid('pi');
+async function addItem(o,key){
+  const t=T(),S=t.S;const id=key||t.uid('pi');
   const doc=Object.assign({ts:Date.now(),by:(S.fbUser&&S.fbUser.email)||''},o);
   return t.wr(()=>S.db.doc('payitems/'+id).set(doc));
 }
@@ -422,15 +423,15 @@ document.addEventListener('click',async e=>{
     case 'det':openDetail(el.dataset.id);break;
     case 'add':form(el.dataset.t,P.openId||P.lastId);break;
     case 'formback':{const id=P.form&&P.form.staffId;P.form=null;if(id)openDetail(id);else closeModal()}break;
-    case 'formsave':await saveForm();break;
+    case 'formsave':if(P.formBusy)break;P.formBusy=true;try{await saveForm()}finally{P.formBusy=false}break;
     case 'salsave':await salSave(($('#ps-from')||{}).value||'');break;
     case 'salfix':await salSave(null);break;
     case 'day':{
       const id=P.openId,d=el.dataset.d,ty=el.dataset.t;
       if(ty==='cover'){coverForm(id,d);break}
-      if(ty==='unot'){const it=P.items.find(i=>i.staffId===id&&i.type==='ot'&&i.date===d);if(it)await wr(()=>S.db.doc('payitems/'+it.id).delete());break}
+      if(ty==='unot'){const its=P.items.filter(i=>i.staffId===id&&i.type==='ot'&&i.date===d);if(its.length)await wr(()=>{const b=S.db.batch();its.forEach(i=>b.delete(S.db.doc('payitems/'+i.id)));return b.commit()});break}
       const doc={staffId:id,month:d.slice(0,7),type:ty,date:d};if(ty==='ot')doc.mins=Number(el.dataset.m)||0;
-      await addItem(doc);break;
+      await addItem(doc,ty==='ot'?'ot_'+id+'_'+d:null);break;   // اعتماد نفس اليوم مرتين = بند واحد
     }
     case 'otall':{
       if(P.otBusy)break;
@@ -438,7 +439,7 @@ document.addEventListener('click',async e=>{
       const ds=r.days.filter(d=>d.ot&&!d.otOk&&!ex.has(d.k));
       /* منع الضغط المزدوج: الزرار بيقفل ويقول جاري الاعتماد لحد ما كل الأيام تتسجل */
       P.otBusy=true;if(el){el.disabled=true;el.textContent='جاري الاعتماد...'}
-      try{for(const d of ds){await addItem({staffId:P.openId,month:d.k.slice(0,7),type:'ot',date:d.k,mins:d.ot})}}
+      try{for(const d of ds){await addItem({staffId:P.openId,month:d.k.slice(0,7),type:'ot',date:d.k,mins:d.ot},'ot_'+P.openId+'_'+d.k)}}
       finally{P.otBusy=false}
       toast('اتعمد الإضافي لـ '+ds.length+' أيام');
     }break;
