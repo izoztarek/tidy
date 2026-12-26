@@ -338,3 +338,36 @@ describe('تنبيه المرتب البعيد عن القديم', () => {
   test('الحد: الضعف أو النص', () => { assert.equal(salFar(9000, 18000), 'أكبر من القديم مرتين'); assert.equal(salFar(9000, 4500), 'أصغر من القديم مرتين'); });
   test('زيادة عادية، أو من غير قديم: مفيش تنبيه', () => { ['9500', '12000', '17900', '4600'].forEach((v) => assert.equal(salFar(9000, Number(v)), '')); assert.equal(salFar(0, 9000), ''); });
 });
+
+// T-57: ملخص الموظف (pub) بيتقري من التابلت. مفيش فيه رقم يتحسب منه أجر اليوم
+describe('T-57 ملخص الموظف', () => {
+  const { pubRow } = win.ThrillsPay._t;
+  const leave = (to, permOk) => [R(D(3), at(D(3), 9), at(D(3), 14), { earlyLeave: { to, rem: 240, perm: true }, permOk })];
+  const nums = (o) => JSON.stringify(o).match(/-?\d+(\.\d+)?/g).map(Number);
+  test('استئذان مرفوض بجزاء يوم + جزاء يدوي 50 على 9,000: الملخص 50 بس، والكشف 350', () => {
+    const r = run({ 3: leave('المدير', 'no') }, [{ type: 'penalty', amount: 50, note: 'كسر كوباية', date: D(4) }], {}, { permRejDays: 1 });
+    assert.equal(Math.abs(r.pen) / 100, 350);   // 300 + 50 بالإيد
+    const p = pubRow(r, M, 5);
+    assert.equal(p.penalty, 50); assert.equal(p.permPen, 1); assert.equal(p.lines.length, 1); assert.equal(p.lines[0].c, -5000);
+    for (const x of [300, 350, 30000, 35000, 9000, 900000, 33.33, 3333]) assert.ok(!nums(p).includes(x) && !nums(p).includes(-x), 'فيه ' + x);
+  });
+  test('كل الخصومات والزيادات اللي بتتحسب من المرتب: مفيش مبلغ منها في الملخص', () => {
+    const o = { 3: leave('المدير', 'no'), 5: [], 7: [R(D(7), at(D(7), 11), at(D(7), 18))], 8: [R(D(8), at(D(8), 9), at(D(8), 21))], 9: [R(D(9), at(D(9), 9), null)], 10: [R(D(10), at(D(10), 9), null)] };
+    const r = run(o, [{ type: 'ot', mins: 180, date: D(8) }, { type: 'bonus', amount: 120, note: 'شطارة', date: D(8) }, { type: 'penalty', amount: 50, date: D(4) }, { type: 'advance', amount: 777 }],
+      {}, { permRejDays: 2, permExtraDays: 1, permFree: 0, forgotFree: 0, forgotDays: 1 });
+    const sal = r.lines.filter((l) => !['bonus', 'penalty', 'advance'].includes(l.k)); assert.ok(sal.length >= 5, 'السطور: ' + sal.map((l) => l.k));
+    const p = pubRow(r, M, 0), all = nums(p), tot = Math.abs(r.pen) / 100;
+    assert.equal(p.bonus, 120); assert.equal(p.penalty, 50); assert.ok(!all.includes(tot) && !all.includes(tot - 50));
+    for (const l of sal) assert.ok(!all.includes(Math.abs(l.c)) && !all.includes(l.c) && !all.includes(Math.abs(l.c) / 100), l.k + ' ' + l.c);
+    assert.ok(!all.includes(r.net / 100) && !all.includes(777));
+  });
+  test('نفس الملخص لأي مرتب: 9,000 و20,000', () => {
+    const mk = (salary) => { const recs = [R(D(3), at(D(3), 10), at(D(3), 14), { earlyLeave: { to: 'المدير', rem: 240, perm: true }, permOk: 'no' })];
+      return pubRow(compute(st, { salary }, recs, [{ staffId: 'a', month: M, type: 'penalty', amount: 50, date: D(4) }], Object.assign({}, DEF, { permRejDays: 1 }), M, envOf()), M, 5); };
+    const a = mk(9000), b = mk(20000); delete a.upd; delete b.upd; assert.deepEqual(a, b);
+  });
+  test('من غير جزاء استئذان: نفس أرقام المكافآت والجزاءات القديمة', () => {
+    const p = pubRow(run({}, [{ type: 'penalty', amount: 50, date: D(4) }, { type: 'penalty', amount: 25, date: D(5) }, { type: 'bonus', amount: 100, date: D(4) }]), M, 5);
+    assert.equal(p.penalty, 75); assert.equal(p.bonus, 100); assert.equal(p.permPen, 0); assert.equal(p.present, 26);
+  });
+});

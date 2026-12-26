@@ -102,7 +102,8 @@ function recDraw(){
   const lrow=l=>'<div class="item" style="padding:8px 0"><span>'+esc(String(l.label||'').replace(/^(مكافأة|جزاء)( - )?/,'')||(l.k==='bonus'?'مكافأة':'جزاء'))+'</span><b class="num" style="margin-inline-start:auto;color:var('+(l.k==='bonus'?'--ok':'--bad')+')">'+(l.k==='bonus'?'+':'−')+nf(Math.abs(l.c)/100)+' ج</b></div>';
   const bon=pm?(pm.lines||[]).filter(l=>l.k==='bonus'):[],pen=pm?(pm.lines||[]).filter(l=>l.k==='penalty'):[];
   const mgr='<h3>مكافآت ('+nf(pm?pm.bonus||0:0)+' ج)</h3>'+(bon.length?'<div class="list">'+bon.map(lrow).join('')+'</div>':'<small class="muted">مفيش.</small>')+
-    '<h3>جزاءات ('+nf(pm?pm.penalty||0:0)+' ج)</h3>'+(pen.length?'<div class="list">'+pen.map(lrow).join('')+'</div>':'<small class="muted">مفيش.</small>');
+    '<h3>جزاءات ('+nf(pm?pm.penalty||0:0)+' ج)</h3>'+(pen.length?'<div class="list">'+pen.map(lrow).join('')+'</div>':'<small class="muted">مفيش.</small>')+
+    (pm&&pm.permPen?'<small class="muted">وعليك جزاء استئذان. اسأل المدير عن المبلغ.</small>':'');
   const lv=MS.lv&&MS.lv.length?'<h3>طلبات الإجازة</h3><div class="list">'+MS.lv.map(r=>'<div class="item" style="padding:8px 0"><b>'+esc(fmtDate(r.date))+'</b><small class="muted">'+esc(r.kind||'')+'</small><span class="pill '+(LS[r.status]||LS.pending)[1]+'" style="margin-inline-start:auto">'+(LS[r.status]||LS.pending)[0]+'</span></div>').join('')+'</div>':'';
   openModal('<h2>سجلي · '+esc(st.name)+'</h2>'+(best?'<div class="best"><span class="star">★</span><div><b>مبروك! إنت الموظف المثالي</b></div></div>':'')+chips+lv+body+mgr+
     '<div class="actions"><button class="btn" data-act="close">قفل</button></div>','wide');
@@ -325,6 +326,7 @@ async function creditGo(){
   const t=T(),{S,wr,toast,uid}=t,w=state.cr;if(!w||w.busy)return;
   const err=m=>{const e=document.getElementById('cr-err');if(e)e.textContent=m};
   const item=((document.getElementById('cr-i')||{}).value||'').trim().slice(0,60),amt=Math.round(parseFloat((document.getElementById('cr-a')||{}).value)*100)/100;
+  if(S.isAdmin&&!t.seePay())return err('الأجل بيتسجّل من تابلت المحل.');   // T-56: حساب المدير اللي مرتباته مقفولة
   if(!item)return err('اكتب اللي خدته');
   if(!(amt>0))return err('اكتب المبلغ');
   if(amt>2000)return err('المبلغ كبير. كلّم المدير');

@@ -359,7 +359,8 @@ service cloud.firestore {
       // الأجل: الموظف بيسجّل حاجة اشتراها من المحل (اسم + مبلغ) بعد ما يكتب رقمه السري، وبتتخصم من مرتبه تلقائي. المدير بس هو اللي يعدّل أو يشيل
       match /credits/{id} {
         allow read: if payOn() || isDevice();
-        allow create: if isAdmin() || dev() && (
+        // T-56: الأجل بيتخصم من المرتب، فالمدير اللي مفتاحه مقفول مايكتبهوش. الموظف بيسجّله من التابلت
+        allow create: if money() || dev() && (
           request.resource.data.keys().hasOnly(['staffId','staffName','item','amount','date','month','status','by','ts'])
           && request.resource.data.staffId is string && request.resource.data.by == request.resource.data.staffId
           && exists(/databases/$(database)/documents/tenants/$(tid)/staff/$(request.resource.data.staffId))

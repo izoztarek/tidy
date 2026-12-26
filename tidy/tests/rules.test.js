@@ -833,6 +833,12 @@ describe('15) T-06: المالك والمدير المدعو', () => {
     await no(d.doc(T + 'pub/sA').set({ bonus: 0 })); await ok(d.doc(T + 'pub/_best').set({ staffId: 'sA' }));
     await no(d.doc(T + 'acfg/main').set({ sales: {} }, { merge: true }));
   });
+  test('T-56: المدير المقفول مايكتبش أجل. المفتوح والقديم والمالك والتابلت زي ما هم', async () => {
+    const c = (u, x) => user(u).collection(T + 'credits').add({ staffId: 'sA', staffName: 'x', item: 'قهوة', amount: 50, date: '2026-12-26', month: '2026-12', status: 'open', by: 'sA', ts: TS(), ...x });
+    await no(c('mgrOff')); await no(c('mgrOff', { amount: 9000000 })); await no(c('mgrOff', { by: 'mgrOff' })); await no(user('mgrOff').doc(T + 'credits/c1').set({ amount: 0 }));
+    for (const u of ['mgrOn', 'mgrA', 'ownerA']) await ok(c(u));
+    await ok(devA().collection(T + 'credits').add(cr())); await no(devA().collection(T + 'credits').add(cr({ amount: 5000 })));
+  });
   for (const u of ['mgrOn', 'mgrA']) test('مفتاح مفتوح (' + (u === 'mgrA' ? 'مدير قديم من غير خانة' : 'pay: true') + '): يشوف ويسجّل ويقفل، ومايغيّرش مرتب ومايفتحش شهر', async () => {
     const d = user(u);
     for (const c of ['pay', 'paymonths', 'payitems', 'credits', 'pub']) await ok(d.collection(T + c).get());

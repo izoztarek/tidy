@@ -605,15 +605,18 @@ async function ready2(){
   return ready();
 }
 /* ملخص الموظف (من غير مرتبات ولا خصم تأخير بالجنيه) بيتنشر في pub/{id} */
+/* T-57: ملخص الموظف بيتقري من التابلت، فمفيهوش أي رقم محسوب من المرتب. المكافآت والجزاءات اللي المدير كتبها بإيده بس، وجزاء الاستئذان عدد من غير مبلغ */
+function pubRow(r,month,ff){
+  const L=(r.lines||[]).filter(l=>l.k==='bonus'||l.k==='penalty'),sum=k=>L.reduce((a,l)=>a+(l.k===k?Math.abs(l.c):0),0)/100,c=r.cnt||{};
+  return {name:r.name,month,ff,late:c.late||0,absent:c.absent||0,leave:c.leave||0,forgot:c.forgot||0,present:(r.days||[]).filter(d=>d.status==='present').length,
+    bonus:sum('bonus'),penalty:sum('penalty'),permPen:(r.lines||[]).filter(l=>l.k==='perm').length,lines:L.map(l=>({k:l.k,label:String(l.label||'').slice(0,120),c:l.c,date:l.date||null})),upd:Date.now()};
+}
 async function publish(){
   const t=T(),S=t.S;if(!t.seePay()||!(await ready2()))return false;
   await loadRecs();for(let i=0;i<50&&P.recsFor!==P.month;i++)await sleepP(150);
   const rs=rows().filter(r=>!r.snap||r.lines);const b=S.db.batch();
-  rs.forEach(r=>{
-    const lines=(r.lines||[]).filter(l=>l.k==='bonus'||l.k==='penalty').map(l=>({k:l.k,label:String(l.label||'').slice(0,120),c:l.c,date:l.date||null}));
-    b.set(S.db.doc('pub/'+r.id),{name:r.name,month:P.month,ff:P.cfg.forgotFree,late:(r.cnt&&r.cnt.late)||0,absent:(r.cnt&&r.cnt.absent)||0,leave:(r.cnt&&r.cnt.leave)||0,forgot:(r.cnt&&r.cnt.forgot)||0,
-      present:(r.days||[]).filter(d=>d.status==='present').length,bonus:(r.bonus||0)/100,penalty:Math.abs(r.pen||0)/100,lines,upd:Date.now()});
-  });
+  rs.forEach(r=>b.set(S.db.doc('pub/'+r.id),pubRow(r,P.month,P.cfg.forgotFree)));
+  Object.keys(S.pub||{}).forEach(id=>{if(id[0]!=='_'&&S.pub[id].permPen==null&&!rs.some(r=>r.id===id))b.delete(S.db.doc('pub/'+id))});   // ملخص قديم لموظف مش في الكشف: فيه الإجمالي القديم
   return t.wr(()=>b.commit());
 }
 function suggest(){
@@ -628,5 +631,5 @@ function monthRows(month,recs,fresh){
   const e=env();return staffFor(recs,month).map(s=>compute(s,P.pay[s.id],recs,P.items,P.cfg,month,e));
 }
 let lastPub=0;function autoPub(){if(Date.now()-lastPub<180000)return;lastPub=Date.now();publish().catch(()=>{})}
-window.ThrillsPay={payWrite,openId:()=>P.openId,hero(){if(!ready()||!P.month||!T().seePay())return null;const sn=P.months[P.month],lk=!!(sn&&sn.locked);if(!lk&&(P.recsFor!==P.month||!P.recs))return null;return {month:P.month,rows:rows(),paid:(sn&&sn.paid)||{},due:shiftM(P.month,1)+'-'+pad(P.cfg.payDay)}},autoPub,ensure:ready2,monthRows,ready,publish,suggest,month:()=>P.month,items:()=>P.items,defMonth:()=>defMonth(),shiftM,payCfg:()=>P.cfg,addItem,payable,split,owed,salaryCost,isLocked,tab(name){return name==='payset'?tabSet():tabPayroll()},clear,absentCut:(id,salary)=>ready()?absentCut(id?wasOf(P.pay[id]):salary,P.cfg):0,_t:{salFar,monthLeft,absentCut,compute,DEF,c100,salAt,nextPay,salEdit,payable,split}};
+window.ThrillsPay={payWrite,openId:()=>P.openId,hero(){if(!ready()||!P.month||!T().seePay())return null;const sn=P.months[P.month],lk=!!(sn&&sn.locked);if(!lk&&(P.recsFor!==P.month||!P.recs))return null;return {month:P.month,rows:rows(),paid:(sn&&sn.paid)||{},due:shiftM(P.month,1)+'-'+pad(P.cfg.payDay)}},autoPub,ensure:ready2,monthRows,ready,publish,suggest,month:()=>P.month,items:()=>P.items,defMonth:()=>defMonth(),shiftM,payCfg:()=>P.cfg,addItem,payable,split,owed,salaryCost,isLocked,tab(name){return name==='payset'?tabSet():tabPayroll()},clear,absentCut:(id,salary)=>ready()?absentCut(id?wasOf(P.pay[id]):salary,P.cfg):0,_t:{pubRow,salFar,monthLeft,absentCut,compute,DEF,c100,salAt,nextPay,salEdit,payable,split}};
 })();
