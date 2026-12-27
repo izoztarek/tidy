@@ -34,7 +34,7 @@ var METHODS=['InstaPay','نقدي','تحويل بنكي','كارت أونلاي�
 var fb=window.firebase,cfg=window.TIDY_FIREBASE;
 fb.initializeApp(cfg);
 var auth=fb.auth(),db=fb.firestore();
-var S={user:null,isAdmin:null,tab:'home',tenants:[],leads:[],reqs:[],lf:'all',tf:'all',modal:null,subs:[]};
+var S={user:null,isAdmin:null,tab:'home',tenants:[],leads:[],reqs:[],testers:[],lf:'all',tf:'all',modal:null,subs:[]};
 var $app=document.getElementById('app');
 
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -45,7 +45,8 @@ function toMs(v){if(!v)return null;var t=new Date(v+'T23:59:59').getTime();retur
 function tsMs(t){return t&&t.toMillis?t.toMillis():(typeof t==='number'?t:0)}
 function tEnd(t){return t.trialEnds?tsMs(t.trialEnds):(t.trialStart?tsMs(t.trialStart)+TRIAL_DAYS*DAY:0)}
 function wa(phone,text){var d=String(phone||'').replace(/\D/g,'');if(d.indexOf('0020')===0)d=d.slice(2);else if(d.charAt(0)==='0')d='2'+d;else if(d.length===10&&d.charAt(0)==='1')d='20'+d;return 'https://wa.me/'+d+(text?'?text='+encodeURIComponent(text):'')}
-function slug(name){var b=String(name||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,18);var r=Math.random().toString(36).slice(2,8);return (b.length>=2?b+'-':'t-')+r}
+/* معرّف المحل: حروف وأرقام بس و10 على الأقل، لأن run/tenant.js بيرفض أي شكل تاني وبيرجّع الصفحة لـ app من غير نهاية */
+function slug(name){var b=String(name||'').toLowerCase().replace(/[^a-z0-9]+/g,'').slice(0,12),c='abcdefghijklmnopqrstuvwxyz0123456789',a=new Uint32Array(14);(window.crypto||window.msCrypto).getRandomValues(a);for(var i=0;i<14;i++)b+=c.charAt(a[i]%36);return b}
 function genPass(){var c='abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789',a=new Uint32Array(12),o='';(window.crypto||window.msCrypto).getRandomValues(a);for(var i=0;i<12;i++)o+=c.charAt(a[i]%c.length);return o}
 function toast(m){var t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(function(){t.remove()},2600)}
 function copy(t){try{return navigator.clipboard.writeText(t).then(function(){toast('اتنسخ')},function(){toast('انسخ يدويًا')})}catch(e){toast('انسخ يدويًا')}}
@@ -67,6 +68,9 @@ function listen(){
   },function(){}));
   S.subs.push(db.collection('payReqs').onSnapshot(function(q){
     S.reqs=q.docs.map(function(d){var x=d.data();x.id=d.id;return x}).sort(function(a,b){return tsMs(b.createdAt)-tsMs(a.createdAt)});render();
+  },function(){}));
+  S.subs.push(db.collection('testers').onSnapshot(function(q){
+    S.testers=q.docs.map(function(d){var x=d.data({serverTimestamps:'estimate'});return {id:d.id,days:x.days,end:tsMs(x.createdAt)+x.days*DAY}}).sort(function(a,b){return b.end-a.end});render();
   },function(){}));
   S.subs.push(db.collection('leads').onSnapshot(function(q){
     S.leads=q.docs.map(function(d){var x=d.data();x.id=d.id;return x}).sort(function(a,b){return tsMs(b.createdAt)-tsMs(a.createdAt)});render();
@@ -126,9 +130,9 @@ function mainView(){
   var k=counts();
   var p='<div id="page">';
   p+='<div class="tabs">'+
-   tab('home','نظرة عامة')+tab('tenants','العملاء <b>'+S.tenants.length+'</b>')+tab('leads','الطلبات'+(k.nl?' <b>'+k.nl+'</b>':''))+tab('pays','الدفعات'+(k.np?' <b>'+k.np+'</b>':''))+
+   tab('home','نظرة عامة')+tab('tenants','العملاء <b>'+S.tenants.length+'</b>')+tab('leads','الطلبات'+(k.nl?' <b>'+k.nl+'</b>':''))+tab('pays','الدفعات'+(k.np?' <b>'+k.np+'</b>':''))+tab('testers','إيميلات التجربة')+
    '<span class="sp"></span><button class="btn dark" data-a="newT">+ عميل جديد</button></div>';
-  if(S.tab==='home')p+=homeView(k);else if(S.tab==='tenants')p+=tenantsView();else if(S.tab==='pays')p+=paysView();else p+=leadsView();
+  if(S.tab==='home')p+=homeView(k);else if(S.tab==='tenants')p+=tenantsView();else if(S.tab==='pays')p+=paysView();else if(S.tab==='testers')p+=testersView();else p+=leadsView();
   p+='</div>';
   return '<div class="w"><div class="bar">'+LOGO+'<span class="who">إدارة الشركة · '+esc(S.user.email)+'</span><span class="sp"></span><a class="btn s" href="../ceo/">لوحة المدير التنفيذي</a><button class="btn s" data-a="logout">خروج</button></div>'+p+'</div>';
 }
@@ -147,6 +151,19 @@ function homeView(k){
   return h;
 }
 function tname(id){var t=byId(id);return t?t.name:id}
+/* قفل التسجيل: الإيميلات اللي السيرفر بيسمحلها تعمل محل من الرابط الخاص */
+var OPEN_URL=APP_URL+'?open=1';
+function testersView(){
+  return '<div class="note">التسجيل مقفول. الإيميل اللي هنا بس يقدر يعمل محل، من الرابط الخاص، لحد ما مدته تخلص. الرابط لوحده مابيفتحش حاجة.</div>'+
+   '<div class="row2"><button class="btn y" data-a="tnew">+ إيميل تجربة</button><button class="btn" data-a="topen">نسخ الرابط الخاص</button></div>'+
+   (S.testers.length?'<div class="list" style="margin-top:16px">'+S.testers.map(function(t){var d=dl(t.end),on=t.end>now();return '<div class="card"><div class="top"><h3 dir="ltr">'+esc(t.id)+'</h3><span class="chip st-'+(on?'active':'suspended')+'">'+(on?'باقي '+d+' يوم':'خلصت')+'</span></div><div class="acts"><button class="btn s r" data-a="tdel" data-id="'+esc(t.id)+'">شيل</button></div></div>'}).join('')+'</div>':'<div class="empty">مفيش إيميلات. محدش يقدر يعمل محل دلوقتي غيرك من "+ عميل جديد".</div>');
+}
+function addTester(em,days){
+  em=em.trim().toLowerCase();days=Number(days);
+  if(!/^[^\/@\s]+@[^\/\s]+\.[^\/\s]+$/.test(em))return merr('الإيميل غلط');
+  if(!(days>=1&&days<=30)||days%1)return merr('المدة من 1 لـ 30 يوم');
+  db.doc('testers/'+em).set({days:days,createdAt:fb.firestore.FieldValue.serverTimestamp()}).then(function(){closeM();toast('اتضاف '+em)}).catch(function(e){merr('فشل الحفظ: '+(e&&e.message||e))});
+}
 function paysView(){
   var l=S.reqs;
   return l.length?'<div class="list">'+l.map(rcard).join('')+'</div>':'<div class="empty">مفيش طلبات دفع لسه. لما عميل يضغط "أكدت التحويل" هتظهر هنا.</div>';
@@ -193,17 +210,19 @@ function leadsView(){
   h+=l.length?'<div class="list">'+l.map(lcard).join('')+'</div>':'<div class="empty">مفيش طلبات في الفلتر ده.</div>';
   return h;
 }
+function isWait(l){return l.kind==='trial'&&l.message==='قايمة الانتظار'}
 function lcard(l){
   var st=l.status||'new';
-  return '<div class="card"><div class="top"><h3>'+esc(l.shop||l.name)+'</h3>'+(l.kind==='message'?'<span class="chip">رسالة</span>':'<span class="chip">'+esc(l.plan||'تجربة')+'</span>')+'<span class="chip st-'+esc(st)+'">'+esc(LST[st]||st)+'</span></div>'+
+  return '<div class="card"><div class="top"><h3>'+esc(l.shop||l.name)+'</h3>'+(l.kind==='message'?'<span class="chip">رسالة</span>':'<span class="chip">'+esc(isWait(l)?l.message:l.plan||'تجربة')+'</span>')+'<span class="chip st-'+esc(st)+'">'+esc(LST[st]||st)+'</span></div>'+
    '<div class="meta"><span>'+esc(l.name)+'</span><span dir="ltr">'+esc(l.phone)+'</span>'+(l.email?'<span dir="ltr">'+esc(l.email)+'</span>':'')+(l.type?'<span>'+esc(l.type)+'</span>':'')+(l.branches?'<span>'+esc(l.branches)+' فرع</span>':'')+(l.staff?'<span>'+esc(l.staff)+' موظف</span>':'')+(l.pay?'<span>الدفع: '+esc(l.pay)+'</span>':'')+'<span>'+esc(fdate(tsMs(l.createdAt)))+'</span></div>'+
-   (l.message?'<div class="note">'+esc(l.message)+'</div>':'')+
+   (l.message&&!isWait(l)?'<div class="note">'+esc(l.message)+'</div>':'')+
    '<div class="acts"><a class="btn s g" target="_blank" rel="noopener" href="'+esc(wa(l.phone,leadMsg(l)))+'" data-a="lwa" data-id="'+esc(l.id)+'">واتساب</a>'+
    (l.tid?'<span class="chip st-active">اتحوّل لعميل</span>':'<button class="btn s y" data-a="conv" data-id="'+esc(l.id)+'">تحويل لعميل (تجربة)</button>')+
    LFL.slice(1).filter(function(s){return s!==st&&s!=='trial'&&s!=='paid'}).map(function(s){return '<button class="btn s" data-a="lst" data-id="'+esc(l.id)+'" data-v="'+s+'">'+LST[s]+'</button>'}).join('')+
    '<button class="btn s r" data-a="ldel" data-id="'+esc(l.id)+'">حذف</button></div></div>';
 }
 function leadMsg(l){
+  if(isWait(l))return 'أهلاً '+l.name+'، معاك فريق Tidy. وصلنا رقمك، وهنكلمك أول ما نفتح التسجيل.';
   if(l.kind==='message')return 'أهلاً '+l.name+' 👋 معاك فريق Tidy، وصلتنا رسالتك وهرد عليك دلوقتي.';
   return 'أهلاً '+l.name+' 👋 معاك فريق Tidy. وصلنا طلبك لتجربة '+TRIAL_DAYS+' يوم'+(l.shop?' لـ "'+l.shop+'"':'')+'. محتاج أتأكد من كام معلومة سريعة وأجهز لك الحساب.';
 }
@@ -215,6 +234,7 @@ function planOpts(sel){return Object.keys(PLANS).map(function(p){return '<option
 function fld(l,id,v,ex){return '<div class="fld"><label for="'+id+'">'+l+'</label><input id="'+id+'" value="'+esc(v||'')+'" '+(ex||'')+'></div>'}
 function modalView(){
   var m=S.modal;if(!m)return '';
+  if(m.type==='tester')return mshell('إيميل تجربة','<form id="tsf">'+fld('الإيميل','ts_em','','type="email" dir="ltr" autocomplete="off" required')+fld('المدة بالأيام (لحد 30)','ts_d','7','type="number" min="1" max="30" dir="ltr" required')+'<div class="err" id="merr"></div><div class="row2"><button class="btn dark" type="submit">إضافة</button><button class="btn" type="button" data-a="mclose">إلغاء</button></div></form>');
   if(m.type==='new'){
     var p=m.prefill||{};
     return mshell('عميل جديد','<form id="nf">'+
@@ -343,6 +363,7 @@ document.addEventListener('submit',function(e){
     auth.signInWithEmailAndPassword(document.getElementById('em').value.trim(),document.getElementById('pw').value).catch(function(x){er.textContent=(x&&(x.code==='auth/invalid-credential'||x.code==='auth/wrong-password'||x.code==='auth/user-not-found'))?'الإيميل أو كلمة السر غلط':'مشكلة في الدخول: '+(x&&x.code||x)})}
   else if(f.id==='nf'){e.preventDefault();newTenant({name:v('n_name'),owner:v('n_owner'),phone:v('n_phone'),email:v('n_email'),plan:v('n_plan'),days:v('n_days'),notes:v('n_notes'),exist:!!(document.getElementById('n_exist')||{}).checked})}
   else if(f.id==='ef'){e.preventDefault();saveEdit(f.dataset.id,{name:v('e_name'),owner:v('e_owner'),phone:v('e_phone'),plan:v('e_plan'),st:v('e_st'),tr:v('e_tr'),nb:v('e_nb'),notes:v('e_notes')})}
+  else if(f.id==='tsf'){e.preventDefault();addTester(v('ts_em'),v('ts_d'))}
   else if(f.id==='pf'){e.preventDefault();savePay(f.dataset.id,{amt:v('p_amt'),mo:v('p_mo'),m:v('p_m'),n:v('p_n')})}
 });
 function v(id){return document.getElementById(id).value}
@@ -355,6 +376,9 @@ document.addEventListener('click',function(e){
   if(a==='tab'){S.tab=el.dataset.v;render();return}
   if(a==='tf'){S.tf=el.dataset.v;render();return}
   if(a==='lf'){S.lf=el.dataset.v;render();return}
+  if(a==='tnew'){openM({type:'tester'});return}
+  if(a==='topen'){copy(OPEN_URL);return}
+  if(a==='tdel'){if(el.dataset.c==='1'){db.doc('testers/'+id).delete().catch(function(x){toast('فشل: '+(x&&x.message||x))});return}el.dataset.c='1';el.textContent='اضغط تاني للتأكيد';setTimeout(function(){el.dataset.c='';el.textContent='شيل'},3000);return}
   if(a==='newT'){openM({type:'new'});return}
   if(a==='mclose'){closeM();return}
   if(a==='copycred'){copy(document.getElementById('credbox').textContent);return}

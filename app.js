@@ -35,70 +35,25 @@ function saveLead(data){
   });
 }
 
-/* ===== صفحة الطلب ===== */
-var of=$('#of');
-if(of){
-  var st={step:1,plan:'Pro',price:'599',pay:'انستاباي',sending:false};
-  var steps=$$('.st',of),dots=$$('#steps .stp');
-  function show(n){
-    st.step=n;
-    steps.forEach(function(s){s.hidden=Number(s.dataset.step)!==n});
-    dots.forEach(function(d,i){d.classList.toggle('on',i+1<=n);d.classList.toggle('done',i+1<n)});
-    if(n>1){var h=steps[n-1].querySelector('h2');if(h){h.setAttribute('tabindex','-1');h.focus()}}
-    if(n===4)buildMsg();
-  }
-  $$('[data-plan]',of).forEach(function(b){b.addEventListener('click',function(){
-    st.plan=b.dataset.plan;st.price=b.dataset.price;
-    $$('[data-plan]',of).forEach(function(x){var on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)});
-    $('#sp').textContent=st.plan;$('#spr').textContent=st.price;
-  })});
-  $$('[data-pay]',of).forEach(function(b){b.addEventListener('click',function(){st.pay=b.dataset.pay})});
-  function err(id,t){var e=$(id);e.textContent=t;e.hidden=!t}
-  function next(){
-    if(st.step===2){
-      var shop=$('#shop').value.trim(),nm=$('#nm').value.trim(),ph=$('#ph').value.trim(),ml=$('#ml').value.trim();
-      if(!shop||!nm){err('#e2','اكتب اسم المحل واسمك.');return}
-      if(!validPhone(ph)){err('#e2','رقم الواتساب لازم يكون رقم موبايل مصري صحيح.');return}
-      if(ml&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ml)){err('#e2','الإيميل مش مكتوب صح.');return}
-      err('#e2','');
-    }
-    if(st.step===3){
-      if(!$('#agree').checked){err('#e3','لازم توافق على الشروط وسياسة الخصوصية.');return}
-      err('#e3','');
-    }
-    show(Math.min(4,st.step+1));
-  }
-  $$('[data-next]',of).forEach(function(b){b.addEventListener('click',next)});
-  $$('[data-back]',of).forEach(function(b){b.addEventListener('click',function(){show(Math.max(1,st.step-1))})});
-  function payload(){
-    return {kind:'trial',shop:$('#shop').value.trim().slice(0,80),type:$('#type').value,
-      branches:Number($('#br').value)||1,staff:Number($('#em').value)||0,
-      name:$('#nm').value.trim().slice(0,80),phone:normPhone($('#ph').value),email:$('#ml').value.trim().slice(0,120),
-      plan:st.plan,pay:st.pay};
-  }
-  function textOf(p){
-    var l=['السلام عليكم، عايز أبدأ تجربة Tidy 14 يوم.','','المحل: '+p.shop+' ('+p.type+')','الفروع: '+p.branches+' | الموظفين تقريبًا: '+(p.staff||'-'),'الاسم: '+p.name,'الواتساب: '+p.phone];
-    if(p.email)l.push('الإيميل: '+p.email);
-    l.push('','الباقة: '+p.plan+' ('+st.price+' ج.م / شهر بعد التجربة)','الدفع بعد التجربة: '+p.pay);
-    return l.join('\n');
-  }
-  function buildMsg(){$('#msg').textContent=textOf(payload());$('#e4').hidden=true}
-  $('#send').addEventListener('click',function(){
-    if(st.sending)return;
-    if($('#hp').value){return}
-    var p=payload(),btn=$('#send');
-    st.sending=true;btn.disabled=true;btn.textContent='بيتبعت...';
-    saveLead(p).then(function(){
-      $('#s4a').hidden=true;$('#s4c').hidden=true;$('#s4b').hidden=false;
-      $('#okp').textContent=p.phone;$('#wa').href=wa(textOf(p));
-      $('#okh').focus();
-    }).catch(function(e){
-      btn.disabled=false;btn.textContent='ابعت الطلب';
-      if(e&&e.message==='rate'){err('#e4','استنى شوية قبل ما تبعت طلب تاني.');return}
-      $('#s4c').hidden=false;$('#wa2').href=wa(textOf(p));
-    }).then(function(){st.sending=false});
+/* ===== قايمة الانتظار (order.html): التسجيل مقفول، بنحفظ الاسم والرقم في leads ===== */
+var wf=$('#wf');
+if(wf){
+  var sending=false;
+  var werr=function(t){var e=$('#we');e.textContent=t;e.hidden=!t};
+  wf.addEventListener('submit',function(e){
+    e.preventDefault();if(sending||$('#whp').value)return;
+    var n=$('#wn').value.trim(),p=$('#wp').value.trim(),s=$('#ws').value.trim(),b=$('#wgo'),t=b.textContent;
+    if(n.length<2)return werr('اكتب اسمك.');
+    if(!validPhone(p))return werr('رقم الموبايل لازم يكون مصري (01xxxxxxxxx).');
+    werr('');sending=true;b.disabled=true;b.textContent='بيتبعت...';
+    var d={kind:'trial',name:n.slice(0,80),phone:normPhone(p),type:$('#wt').value,message:'قايمة الانتظار'};if(s)d.shop=s.slice(0,80);
+    Promise.race([saveLead(d),new Promise(function(_,r){setTimeout(function(){r(new Error('slow'))},12000)})]).then(function(){
+      $('#wfa').hidden=true;$('#wfb').hidden=false;$('#wok').focus();
+    }).catch(function(x){
+      sending=false;b.disabled=false;b.textContent=t;
+      werr(x&&x.message==='rate'?'استنى شوية قبل ما تبعت تاني.':'مقدرناش نبعت رقمك. اتأكد من النت وجرّب تاني، أو كلّمنا على واتساب '+CONFIG.display+'.');
+    });
   });
-  of.addEventListener('submit',function(e){e.preventDefault()});
 }
 
 /* ===== صفحة التواصل ===== */

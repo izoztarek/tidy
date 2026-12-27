@@ -202,16 +202,34 @@ function sub(){
   P.unsubs.push(S.db.doc('paycfg/main').onSnapshot(s=>{P.cfg=Object.assign({},DEF,s.exists?s.data():{});P.ok.c=true;refresh()},()=>{P.ok.c=true;fail();refresh()}));
 }
 function clear(){
-  P.unsubs.forEach(f=>{try{f()}catch(e){}});P.unsubs=[];P.uid=null;P.pay={};P.items=[];P.raw=[];P.cr=[];P.months={};P.recs=null;P.recsFor='';P.cfg=Object.assign({},DEF);P.openId=null;P.month='';
+  P.unsubs.forEach(f=>{try{f()}catch(e){}});P.unsubs=[];P.uid=null;P.pay={};P.items=[];P.raw=[];P.cr=[];P.months={};stopRecs();P.cfg=Object.assign({},DEF);P.openId=null;P.month='';
   P.ok={p:false,i:false,m:false,c:false};
 }
 const ready=()=>P.ok.p&&P.ok.i&&P.ok.m&&P.ok.c;
-async function loadRecs(){
-  const {S,mapDocs}=T();if(P.recsFor===P.month&&P.recs)return;
-  if(P.loading)return;P.loading=true;const m=P.month,[a,b]=range(m);
-  try{const q=await S.db.collection('attendance').where('date','>=',a).where('date','<=',b).get();P.recs=mapDocs(q);P.recsFor=m}
-  catch(e){P.recs=[];P.recsFor=m;T().toast('مقدرتش أحمّل الحضور، جرب تاني')}
-  P.loading=false;refresh();
+/* حضور شهر الكشف (T-60): بيتحدّث لوحده طول ما الشهر مفتوح قدام المدير.
+   مابنحسبش غير بعد أول رد من السيرفر: نسخة المتصفح ممكن يكون فيها حضور يومين بس، فالباقي يتحسب غياب.
+   ولو التحميل فشل، P.recs بتفضل null ومفيش رقم بيظهر. */
+const attQ=m=>{const [a,b]=range(m);return T().S.db.collection('attendance').where('date','>=',a).where('date','<=',b)};
+const haveRecs=()=>!!P.recs&&P.recsFor===P.month;
+function stopRecs(){if(P.recUn)try{P.recUn()}catch(e){}clearTimeout(P.recT);P.recUn=null;P.recM='';P.recs=null;P.recsFor='';P.recErr=P.recSlow=false}
+function loadRecs(){
+  const m=P.month;if(P.recM===m)return;
+  stopRecs();P.recM=m;
+  P.recT=setTimeout(()=>{P.recSlow=true;refresh()},8000);
+  P.recUn=attQ(m).onSnapshot({includeMetadataChanges:true},q=>{
+    if(P.recM!==m)return;
+    if(P.recsFor===m){if(!q.docChanges().length)return}
+    else if(q.metadata.fromCache)return;
+    /* بصمة موظف تاني ماتعيدش رسم التفاصيل المفتوحة قدام المدير */
+    const det=()=>P.openId&&P.recs&&ready()?JSON.stringify(rowOf(P.openId)):'',was=det();
+    clearTimeout(P.recT);P.recs=T().mapDocs(q);P.recsFor=m;P.recErr=P.recSlow=false;refresh(!!was&&det()===was);
+  },()=>{if(P.recM!==m)return;clearTimeout(P.recT);P.recs=null;P.recsFor='';P.recErr=true;refresh()});
+}
+/* قراية الحضور من السيرفر نفسه قبل تثبيت الشهر. بترمي خطأ لو مفيش نت أو السيرفر مارَدّش.
+   الطلب لازم يختلف عن attQ (أكبر من يوم 00 بدل من يوم 01، والنتيجة واحدة): لو نفس الطلب مفتوح، المكتبة بترجّع اللي عندها من غير ما تسأل السيرفر */
+async function srvRecs(m){
+  if(navigator.onLine===false)throw new Error('offline');
+  return T().mapDocs(await Promise.race([T().S.db.collection('attendance').where('date','>',m+'-00').where('date','<=',range(m)[1]).get({source:'server'}),new Promise((_,r)=>setTimeout(()=>r(new Error('slow')),12000))]));
 }
 function activeStaff(){
   const {S}=T();return S.staff.filter(s=>s.active!==false||(P.recs||[]).some(r=>r.staffId===s.id)).sort((a,b)=>a.name.localeCompare(b.name,'ar',{numeric:true}));
@@ -230,13 +248,14 @@ function rows(){
   if(snap&&snap.locked&&snap.rows)return snap.rows.map(r=>Object.assign({snap:true},r));
   const e=env();return staffFor(P.recs||[],P.month).map(s=>compute(s,P.pay[s.id],P.recs||[],P.items,P.cfg,P.month,e));
 }
-function refresh(){
+function refresh(sameDet){
   const t=T();if(!t)return;const {S,$}=t;
   if(S.view!=='admin'||!$('#abody'))return;
   if(S.tab==='payroll'){
+    if(P.sure==='lock'&&!P.lockBusy)P.sure=null;   // الأرقام اتغيّرت بعد أول ضغطة: القفل يتأكد من جديد
     const a=document.activeElement;if(a&&a.closest&&a.closest('#abody')&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))return;
     $('#abody').innerHTML=tabPayroll();
-    if(P.openId&&$('#modal .pd'))openDetail(P.openId);
+    if(!sameDet&&P.openId&&$('#modal .pd'))openDetail(P.openId);
   }else if(S.tab==='ledger'){t.adminBody()
   }else if(S.tab==='payset'&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#abody')&&/INPUT|SELECT/.test(document.activeElement.tagName))){
     $('#abody').innerHTML=tabSet();
@@ -254,7 +273,8 @@ function tabPayroll(){
   const head='<h2 style="font-size:1.3rem">مرتبات '+fmtMonth(P.month)+'</h2>'+
     '<div class="ctrl stp-row">'+T().monthStepper(P.month,fmtMonth(P.month),'data-pa="mprev"','data-pa="mnext"','data-pa="mpick"')+'</div><div class="ctrl">'+
     '<span class="pill '+(locked?'ok':'warn')+'">'+(locked?'مقفول':'مفتوح')+'</span><small class="muted">يُصرف '+payDateTxt(P.month)+'</small></div>';
-  if(!locked&&(P.recsFor!==P.month||!P.recs))return head+'<div class="empty">جاري تحميل الحضور...</div>';
+  if(!locked&&P.recErr)return head+'<div class="empty">مقدرتش أحمّل الحضور، فمش هنعرض أرقام ناقصة.<br><button class="btn" data-pa="rload" style="margin-top:12px">جرّب تاني</button></div>';
+  if(!locked&&!haveRecs())return head+'<div class="empty">'+(P.recSlow?'النت مقطوع أو بطيء. الأرقام هتظهر لوحدها أول ما الحضور يتحمّل.':'جاري تحميل الحضور...')+'</div>';
   const rs=rows(),tot=a=>rs.reduce((x,r)=>x+(a(r)||0),0);
   const withSal=rs.filter(r=>r.salary>0);
   const noSal=rs.filter(r=>!(r.salary>0));
@@ -442,7 +462,7 @@ async function salPreview(){
   if(show.length){
     box('<div class="muted">بيحسب...</div>');const st=S.staff.find(s=>s.id===f.id);let L=null;
     try{
-      const q=await Promise.race([S.db.collection('attendance').where('date','>=',mStart(show[0])).where('date','<=',range(show[show.length-1])[1]).get(),new Promise((_,r)=>setTimeout(()=>r(new Error('slow')),8000))]);
+      const q=await Promise.race([S.db.collection('attendance').where('date','>=',mStart(show[0])).where('date','<=',range(show[show.length-1])[1]).get({source:'server'}),new Promise((_,r)=>setTimeout(()=>r(new Error('slow')),8000))]);
       const e=env(),rc=t.mapDocs(q).filter(r=>r.staffId===f.id),nt=(p,m)=>compute(st,p,rc.filter(r=>r.date.slice(0,7)===m),P.items,P.cfg,m,e).net;
       L=show.map(m=>'<div>'+fmtMonth(m)+': الصافي هيتحسب بـ <b class="num">'+money(nt(np,m))+'</b> بدل <b class="num">'+money(nt(old,m))+'</b></div>');
     }catch(e){L=show.map(m=>'<div>'+fmtMonth(m)+' هيتغيّر، ومقدرتش أحسب الرقم. راجع النت واختار تاني.</div>')}
@@ -509,7 +529,8 @@ function csvDetail(){
 document.addEventListener('click',async e=>{
   const el=e.target.closest('[data-pa]');if(!el)return;const t=T();if(!t)return;const {S,$,wr,toast,closeModal}=t;const a=el.dataset.pa;
   const rerender=()=>{if(S.tab==='payroll'&&$('#abody'))$('#abody').innerHTML=tabPayroll()};
-  const setMonth=m=>{P.month=m;P.recs=null;P.recsFor='';P.openId=null;rerender()};
+  const setMonth=m=>{stopRecs();P.month=m;P.openId=null;rerender()};
+  if((a==='lock'||a==='csv'||a==='csvd')&&!haveRecs()&&!isLocked(P.month)){P.sure=null;return toast('استنى لحد ما الحضور يتحمّل')}
   switch(a){
     case 'mprev':setMonth(shiftM(P.month,-1));break;
     case 'mnext':setMonth(shiftM(P.month,1));break;
@@ -537,15 +558,25 @@ document.addEventListener('click',async e=>{
       toast('اتعمد الإضافي لـ '+ds.length+' أيام');
     }break;
     case 'delitem':{const di=el.dataset.id;await wr(()=>S.db.doc(di.indexOf('cr:')===0?'credits/'+di.slice(3):'payitems/'+di).delete());break}
+    case 'rload':stopRecs();rerender();break;
     case 'lock':{
+      if(P.lockBusy)break;
       if(P.sure!=='lock'){P.sure='lock';const pn=rows().reduce((x,r)=>x+((r.cnt&&r.cnt.pend)||0),0);
         const lt=leftTxt(monthLeft(P.month,t.dkey(Date.now())));
         if(lt||pn)toast([lt,pn?'أيام من غير قرار: '+pn+'. لو قفلت دلوقتي هتتحسب كاملة ومن غير زيادة':''].filter(Boolean).join('. '));
         el.textContent=lt||pn?[lt.split('،')[0],pn?'أيام من غير قرار: '+pn:''].filter(Boolean).join('. ')+'. تقفل برضه؟ دوس تاني':'اقفل الشهر؟ دوس تاني (تقدر تفتحه بعدين)';break}
-      P.sure=null;const rs=rows().map(r=>({id:r.id,name:r.name,branch:r.branch||'',salary:r.salary,base:r.base,day:r.day,hour:r.hour,lines:r.lines,warns:r.warns||[],net:r.net,late:r.late,early:r.early,absent:r.absent,forgot:r.forgot,adv:r.adv,short:r.short,pen:r.pen,ot:r.ot,bonus:r.bonus,cover:r.cover,cnt:r.cnt}));
-      const old=P.months[P.month]||{};
-      if(await wr(()=>{const b=S.db.batch();b.set(S.db.doc('paymonths/'+P.month),{locked:true,lockedAt:Date.now(),by:(S.fbUser&&S.fbUser.email)||'',rows:rs,paid:old.paid||{}});
-        t.olog(b,'lock',P.month,fmtMonth(P.month),null,{net:payable(rs)/100,n:rs.length});return b.commit()})){if($('#modal .lmsheet'))closeModal();toast('الشهر اتقفل')}
+      /* قبل التثبيت: الحضور من السيرفر. لو القراية فشلت مفيش قفل، ولو رقم اتغيّر المدير يشوفه الأول */
+      const m=P.month,sig=()=>JSON.stringify(rows().map(r=>[r.id,r.net,(r.cnt&&r.cnt.pend)||0])),was=sig();
+      P.lockBusy=true;el.textContent='بيراجع الحضور...';let fresh=null;
+      try{fresh=await srvRecs(m)}catch(e){}finally{P.lockBusy=false;P.sure=null}
+      if(P.month!==m||S.tab!=='payroll')break;
+      if(!fresh){el.textContent='اقفل الشهر';toast('الشهر ما اتقفلش: مقدرتش أراجع الحضور من السيرفر. اتأكد من النت وجرّب تاني');break}
+      P.recs=fresh;P.recsFor=m;
+      if(sig()!==was){if($('#modal .lmsheet'))closeModal();rerender();toast('وصل حضور جديد والأرقام اتغيّرت. راجعها واقفل تاني');break}
+      const rs=rows().map(r=>({id:r.id,name:r.name,branch:r.branch||'',salary:r.salary,base:r.base,day:r.day,hour:r.hour,lines:r.lines,warns:r.warns||[],net:r.net,late:r.late,early:r.early,absent:r.absent,forgot:r.forgot,adv:r.adv,short:r.short,pen:r.pen,ot:r.ot,bonus:r.bonus,cover:r.cover,cnt:r.cnt}));
+      const old=P.months[m]||{};
+      if(await wr(()=>{const b=S.db.batch();b.set(S.db.doc('paymonths/'+m),{locked:true,lockedAt:Date.now(),by:(S.fbUser&&S.fbUser.email)||'',rows:rs,paid:old.paid||{}});
+        t.olog(b,'lock',m,fmtMonth(m),null,{net:payable(rs)/100,n:rs.length});return b.commit()})){if($('#modal .lmsheet'))closeModal();toast('الشهر اتقفل')}
     }break;
     case 'unlock':{
       if(P.sure!=='unlock'){P.sure='unlock';el.textContent='دوس تاني للتأكيد';break}
@@ -590,7 +621,7 @@ async function salaryCost(month){
   if(snap&&snap.locked&&snap.rows)return {cents:snap.rows.reduce((a,r)=>a+r.net-(r.adv||0)-(r.short||0),0),locked:true,n:snap.rows.length};
   const t=T(),S=t.S,[a,b]=range(month);let recs;
   if(P.recsFor===month&&P.recs)recs=P.recs;
-  else recs=t.mapDocs(await S.db.collection('attendance').where('date','>=',a).where('date','<=',b).get());
+  else recs=t.mapDocs(await S.db.collection('attendance').where('date','>=',a).where('date','<=',b).get({source:'server'}));
   const e=env(),act=staffFor(recs,month);
   const rs=act.map(s=>compute(s,P.pay[s.id],recs,P.items,P.cfg,month,e));
   return {cents:rs.reduce((x,r)=>x+r.net-r.adv-r.short,0),locked:false,n:rs.length};
@@ -613,7 +644,8 @@ function pubRow(r,month,ff){
 }
 async function publish(){
   const t=T(),S=t.S;if(!t.seePay()||!(await ready2()))return false;
-  await loadRecs();for(let i=0;i<50&&P.recsFor!==P.month;i++)await sleepP(150);
+  loadRecs();for(let i=0;i<50&&!haveRecs()&&!P.recErr;i++)await sleepP(150);
+  if(!haveRecs()&&!isLocked(P.month))return false;   // من غير حضور كامل مفيش ملخص يتكتب
   const rs=rows().filter(r=>!r.snap||r.lines);const b=S.db.batch();
   rs.forEach(r=>b.set(S.db.doc('pub/'+r.id),pubRow(r,P.month,P.cfg.forgotFree)));
   Object.keys(S.pub||{}).forEach(id=>{if(id[0]!=='_'&&S.pub[id].permPen==null&&!rs.some(r=>r.id===id))b.delete(S.db.doc('pub/'+id))});   // ملخص قديم لموظف مش في الكشف: فيه الإجمالي القديم

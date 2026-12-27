@@ -72,6 +72,15 @@ describe('قواعد الرجوع', () => {
     const d = dev(); await ok(d.collection(T + 'credits').add(credit())); await no(d.collection(T + 'credits').add(credit({ amount: 5000 }))); await ok(d.doc(T + 'staff/sA').get()); await ok(d.doc(T + 'pub/sA').get());
     await no(d.doc(T + 'pay/sA').get()); await no(d.collection(T + 'payitems').get()); await no(d.doc(T + 'acfg/main').get());
   });
+  test('قفل التسجيل موجود هنا كمان: برا القايمة مرفوض، في القايمة مقبول، مدته خلصت مرفوض، ومفيش حجز من غير محل', async () => {
+    const past = (d) => firebase.firestore.Timestamp.fromMillis(Date.now() - d * 86400000);
+    await env.withSecurityRulesDisabled(async (c) => { await c.firestore().doc('testers/good@x.com').set({ days: 7, createdAt: past(1) }); await c.firestore().doc('testers/late@x.com').set({ days: 7, createdAt: past(8) }); });
+    const su = (u) => { const d = user(u), b = d.batch(), em = u + '@x.com', ph = '01012345679';
+      b.set(d.doc('phones/' + ph), { tid: u, createdAt: TS() }); b.set(d.doc('tenants/' + u), { name: 'محل جديد', plan: 'Starter', status: 'trial', ownerName: 'أحمد', ownerEmail: em, ownerUid: u, phone: ph, phoneKey: ph, bizType: 'كافيه', notes: '', trialStart: TS(), nextBilling: null, paidTotal: 0, createdAt: TS(), self: true });
+      b.set(d.doc(`tenants/${u}/members/${u}`), { role: 'owner', email: em, createdAt: TS() }); b.set(d.doc('userTenants/' + u), { tid: u, role: 'owner', email: em }); return b.commit(); };
+    await no(su('rand')); await no(su('late')); await no(user('rand').doc('testers/rand@x.com').set({ days: 7, createdAt: TS() })); await ok(su('good'));
+    const d = user('rand'); await no(d.doc('tenants/rand/members/rand').set({ role: 'owner', email: 'rand@x.com', createdAt: TS() })); await no(d.doc('userTenants/rand').set({ tid: 'rand', role: 'owner', email: 'rand@x.com' })); await no(d.doc('phones/01099999999').set({ tid: 'rand', createdAt: TS() }));
+  });
   test('محل تاني وغريب: مقفول', async () => {
     for (const d of [user('ownerB'), user('zz'), env.unauthenticatedContext().firestore()]) { await no(d.doc(T + 'pay/sA').get()); await no(d.doc(T + 'staff/sA').get()); await no(d.doc(T + 'config/main').set({ a: 1 })); }
     assert.ok(true);

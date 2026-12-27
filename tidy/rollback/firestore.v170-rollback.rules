@@ -1,6 +1,6 @@
 rules_version = '2';
 // قواعد الرجوع لـ v170. ماتتنشرش إلا لو قواعد v170 نفسها فيها عطل. الخطوات: README.md جنب الملف ده.
-// = قواعد v169 (6263df1) + مفتاح "يشوف المرتبات" + سجل المالك. اختبارها: tests/rollback.test.js
+// = قواعد v169 (6263df1) + قفل التسجيل (v169.2) + مفتاح "يشوف المرتبات" + سجل المالك. اختبارها: tests/rollback.test.js
 // قواعد منصة Tidy (مشروع tidy-platform).
 // المرحلة 1: إدارة الشركة (العملاء + الطلبات). بيانات وحدات العميل (حضور/مرتبات/...) بتتضاف في المرحلة 3 تحت tenants/{tid}.
 service cloud.firestore {
@@ -26,6 +26,27 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/invites/$(request.auth.token.email)).data.role == 'manager';
     }
 
+    // قفل التسجيل (وثيقة 122): محل جديد بيتعمل ذاتيًا بس لإيميل في testers ومدته ما خلصتش (بساعة السيرفر).
+    // لفتح التسجيل تاني: tester() تتشال من selfTenant.
+    function tester() {
+      let p = /databases/$(database)/documents/testers/$(request.auth.token.email.lower());
+      return verified() && exists(p) && request.time < get(p).data.createdAt + duration.value(get(p).data.days, 'd');
+    }
+    // العضوية وربط الحساب وحجز الموبايل والرابط والدعوة: لازم المحل يكون موجود أو بيتعمل في نفس العملية
+    function realTenant(tid) { return existsAfter(/databases/$(database)/documents/tenants/$(tid)); }
+
+    // إيميلات التجربة: مالك المنصة بس بيضيف ويشيل ويشوف القايمة، وصاحب الإيميل يقرا سطره بس
+    match /testers/{email} {
+      allow get: if isPlatform() || (verified() && request.auth.token.email.lower() == email);
+      allow list: if isPlatform();
+      allow create, update: if isPlatform()
+        && email == email.lower() && email.matches('^[^/@ ]+@[^/ ]+[.][^/ ]+$')
+        && request.resource.data.keys().hasOnly(['days','createdAt'])
+        && request.resource.data.days is int && request.resource.data.days >= 1 && request.resource.data.days <= 30
+        && request.resource.data.createdAt == request.time;
+      allow delete: if isPlatform();
+    }
+
     // مالك المنصة: بيتضاف يدويًا من Firebase Console، ومفيش كتابة من أي تطبيق
     match /platformAdmins/{uid} {
       allow read: if signedIn() && request.auth.uid == uid;
@@ -38,6 +59,7 @@ service cloud.firestore {
       let d = request.resource.data;
       return signedIn() && request.auth.uid == tid
         && request.auth.token.email_verified == true
+        && tester()
         && d.keys().hasOnly(['name','plan','status','ownerName','ownerEmail','ownerUid','phone','phoneKey','bizType','notes','trialStart','nextBilling','paidTotal','createdAt','self'])
         && d.status == 'trial' && d.self == true
         && d.plan in ['Starter','Pro','Business']
@@ -86,11 +108,11 @@ service cloud.firestore {
       match /members/{uid} {
         allow read: if isPlatform() || (signedIn() && request.auth.uid == uid) || isOwner(tid);
         allow create: if isPlatform()
-          || (verified() && request.auth.uid == tid && uid == tid
+          || (verified() && request.auth.uid == tid && uid == tid && realTenant(tid)
               && request.resource.data.keys().hasOnly(['role','email','createdAt'])
               && request.resource.data.role == 'owner' && request.resource.data.createdAt == request.time)
           // مدير بدعوة من المالك: لازم إيميل متأكد ومطابق للدعوة
-          || (invitedTo(tid) && request.auth.uid == uid
+          || (invitedTo(tid) && request.auth.uid == uid && realTenant(tid)
               && request.resource.data.keys().hasOnly(['role','email','createdAt','pay'])
               && request.resource.data.get('pay', null) == get(/databases/$(database)/documents/invites/$(request.auth.token.email)).data.get('pay', false)
               && request.resource.data.role == 'manager' && request.resource.data.email == request.auth.token.email
@@ -478,8 +500,8 @@ service cloud.firestore {
       allow create: if isPlatform()
         || (verified() && request.auth.uid == uid
             && request.resource.data.keys().hasOnly(['tid','role','email'])
-            && request.resource.data.tid == uid && request.resource.data.role == 'owner')
-        || (invitedTo(request.resource.data.tid) && request.auth.uid == uid
+            && request.resource.data.tid == uid && request.resource.data.role == 'owner' && realTenant(uid))
+        || (invitedTo(request.resource.data.tid) && request.auth.uid == uid && realTenant(request.resource.data.tid)
             && request.resource.data.keys().hasOnly(['tid','role','email'])
             && request.resource.data.role == 'manager');
       allow update: if isPlatform();
@@ -490,7 +512,8 @@ service cloud.firestore {
     match /phones/{key} {
       allow create: if verified() && key.matches('^01[0125][0-9]{8}$')
         && request.resource.data.keys().hasOnly(['tid','createdAt'])
-        && request.resource.data.tid == request.auth.uid && request.resource.data.createdAt == request.time;
+        && request.resource.data.tid == request.auth.uid && request.resource.data.createdAt == request.time
+        && realTenant(request.auth.uid);
       allow read, update, delete: if isPlatform();
     }
 
@@ -528,7 +551,7 @@ service cloud.firestore {
     match /kiosks/{code} {
       allow get: if true;
       allow list: if signedIn() && isMember(resource.data.tid);
-      allow create: if code.matches('^[a-z0-9]{8}$') && signedIn() && isOwner(request.resource.data.tid)
+      allow create: if code.matches('^[a-z0-9]{8}$') && signedIn() && isOwner(request.resource.data.tid) && realTenant(request.resource.data.tid)
         && request.resource.data.keys().hasOnly(['tid','createdAt']) && request.resource.data.createdAt == request.time;
       allow update: if false;
       allow delete: if isPlatform() || (signedIn() && isOwner(resource.data.tid));
@@ -540,7 +563,7 @@ service cloud.firestore {
       allow get: if true;
       allow list: if signedIn() && isMember(resource.data.tid);
       allow create: if s.matches('^[a-z][a-z0-9-]{1,28}[a-z0-9]$') && !(s in ['tidy','tablet','admin','ceo','app','run','auth','api','www','k','features','pricing','contact','order','privacy','terms','index','login','signup','support','help','demo','test','static','assets','use-tidy'])
-        && signedIn() && isOwner(request.resource.data.tid)
+        && signedIn() && isOwner(request.resource.data.tid) && realTenant(request.resource.data.tid)
         && request.resource.data.keys().hasOnly(['tid','createdAt']) && request.resource.data.createdAt == request.time;
       allow update: if false;
       allow delete: if isPlatform() || (signedIn() && isOwner(resource.data.tid));
@@ -548,7 +571,7 @@ service cloud.firestore {
 
     match /invites/{email} {
       allow read: if isPlatform() || (verified() && request.auth.token.email == email) || isOwner(resource.data.tid);
-      allow create: if isOwner(request.resource.data.tid)
+      allow create: if isOwner(request.resource.data.tid) && realTenant(request.resource.data.tid)
         && email == request.resource.data.email
         && request.resource.data.keys().hasOnly(['tid','email','role','by','createdAt','pay'])
         && (!('pay' in request.resource.data) || request.resource.data.pay is bool)

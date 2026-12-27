@@ -181,16 +181,40 @@ auth.onAuthStateChanged(function(u){
 /* ---------- العرض ---------- */
 function render(){
   /* مانعرضش من جديد وإنت بتكتب في فورم الدخول، إلا لو اتسجل دخول فعلاً (على iPhone الزرار مابياخدش التركيز فالمؤشر بيفضل في خانة الباسورد) */
-  if(!S.user&&document.activeElement&&/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)&&document.getElementById('af'))return;
+  if(!S.user&&document.activeElement&&/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)&&(document.getElementById('af')||document.getElementById('wf')))return;
   if(S.ready&&window.__splashHide)window.__splashHide();
   if(!S.ready){$app.innerHTML='<div class="center"><div class="box">'+LOGO+'<p class="lead">بنحمّل…</p></div></div>';return}
   if(!S.user){$app.innerHTML=authView();return}
   if(S.noTenant||!S.tenant){$app.innerHTML=noTenantView();return}
   $app.innerHTML=mainView();
 }
+/* قفل التسجيل (وثيقة 122): مكان "حساب جديد" فورم "سيب رقمك". التسجيل الكامل بيفتح من الرابط الخاص ?open=1، والسيرفر بيقبل بس الإيميلات اللي في testers */
+var WL_H='<h1 tabindex="-1">لسه مافتحناش التسجيل.</h1><p class="lead">سيب رقمك ونكلمك أول ما نفتح.</p>',WL_OK='<h1 tabindex="-1" id="wok">وصلنا رقمك.</h1><p class="lead">هنكلمك أول ما نفتح.</p>';
+function waitBody(p){
+  return WL_H+fld('اسمك','w_name',p.name,'autocomplete="name" maxlength="80"')+fld('رقم موبايلك','w_phone',p.phone,'type="tel" inputmode="tel" dir="ltr" autocomplete="tel" placeholder="01xxxxxxxxx"')+
+    fld('اسم المحل (اختياري)','w_shop',p.shop,'autocomplete="organization" maxlength="80"')+bizCh(BIZ.indexOf(p.biz)>=0?p.biz:BIZ[0])+
+    '<div class="err" id="aerr" role="alert"></div><button class="btn dark" id="w_go" type="submit" style="width:100%;margin-top:20px">سيب رقمك ونكلمك</button>'+
+    '<small style="display:block;margin-top:12px">'+WL_PV+'<bdi dir="ltr">'+SUPPORT_SHOW+'</bdi>. <a class="lnk" target="_blank" rel="noopener" href="/privacy">سياسة الخصوصية</a></small>';
+}
+var WL_PV='بنحفظ اسمك ورقمك عشان نكلمك أول ما نفتح بس. لو عايز نمسحهم، كلّمنا على واتساب ';
+function doWait(){
+  var n=val('w_name').trim(),ph=normPhone(val('w_phone')),sh=val('w_shop').trim(),b=document.getElementById('w_go');
+  if(n.length<2)return setErr('اكتب اسمك.');
+  if(!validPhone(ph))return setErr('رقم الموبايل لازم يكون مصري (01xxxxxxxxx).');
+  try{if(Date.now()-Number(localStorage.getItem('tidy_lead_ts')||0)<45000)return setErr('استنى شوية قبل ما تبعت تاني.')}catch(e){}
+  if(S.busy)return;S.busy=true;setErr('');b.disabled=true;b.textContent='بيتبعت...';
+  var d={kind:'trial',status:'new',createdAt:fb.firestore.FieldValue.serverTimestamp(),name:n,phone:ph,type:val('s_biz'),message:'قايمة الانتظار'};if(sh)d.shop=sh;
+  Promise.race([db.collection('leads').add(d),new Promise(function(_,r){setTimeout(function(){r(new Error('slow'))},12000)})]).then(function(ref){
+    S.busy=false;S.sent=1;try{localStorage.setItem('tidy_lead_ts',String(Date.now()))}catch(e){}
+    try{fns.httpsCallable('notifyLead')({id:ref.id}).catch(function(){})}catch(e){}
+    try{document.activeElement.blur()}catch(e){}
+    render();var h=document.getElementById('wok');if(h)h.focus();
+  }).catch(function(){S.busy=false;b.disabled=false;b.textContent='سيب رقمك ونكلمك';setErr('مقدرناش نبعت رقمك. اتأكد من النت وجرّب تاني، أو كلّمنا على واتساب '+SUPPORT_SHOW+'.')});
+}
 function authView(){
-  var su=S.mode==='signup',jn=S.mode==='join';S.st=1;
-  var h='<div class="au'+(su?' su':'')+'"><header class="au-h">'+LOGO+'<div class="seg" role="group" aria-label="نوع الدخول"><button type="button" class="'+(su?'on':'')+'" data-a="mode" data-v="signup">حساب جديد</button><button type="button" class="'+(su||jn?'':'on')+'" data-a="mode" data-v="login">دخول</button><button type="button" class="'+(jn?'on':'')+'" data-a="mode" data-v="join">انضم كمدير</button></div></header>';
+  var wt=S.mode==='signup'&&!S.open,su=S.mode==='signup'&&!!S.open,jn=S.mode==='join';S.st=1;
+  var h='<div class="au'+(su?' su':'')+'"><header class="au-h">'+LOGO+'<div class="seg" role="group" aria-label="نوع الدخول"><button type="button" class="'+(su||wt?'on':'')+'" data-a="mode" data-v="signup">'+(S.open?'حساب جديد':'سيب رقمك')+'</button><button type="button" class="'+(su||wt||jn?'':'on')+'" data-a="mode" data-v="login">دخول</button><button type="button" class="'+(jn?'on':'')+'" data-a="mode" data-v="join">انضم كمدير</button></div></header>';
+  if(wt)return h+'<form id="wf" class="au-s" autocomplete="on" novalidate>'+(S.sent?WL_OK:waitBody({}))+'</form></div>';
   if(su)h+='<div class="au-art" aria-hidden="true">'+
       '<div class="sg" data-st="1"><i class="aw"></i><b id="pv_shop">اسم محلك</b><span dir="ltr">use-tidy.com/<span id="pv_slug">my-shop</span></span></div>'+
       '<div class="cd" data-st="2"><span class="ph"><img src="../run/avatars/manager-a.webp?v=155" alt="" width="256" height="256"></span><b id="pv_name">اسمك</b><small id="pv_role">صاحب المحل</small></div>'+
@@ -249,6 +273,7 @@ function noTenantView(){
   if(S.who==='pick'&&S.inv)return '<div class="center"><div class="box" data-inv="1">'+LOGO+'<h1>معاك دعوة على الإيميل ده</h1><p class="lead">فيه محل دعاك مدير على <b dir="ltr">'+esc(S.user.email)+'</b>، وإنت كمان كنت بدأت تسجّل محل'+(S.comp&&S.comp.shop?' باسم <b>'+esc(S.comp.shop)+'</b>':'')+'. تكمّل بإيه؟</p><div class="row2"><button class="btn dark" type="button" data-a="who" data-v="mgr">ادخل مدير</button><button class="btn" type="button" data-a="who" data-v="owner">أنا صاحب محل</button></div><p class="au-l"><button type="button" class="lnk" data-a="logout">خروج</button></p></div></div>';
   if(S.who==='pick')return '<div class="center"><div class="box">'+LOGO+'<h1>إيميلك اتأكد</h1><p class="lead">فاضل خطوة واحدة على الحساب <b dir="ltr">'+esc(S.user.email)+'</b>. إنت مين في المحل؟</p><div class="row2"><button class="btn dark" type="button" data-a="who" data-v="owner">أنا صاحب المحل</button><button class="btn" type="button" data-a="who" data-v="mgr">أنا مدير ومعايا دعوة</button></div><p class="au-l"><button type="button" class="lnk" data-a="logout">خروج</button></p></div></div>';
   if(S.who==='mgr')return '<div class="center"><div class="box">'+LOGO+'<h1>مفيش دعوة على الإيميل ده</h1><p class="lead">اطلب من صاحب المحل يبعت دعوة على <b dir="ltr">'+esc(S.user.email)+'</b> من "المديرين"، وبعدها جرّب تاني.</p><div class="row2"><button class="btn dark" type="button" data-a="verified">جرّب تاني</button><button class="btn" type="button" data-a="who" data-v="pick">رجوع</button></div><p class="au-l"><button type="button" class="lnk" data-a="logout">خروج</button></p></div></div>';
+  if(S.who==='wait')return '<div class="center"><div class="box">'+LOGO+'<form id="wf" autocomplete="on" novalidate>'+(S.sent?WL_OK:waitBody(S.comp||{}))+'</form><p class="au-l"><button type="button" class="lnk" data-a="who" data-v="mgr">أنا مدير ومعايا دعوة</button> · <button type="button" class="lnk" data-a="logout">خروج</button></p></div></div>';
   if(S.who==='owner')return shopForm(S.comp||{});
   if(S.who==='err')return '<div class="center"><div class="box">'+LOGO+'<h1>مقدرناش نحمّل بيانات حسابك</h1><p class="lead">اتأكد من النت وجرّب تاني.</p><div class="row2"><button class="btn dark" type="button" data-a="verified">جرّب تاني</button><button class="btn" data-a="logout">خروج</button></div></div></div>';
   return '<div class="center"><div class="box">'+LOGO+'<h1>مفيش محل على الحساب ده</h1><p class="lead">الحساب <b dir="ltr">'+esc(S.user.email)+'</b> مش مربوط بمحل. لو سجلت دلوقتي وحصلت مشكلة، كلمنا وهنظبطها.</p>'+(S.msg?'<div class="err">'+esc(S.msg)+'</div>':'')+
@@ -451,6 +476,10 @@ function getPend(){try{return JSON.parse(localStorage.getItem('tidy.pend')||'nul
 function setPend(p){try{localStorage.setItem('tidy.pend',JSON.stringify(p))}catch(e){}}
 function clearPend(){try{localStorage.removeItem('tidy.pend')}catch(e){}}
 function stopNo(msg){S.noTenant=true;S.msg=msg||'';S.ready=true;render();S.msg=''}
+/* إيميل من قايمة التجربة ومدته سارية؟ القواعد القديمة بترفض القراية = مش في القايمة. خطأ نت بيترمي */
+function isTester(u){
+  return db.doc('testers/'+String(u.email).toLowerCase()).get({source:'server'}).then(function(d){var x=d.exists?d.data():null;return !!x&&Date.now()<ms(x.createdAt)+x.days*DAY},function(e){if(e&&e.code==='permission-denied')return false;throw e});
+}
 /* حساب مالك/مدير مفيش له محل: لو الإيميل متأكد نكمل تسجيل المحل (مالك) أو نقبل الدعوة (مدير) */
 function resolveNoTenant(u){
   Promise.resolve().then(function(){return u.reload()}).then(function(){return u.getIdToken(true)}).catch(function(){}).then(function(){
@@ -463,8 +492,11 @@ function resolveNoTenant(u){
     return db.doc('invites/'+String(u.email).toLowerCase()).get().then(function(i){
       S.inv=i.exists;
       if(i.exists&&(!own||p.mgr))return acceptInvite(u,i.data());
-      if(own&&!i.exists&&!p.mgr)return finishSignup(u,p);
-      S.who=p&&!i.exists?'mgr':'pick';stopNo('');   // مايتعملش محل غير لما يختار بنفسه إنه صاحب المحل
+      return isTester(u).then(function(t){
+        S.tester=t;
+        if(own&&!i.exists&&!p.mgr){if(t)return finishSignup(u,p);S.who='wait';stopNo('');return}
+        S.who=p&&!i.exists?'mgr':'pick';stopNo('');   // مايتعملش محل غير لما يختار بنفسه إنه صاحب المحل
+      },function(){S.who='err';stopNo('')});
     },function(){S.who='err';stopNo('')});
   });
 }
@@ -481,11 +513,15 @@ function finishSignup(u,p){
     /* المحل ممكن يكون اتعمل من جهاز تاني في نفس الوقت: ندخله بدل ما نقول خطأ */
     return db.doc('userTenants/'+uid).get({source:'server'}).then(function(s){return s.exists},function(){return false}).then(function(ex){
     if(ex){clearPend();loadTenant(u);return}
-    var c=e&&e.code||'';
+    var c=e&&e.code||'',no=c==='permission-denied'||/permission/i.test(e&&e.message||'');
+    /* الرفض ممكن يكون من قفل التسجيل (المدة خلصت) مش من رقم الموبايل: نتأكد قبل ما نقول السبب */
+    return (no?isTester(u).catch(function(){return true}):Promise.resolve(true)).then(function(t){
+    if(!t){S.busy=false;S.tester=false;S.comp=p;S.who='wait';stopNo('');return}
     /* T-48: الحساب والخانات بيفضلوا، والمالك يصحّح الرقم من مكانه بدل ما يبدأ التسجيل من الأول */
-    S.msg=(c==='permission-denied'||/permission/i.test(e&&e.message||''))?'رقم الموبايل ده استخدم تجربة مجانية قبل كده. لو مكتوب غلط صحّحه، ولو ده رقمك كلمنا على واتساب '+SUPPORT_SHOW+' ونفعّل لك.':'مقدرناش نكمّل ('+(c||e.message)+'). اتأكد من النت وجرّب تاني.';
+    S.msg=no?'رقم الموبايل ده استخدم تجربة مجانية قبل كده. لو مكتوب غلط صحّحه، ولو ده رقمك كلمنا على واتساب '+SUPPORT_SHOW+' ونفعّل لك.':'مقدرناش نكمّل ('+(c||e.message)+'). اتأكد من النت وجرّب تاني.';
     S.busy=false;S.comp=p;S.who='owner';S.noTenant=true;S.ready=true;render();S.msg='';
     var er=document.getElementById('aerr');if(er){try{er.scrollIntoView({block:'center'})}catch(x){}}
+    });
     });
   });
 }
@@ -549,7 +585,7 @@ document.addEventListener('click',function(e){
     /* مدير: ندوّر على الدعوة دلوقتي بجد، والاختيار بيفضل محفوظ مع Refresh و"جرّب تاني" */
     if(v==='mgr'&&wu){wp=wp||{kind:'join',em:we};wp.mgr=1;setPend(wp);S.ready=false;render();loadTenant(wu);return}
     if(v==='owner'&&wp){if(wp.kind==='owner'){delete wp.mgr;setPend(wp)}else clearPend()}
-    S.who=v;S.msg='';render();
+    S.who=v==='owner'&&!S.tester?'wait':v;S.msg='';render();
   }
   else if(a==='verified'){S.ready=false;render();loadTenant(auth.currentUser)}
   else if(a==='rmmgr'){var bb=db.batch();bb.delete(db.doc('tenants/'+S.tenant.id+'/members/'+v));bb.delete(db.doc('userTenants/'+v));var mm=S.members.filter(function(x){return x.id===v})[0]||{};olog(bb,'mgr-del',v,mm.email||v);bb.commit().then(function(){toast('اتشال المدير')}).catch(function(){toast('مقدرناش نشيله، جرب تاني.')})}
@@ -579,12 +615,13 @@ document.addEventListener('change',function(e){
 document.addEventListener('submit',function(e){
   e.preventDefault();
   if(e.target.id==='af'){S.mode==='signup'?(S.st<3?stepNext():doSignup()):S.mode==='join'?doJoin():doLogin()}
+  else if(e.target.id==='wf'){doWait()}
   else if(e.target.id==='cf'){doComplete()}
   else if(e.target.id==='pf'){doPay()}
   else if(e.target.id==='tf'){doInvite()}
 });
 // الباقة من رابط الموقع ?plan=Pro يفتح التسجيل
-try{var q=new URLSearchParams(location.search),pl=q.get('plan');if(pl&&PLANS[pl])S.plan=pl;if(q.get('signup')==='1'||pl)S.mode='signup';var hh=(location.hash||'').replace('#','');if(!q.get('tab')&&(hh==='bill'||hh==='guide'))q.set('tab',hh);if(q.get('tab')){S.stay=1;if(['bill','guide','home','acct','team'].indexOf(q.get('tab'))>=0)S.tab=q.get('tab')}}catch(e){}
+try{var q=new URLSearchParams(location.search),pl=q.get('plan');if(pl&&PLANS[pl])S.plan=pl;if(q.get('open')==='1')S.open=1;if(q.get('signup')==='1'||pl||S.open)S.mode='signup';var hh=(location.hash||'').replace('#','');if(!q.get('tab')&&(hh==='bill'||hh==='guide'))q.set('tab',hh);if(q.get('tab')){S.stay=1;if(['bill','guide','home','acct','team'].indexOf(q.get('tab'))>=0)S.tab=q.get('tab')}}catch(e){}
 })();
 </script>
 </body>
