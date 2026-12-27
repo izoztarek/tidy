@@ -71,6 +71,10 @@ beforeEach(async () => {
     await db.doc('phones/01012345678').set({ tid: 'A', createdAt: now });
     await db.doc('payReqs/r1').set({ tid: 'A', status: 'pending' });
     await db.doc('leads/l1').set({ name: 'x' });
+    // قفل التسجيل: إيميلات التجربة السارية (عشان اختبارات التسجيل تفضل بتختبر سببها مش القفل)
+    for (const u of ['new1', 'attacker']) await db.doc(`testers/${u}@x.com`).set({ days: 7, createdAt: now });
+    await db.doc('testers/late@x.com').set({ days: 7, createdAt: firebase.firestore.Timestamp.fromMillis(Date.now() - 7 * DAY - 60000) });
+    await db.doc('testers/edge@x.com').set({ days: 7, createdAt: firebase.firestore.Timestamp.fromMillis(Date.now() - 7 * DAY + 60000) });
   });
 });
 
@@ -281,6 +285,94 @@ describe('7) التسجيل الذاتي والعضوية', () => {
   });
   test('رقم موبايل مستخدم قبل كده مرفوض (تجربة واحدة للرقم)', async () => {
     await no(signup(user('new1'), 'new1', {}, { phoneKey: '01012345678', phone: '01012345678' }));
+  });
+  // قفل التسجيل (وثيقة 122)
+  test('قفل: إيميل برا القايمة مرفوض', () => no(signup(user('rand'), 'rand')));
+  test('قفل: إيميل مدته خلصت مرفوض، ولسه فيه دقيقة مقبول', async () => {
+    await no(signup(user('late'), 'late'));
+    await ok(signup(user('edge'), 'edge'));
+  });
+  test('قفل: إيميل في القايمة ومش متأكد مرفوض', () => no(signup(unver('edge'), 'edge')));
+  test('قفل: حروف كبيرة في الإيميل مابتفرقش', () => ok(signup(user('new1', { email: 'New1@x.com' }), 'new1', {}, { ownerEmail: 'New1@x.com' })));
+  test('قفل: صاحب التجربة بيكمّل بعد التسجيل: رابط ودعوة وموظف', async () => {
+    const db = user('new1');
+    await ok(signup(db, 'new1'));
+    await ok(db.doc('slugs/new-shop').set({ tid: 'new1', createdAt: TS() }));
+    await ok(db.doc('invites/m2@x.com').set({ tid: 'new1', email: 'm2@x.com', role: 'manager', by: 'new1', createdAt: TS() }));
+    const b = db.batch();
+    b.set(db.doc('tenants/new1/staff/s1'), { name: 'منى', slot: '1' }); b.set(db.doc('tenants/new1/slots/1'), { staffId: 's1' });
+    await ok(b.commit());
+  });
+  test('قفل: محدش غير مالك المنصة يكتب في testers', async () => {
+    const t = { days: 7, createdAt: TS() };
+    for (const db of [anon(), user('rand'), user('ownerA'), devA()]) await no(db.doc('testers/rand@x.com').set(t));
+    await no(user('late').doc('testers/late@x.com').set(t));
+    await no(user('late').doc('testers/late@x.com').delete());
+    await ok(user('pa').doc('testers/rand@x.com').set(t));
+    await ok(signup(user('rand'), 'rand'));
+    await ok(user('pa').doc('testers/rand@x.com').delete());
+  });
+  test('قفل: testers شكلها ثابت (حروف صغيرة، مدة 1 لـ 30، ووقت السيرفر)', async () => {
+    const db = user('pa'), w = (id, d) => db.doc('testers/' + id).set(d);
+    await no(w('Big@x.com', { days: 7, createdAt: TS() }));
+    await no(w('x', { days: 7, createdAt: TS() }));
+    for (const days of [0, 31, 1.5, '7']) await no(w('a@x.com', { days, createdAt: TS() }));
+    await no(w('a@x.com', { days: 7, createdAt: firebase.firestore.Timestamp.fromMillis(Date.now() + 90 * DAY) }));
+    await no(w('a@x.com', { days: 7, createdAt: TS(), note: 'x' }));
+    await ok(w('a@x.com', { days: 30, createdAt: TS() }));
+  });
+  test('قفل: كل واحد يقرا سطره بس، والقايمة لمالك المنصة', async () => {
+    await ok(user('new1').doc('testers/new1@x.com').get());
+    await ok(user('rand').doc('testers/rand@x.com').get());   // مش موجود: بيعرف إنه مش في القايمة
+    await no(user('rand').doc('testers/new1@x.com').get());
+    await no(unver('new1').doc('testers/new1@x.com').get());
+    await no(anon().doc('testers/new1@x.com').get());
+    await no(user('ownerA').collection('testers').get());
+    await ok(user('pa').collection('testers').get());
+  });
+  test('قفل: حساب من غير محل مايعملش عضوية ولا ربط ولا يحجز موبايل ولا رابط ولا دعوة', async () => {
+    for (const u of ['rand', 'new1']) {   // حتى اللي في القايمة: لازم المحل في نفس العملية
+      const db = user(u), em = u + '@x.com';
+      await no(db.doc(`tenants/${u}/members/${u}`).set({ role: 'owner', email: em, createdAt: TS() }));
+      await no(db.doc('userTenants/' + u).set({ tid: u, role: 'owner', email: em }));
+      await no(db.doc('phones/01099999999').set({ tid: u, createdAt: TS() }));
+      await no(db.doc('slugs/ghost-shop').set({ tid: u, createdAt: TS() }));
+      await no(db.doc('invites/v@x.com').set({ tid: u, email: 'v@x.com', role: 'manager', by: u, createdAt: TS() }));
+      const b = db.batch();
+      b.set(db.doc(`tenants/${u}/members/${u}`), { role: 'owner', email: em, createdAt: TS() });
+      b.set(db.doc('userTenants/' + u), { tid: u, role: 'owner', email: em });
+      b.set(db.doc('phones/01099999999'), { tid: u, createdAt: TS() });
+      await no(b.commit());
+    }
+  });
+  test('قفل: عضوية قديمة من غير محل ماتحجزش رابط ولا تبعت دعوة', async () => {
+    await env.withSecurityRulesDisabled((c) => c.firestore().doc('tenants/ghost/members/ghost').set({ role: 'owner', email: 'ghost@x.com' }));
+    const db = user('ghost');
+    await no(db.doc('slugs/ghost-shop').set({ tid: 'ghost', createdAt: TS() }));
+    await no(db.doc('kiosks/ghost123').set({ tid: 'ghost', createdAt: TS() }));
+    await no(db.doc('invites/v@x.com').set({ tid: 'ghost', email: 'v@x.com', role: 'manager', by: 'ghost', createdAt: TS() }));
+  });
+  test('قفل: مدير مدعو لسه بينضم بنفس عملية الموقع', async () => {
+    const db = user('mgrNew', { email: 'inv@x.com' }), b = db.batch();
+    b.set(db.doc('tenants/A/members/mgrNew'), { role: 'manager', email: 'inv@x.com', createdAt: TS() });
+    b.set(db.doc('userTenants/mgrNew'), { tid: 'A', role: 'manager', email: 'inv@x.com' });
+    b.delete(db.doc('invites/inv@x.com'));
+    await ok(b.commit());
+  });
+  test('قفل: محل شغال بيغيّر رقم موبايله عادي', async () => {
+    await env.withSecurityRulesDisabled((c) => c.firestore().doc('tenants/own2').set({ name: 'محل قديم', ownerName: 'سارة', phone: '01011111111', phoneKey: '01011111111', bizType: 'كافيه', status: 'active', plan: 'Pro' }));
+    await env.withSecurityRulesDisabled((c) => c.firestore().doc('tenants/own2/members/own2').set({ role: 'owner', email: 'own2@x.com' }));
+    const db = user('own2'), b = db.batch();
+    b.set(db.doc('phones/01022222222'), { tid: 'own2', createdAt: TS() });
+    b.update(db.doc('tenants/own2'), { phone: '01022222222', phoneKey: '01022222222' });
+    await ok(b.commit());
+  });
+  test('قفل: "+ عميل جديد" من الأدمن شغال من غير testers', async () => {
+    const db = user('pa'), b = db.batch();
+    b.set(db.doc('tenants/shop-x1'), { name: 'محل اختبار', plan: 'Starter', status: 'trial', ownerEmail: 'o@x.com', ownerUid: 'ou', phone: '01033333333', trialStart: Date.now(), trialEnds: Date.now() + 14 * DAY, nextBilling: null, paidTotal: 0, createdAt: TS() });
+    b.set(db.doc('tenants/shop-x1/members/ou'), { role: 'owner', email: 'o@x.com', createdAt: TS() });
+    b.set(db.doc('userTenants/ou'), { tid: 'shop-x1', role: 'owner', email: 'o@x.com' });
+    await ok(b.commit());
   });
   test('انضمام مدير بدعوة سليمة بإيميل متأكد ينجح', () => ok(user('mgrNew', { email: 'inv@x.com' }).doc('tenants/A/members/mgrNew').set({ role: 'manager', email: 'inv@x.com', createdAt: TS() })));
   test('الدعوة على إيميل مش متأكد مرفوضة', () => no(env.authenticatedContext('mgrNew', { email: 'inv@x.com', email_verified: false }).firestore().doc('tenants/A/members/mgrNew').set({ role: 'manager', email: 'inv@x.com', createdAt: TS() })));
