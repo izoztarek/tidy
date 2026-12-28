@@ -123,7 +123,7 @@ function monthSec(M,D){
     cards.push(W?kc({cls:'yy',k:'waste',l:'الهالك والمنتهي',v:j(W.cur.v)+' ج',sub:V&&V.expVal>0?'منتهي على الرف: '+j(V.expVal)+' ج':'',ar:arrow(Math.round(W.cur.v),Math.round(W.prev.v),false,' ج')}):loadKc('الهالك والمنتهي'))}
   /* صافي الربح: بيظهر بس لو مبيعات الشهر متسجّلة، وغير كده زرار يودّي لمكان تسجيلها */
   if(hid);else if(PN&&PN.profit!=null)cards.push(kc({cls:PN.profit<0?'p':'m',k:'profit',l:'الفاضل بعد المصروفات',v:j(PN.profit)+' ج',sub:'المشتريات محسوبة كلها، حتى اللي لسه في المخزن'+(P&&!P.locked?' (تقديري)':'')+(H.b!=='all'?' · للمحل كله':'')}));
-  else if(PN&&PN.sales==null)cards.push('<div class="dh-c dh-cta"><b>الفاضل بعد المصروفات</b><span class="lb">دخّل مبيعات الشهر عشان تعرف فاضلك كام.</span><button type="button" class="btn sm pri" data-act="tab" data-t="pnl">دخّل المبيعات</button></div>');
+  else if(PN&&PN.sales==null)cards.push('<div class="dh-c dh-cta"><b>الفاضل بعد المصروفات</b><span class="lb">'+(PN.miss?E(window.ThrillsAcct.missTxt(PN.miss)):'دخّل مبيعات الشهر عشان تعرف فاضلك كام.')+'</span><button type="button" class="btn sm pri" data-act="tab" data-t="pnl">دخّل المبيعات</button></div>');
   else cards.push(loadKc('الفاضل بعد المصروفات'));
   return '<section class="dh-s"><h3 class="dh-h">الشهر لحد دلوقتي</h3>'+hero+'<div class="dh-g dh-gm">'+cards.join('')+'</div>'+
     (st.err&&!(M&&M.pay)?'<div class="fnote">مقدرتش أحمّل أرقام الشهر. <button class="btn sm" data-hm="retry">جرّب تاني</button></div>':'')+

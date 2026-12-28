@@ -52,6 +52,12 @@ function monthBar(){
 const brs=()=>(T().S.cfg&&T().S.cfg.branches)||[];
 const brSel=(id,sel)=>brs().length>1?'<label class="f">الفرع<select class="inp" id="'+id+'">'+brs().map(b=>'<option value="'+T().esc(b.id)+'"'+(b.id===sel?' selected':'')+'>'+T().esc(b.name)+'</option>').join('')+'</select></label>':'';
 const defDate=()=>{const S=T().S,[a,b]=range(A.month);return S.today<a||S.today>b?b:S.today};
+const EN=()=>window.__lang==='en';
+/* T-36: مكان واحد لكتابة المبيعات. خانة لكل فرع لو المحل أكتر من فرع والباقة بتسمح (القواعد بتقبل مبيعات الفروع من Business بس)، وغير كده خانة واحدة للشهر */
+const perBr=()=>brs().length>1&&(!window.TIDY||window.TIDY.modOk('acc'));
+/* فرع اتضاف بعد الشهر ما خلص مش ناقص منه: وقت الإضافة جوه رقم الفرع (uid). رقم قديم من غير وقت = الفرع مطلوب */
+const bornAfter=(b,m)=>{const x=/^b([0-9a-z]{8})[0-9a-z]{1,4}$/.exec(b.id);if(!x)return false;const t=parseInt(x[1],36),p=m.split('-').map(Number);return t>17e11&&t<Date.now()+864e5&&t>=new Date(p[0],p[1],1).getTime()};
+const missTxt=(names,ar)=>EN()&&!ar?'Sales for '+names.join(' and ')+' are still missing. Add them to see what is left.':'مبيعات '+names.join(' و')+' لسه ناقصة. اكتبها عشان يظهر الفاضل.';
 const titleOf=x=>(x.note&&String(x.note).trim())||x.cat||'مصروف';
 
 /* ---------- المصروفات ---------- */
@@ -96,7 +102,7 @@ if(window.TidyChart){
     if(p.sal!=null)flow.push({l:'مرتبات الموظفين',v:p.sal,c:PL.lav});
     if(p.profit!=null)flow.push({l:p.profit<0?'الناقص بعد المصروفات':LEFT,v:Math.abs(p.profit),c:p.profit<0?PL.coral:PL.yellow});
     const cost=cats.map(c=>({l:c,v:p.byCat[c]}));if(p.sal)cost.push({l:'مرتبات الموظفين',v:p.sal});
-    return {title:'ملخص الشهر · '+fmtMonth(A.month),sub:p.profit==null?'اكتب مبيعات الشهر عشان يتحسب الفاضل':(p.profit<0?'الناقص بعد المصروفات '+money(Math.abs(p.profit)):LEFT+' '+money(p.profit)),shop:(T().S.cfg&&T().S.cfg.shopName)||'',file:'pnl-'+A.month,kinds:[
+    return {title:'ملخص الشهر · '+fmtMonth(A.month),sub:p.profit==null?p.miss?missTxt(p.miss):'اكتب مبيعات الشهر عشان يتحسب الفاضل':(p.profit<0?'الناقص بعد المصروفات '+money(Math.abs(p.profit)):LEFT+' '+money(p.profit)),shop:(T().S.cfg&&T().S.cfg.shopName)||'',file:'pnl-'+A.month,kinds:[
       {id:'flow',label:'المبيعات والتكلفة',type:'hbar',data:flow,fmt:fm,note:'الشرايط كلها بالقيمة المطلقة. '+LEFTN+'.'},
       {id:'cost',label:'التكلفة بالتفصيل',type:'donut',total:fm(p.cost!=null?p.cost:p.exTotal),totalLabel:'إجمالي التكلفة',data:cost.slice(0,8),fmt:fm}
     ]};
@@ -147,13 +153,14 @@ async function saveQuick(){
 }
 
 /* ---------- ملخص الشهر ---------- */
-function salesBrOf(){const o=A.cfg.salesBr&&A.cfg.salesBr[A.month]||{};const m={};let sum=0;brs().forEach(b=>{const v=r2(n(o[b.id]));m[b.id]=v;sum+=v});return {m,sum:r2(sum)}}
+function brSales(cfg,month){const o=cfg.salesBr&&cfg.salesBr[month]||{},m={};let sum=0;brs().forEach(b=>{const w=o[b.id]!=null&&o[b.id]!=='';m[b.id]=w?r2(n(o[b.id])):null;sum+=m[b.id]||0});return {m,sum:r2(sum)}}   // null = لسه ما اتكتبتش، و0 = اتكتبت صفر
 /* نفس منطق المبيعات بس من غير ما يعتمد على حالة التبويب (للرئيسية): cfg=acfg/main, cl=إقفالات الشهر */
 function salesCalc(cfg,cl,month){
-  const o=cfg.salesBr&&cfg.salesBr[month]||{};let sum=0;brs().forEach(b=>{sum+=r2(n(o[b.id]))});sum=r2(sum);
-  if(sum>0)return {v:sum,src:'branches'};
+  const sb=brSales(cfg,month),old1=brs().filter(b=>!bornAfter(b,month)),miss=(old1.length?old1:brs()).filter(b=>sb.m[b.id]==null).map(b=>b.name),per=perBr();
+  if(per&&sb.sum>0)return miss.length?{v:null,src:'branches',miss}:{v:sb.sum,src:'branches'};
   const m=cfg.sales&&cfg.sales[month];
   if(m!==undefined&&m!==null&&m!=='')return {v:r2(n(m)),src:'manual'};
+  if(!per&&sb.sum>0&&!miss.length)return {v:sb.sum,src:'branches'};
   const old=r2(cl.reduce((a,c)=>a+n(c.pos&&c.pos.total),0));
   return old>0?{v:old,src:'closings'}:{v:null,src:''};
 }
@@ -165,7 +172,7 @@ function pnlCalc(ex,cfg,cl,month,salCents){
   const sal=salCents==null?null:r2(salCents/100);
   const s=salesCalc(cfg,cl,month),cost=sal==null?null:r2(exTotal+sal);
   const profit=(s.v==null||cost==null)?null:r2(s.v-cost);
-  return {sales:s.v,salesSrc:s.src,byCat,draws:r2(draws),exTotal:r2(exTotal),sal,cost,profit};
+  return {sales:s.v,salesSrc:s.src,miss:s.miss||null,byCat,draws:r2(draws),exTotal:r2(exTotal),sal,cost,profit};
 }
 function pnl(){return pnlCalc(A.ex,A.cfg,A.cl,A.month,A.sal&&A.sal.month===A.month&&A.sal.res?A.sal.res.cents:null)}
 function loadSal(){
@@ -179,13 +186,16 @@ function tabPnl(){
   const p=pnl(),cats=Object.keys(p.byCat).sort((a,b)=>p.byCat[b]-p.byCat[a]);
   const row=(l,v,cls)=>'<div class="sr'+(cls?' '+cls:'')+'"><span>'+l+'</span><b class="num">'+v+'</b></div>';
   const pc=v=>p.sales?' <small class="muted">'+Math.round(v/p.sales*100)+'٪</small>':'';
-  const salesVal=A.cfg.sales&&A.cfg.sales[A.month]!=null?A.cfg.sales[A.month]:'';
+  const sv=A.cfg.sales&&A.cfg.sales[A.month],salesVal=sv!=null&&sv!==''?sv:p.salesSrc==='branches'&&p.sales!=null?p.sales:'',per=perBr(),sb=brSales(A.cfg,A.month);
+  const oldNote='الرقم ده جاي من التقفيلات القديمة. اكتب رقم عشان يحل مكانها.',miss=p.miss?'<div class="fnote" data-miss>'+esc(missTxt(p.miss))+'</div>':'';
+  const salesBox=per?brs().map(b=>'<label class="f">'+esc(b.name)+'<input class="inp num" type="number" inputmode="decimal" min="0" step="any" data-acfg="salesBr:'+esc(b.id)+'" value="'+(sb.m[b.id]==null?'':sb.m[b.id])+'" placeholder="من تقرير الكاشير"></label>').join('')+(miss||(p.sales!=null?row('مبيعات الشهر',money(p.sales),'big'):''))+'<small class="muted">'+(p.salesSrc==='closings'?oldNote:'اكتبها مرة واحدة في الشهر. مجموعها هو مبيعات الشهر في الملخص.')+'</small>':
+    '<label class="f">مبيعات الشهر (ج)<input class="inp num" type="number" inputmode="decimal" min="0" step="any" data-acfg="sales" value="'+esc(salesVal)+'" placeholder="'+(p.salesSrc==='closings'?esc(String(p.sales)):'اكتب إجمالي مبيعات الشهر')+'"><small>'+(p.salesSrc==='closings'?oldNote:'من تقرير الكاشير. بيتسجّل مرة واحدة في الشهر.')+'</small></label>';
   return monthBar()+(window.TidyChart&&(p.exTotal>0||p.sales>0)?TidyChart.btn('pnl'):'')+
-    '<section class="sum"><h3>المبيعات</h3><label class="f">مبيعات الشهر (ج)<input class="inp num" type="number" inputmode="decimal" min="0" step="any" data-acfg="sales" value="'+esc(salesVal)+'" placeholder="'+(p.salesSrc==='closings'?esc(String(p.sales)):'اكتب إجمالي مبيعات الشهر')+'"><small>'+(p.salesSrc==='branches'?'الرقم ده مجموع مبيعات الفروع من تبويب تقرير المحاسب.':p.salesSrc==='closings'?'الرقم ده جاي من التقفيلات القديمة. اكتب رقم عشان يحل مكانها.':'من تقرير الكاشير. بيتسجّل مرة واحدة في الشهر.')+'</small></label></section>'+
+    '<section class="sum"><h3>المبيعات</h3>'+salesBox+'</section>'+
     '<section class="sum"><h3>المصروفات</h3>'+(cats.map(c=>row(esc(c),money(p.byCat[c])+pc(p.byCat[c]))).join('')||'<div class="muted">مفيش مصروفات متسجّلة</div>')+
     row('إجمالي المصروفات',money(p.exTotal),'big')+row('مرتبات الموظفين'+(A.sal&&A.sal.res&&A.sal.res.locked?'':' <small class="muted">(تقديري لحد ما الشهر يتقفل)</small>'),p.sal==null?'...':money(p.sal)+pc(p.sal))+
     row('إجمالي التكلفة',p.cost==null?'...':money(p.cost),'big')+'</section>'+
-    '<section class="sum"><h3>'+LEFT+'</h3><small class="muted">'+LEFTN+'.</small>'+(p.profit==null?'<div class="muted">'+(p.sales==null?'اكتب مبيعات الشهر فوق عشان يتحسب الفاضل.':'بيتحسب...')+'</div>':
+    '<section class="sum"><h3>'+LEFT+'</h3><small class="muted">'+LEFTN+'.</small>'+(p.profit==null?'<div class="muted">'+(p.miss?esc(missTxt(p.miss)):p.sales==null?'اكتب مبيعات الشهر فوق عشان يتحسب الفاضل.':'بيتحسب...')+'</div>':
       (p.profit<0?'<div class="fnote" style="background:var(--bad-bg,#fbe3df);color:var(--bad,#a33)">المصروفات والمرتبات أكبر من المبيعات الشهر ده.</div>':'')+row('المبيعات − المصروفات − المرتبات',money(p.profit),'big')+(p.sales?row('الفاضل من المبيعات',Math.round(p.profit/p.sales*100)+'٪')+row('المصروفات من المبيعات',Math.round(p.exTotal/p.sales*100)+'٪')+row('المرتبات من المبيعات',p.sal==null?'...':Math.round(p.sal/p.sales*100)+'٪'):'')+row('متوسط الفاضل في اليوم',money(r2(p.profit/dim(A.month))))+
       (p.draws?row('اتسحب فعلاً (شركا)',money(p.draws)):''))+'</section>'+
     '<small class="muted">تكلفة الخامات هنا = المشتريات المسجّلة في المصروفات.</small>'+
@@ -199,7 +209,7 @@ function saveCsv(name,data){
 function csv(){
   const p=pnl(),out=[['البند','القيمة'],['مبيعات الشهر',p.sales==null?'':p.sales]];
   Object.keys(p.byCat).forEach(c=>out.push(['مصروف: '+c,p.byCat[c]]));
-  out.push(['إجمالي المصروفات',p.exTotal],['مرتبات',p.sal==null?'':p.sal],['إجمالي التكلفة',p.cost==null?'':p.cost],[LEFT,p.profit==null?'':p.profit],['ملحوظة',LEFTN],['مسحوبات الشركاء',p.draws]);
+  out.push(['إجمالي المصروفات',p.exTotal],['مرتبات',p.sal==null?'':p.sal],['إجمالي التكلفة',p.cost==null?'':p.cost],[LEFT,p.profit==null?'':p.profit],['ملحوظة',p.miss?missTxt(p.miss,1):LEFTN],['مسحوبات الشركاء',p.draws]);
   out.push([],['المصروفات'],['التاريخ','البند','النوع','المبلغ','المورّد','اتدفع','الفرع']);
   A.ex.slice().sort((a,b)=>a.date<b.date?-1:1).forEach(x=>out.push([x.date,x.note||'',x.cat,x.amount,x.supplier||'',FROM[x.from]||x.from,brName(x.branch)]));
   saveCsv('tidy-accounts-'+A.month+'.csv',out);
@@ -213,22 +223,21 @@ function accData(){
   const ids=brs().map(b=>b.id);
   A.ex.forEach(x=>{if(x.cat===DRAW)return;const id=x.branch&&ids.indexOf(x.branch)>=0?x.branch:(ids[0]||'');by[id]=r2((by[id]||0)+n(x.amount));const f=x.from||'drawer';pay[f]=r2((pay[f]||0)+n(x.amount))});
   credit=pay.credit||0;
-  const sb=salesBrOf();
+  const sb=brSales(A.cfg,A.month);
   return {p,by,pay,credit,sb,ids};
 }
 function accRows(d){
-  return d.ids.map(id=>{const s=d.sb.m[id]||0,e=d.by[id]||0;return {id,name:brName(id),sales:s,exp:e,net:r2(s-e)}});
+  return d.ids.map(id=>{const s=d.sb.m[id],e=d.by[id]||0;return {id,name:brName(id),sales:s==null?null:s,exp:e,net:s==null?null:r2(s-e)}});
 }
 function tabAcc(){
   const t=T(),{esc}=t;loadSal();const d=accData(),p=d.p,rows=accRows(d),multi=rows.length>1;
   const row=(l,v,cls)=>'<div class="sr'+(cls?' '+cls:'')+'"><span>'+l+'</span><b class="num">'+v+'</b></div>';
   const cats=Object.keys(p.byCat).sort((a,b)=>p.byCat[b]-p.byCat[a]);
   const pc=v=>p.exTotal?' <small class="muted">'+Math.round(v/p.exTotal*100)+'٪</small>':'';
-  const inputs=multi?'<section class="sum"><h3>مبيعات كل فرع (ج)</h3>'+rows.map(r=>'<label class="f">'+esc(r.name)+'<input class="inp num" type="number" inputmode="decimal" min="0" step="any" data-acfg="salesBr:'+esc(r.id)+'" value="'+(r.sales||'')+'" placeholder="من تقرير الكاشير"></label>').join('')+'<small class="muted">اكتبها مرة واحدة في الشهر. مجموعها هو مبيعات الشهر في الملخص.</small></section>':'';
   const cmp=multi?'<section class="sum"><h3>مقارنة الفروع</h3><div class="scroll"><table class="tbl" style="min-width:0"><thead><tr><th>الفرع</th><th>المبيعات</th><th>المصروفات</th><th>الصافي قبل المرتبات</th></tr></thead><tbody>'+
-    rows.map(r=>'<tr><td>'+esc(r.name)+'</td><td class="num">'+nf(r.sales)+'</td><td class="num">'+nf(r.exp)+'</td><td class="num '+(r.net<0?'neg':'')+'">'+sgn(r.net)+'</td></tr>').join('')+'</tbody></table></div><small class="muted">المرتبات مش موزّعة على الفروع، فبتظهر في الإجمالي بس.</small></section>':'';
+    rows.map(r=>'<tr><td>'+esc(r.name)+'</td><td class="num">'+(r.sales==null?'—':nf(r.sales))+'</td><td class="num">'+nf(r.exp)+'</td><td class="num '+(r.net<0?'neg':'')+'">'+(r.net==null?'—':sgn(r.net))+'</td></tr>').join('')+'</tbody></table></div><small class="muted">المرتبات مش موزّعة على الفروع، فبتظهر في الإجمالي بس.</small><div class="actions"><button class="btn" data-act="tab" data-t="pnl">افتح ملخص الشهر</button></div></section>':'';
   return monthBar()+
-    '<details class="tip"><summary>معلومة عن الصفحة</summary><p>تقرير جاهز تديه للمحاسب: كل الأرقام بتتجمّع من المصروفات والمرتبات والمبيعات المسجّلة.</p></details>'+inputs+
+    '<details class="tip"><summary>معلومة عن الصفحة</summary><p>تقرير جاهز تديه للمحاسب: كل الأرقام بتتجمّع من المصروفات والمرتبات والمبيعات المسجّلة.</p></details>'+(p.miss?'<div class="fnote" data-miss>'+esc(missTxt(p.miss))+'</div>':'')+
     '<section class="sum"><h3>الخلاصة</h3>'+row('المبيعات',p.sales==null?'—':money(p.sales))+row('المصروفات',money(p.exTotal))+row('المرتبات',p.sal==null?'...':money(p.sal))+row(LEFT,p.profit==null?'—':money(p.profit),'big')+'<small class="muted">'+LEFTN+'.</small>'+(d.credit?row('مصروفات آجلة لسه متدفعتش',money(d.credit)):'')+(p.draws?row('مسحوبات الشركاء',money(p.draws)):'')+'</section>'+
     cmp+
     '<section class="sum"><h3>المصروفات حسب النوع</h3>'+(cats.map(c=>row(esc(c),money(p.byCat[c])+pc(p.byCat[c]))).join('')||'<div class="muted">مفيش مصروفات</div>')+'</section>'+
@@ -240,8 +249,8 @@ function printReport(){
   const shop=(S.cfg&&S.cfg.shopName)||'المحل';
   const tb=(h,r)=>'<table><thead><tr>'+h.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+r.map(c=>'<tr>'+c.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
   const body='<h1>'+esc(shop)+' — تقرير '+esc(fmtMonth(A.month))+'</h1>'+
-    '<h2>الخلاصة</h2>'+tb(['البند','القيمة'],[['المبيعات',p.sales==null?'—':money(p.sales)],['المصروفات',money(p.exTotal)],['المرتبات',p.sal==null?'—':money(p.sal)],[LEFT,p.profit==null?'—':money(p.profit)],['ملحوظة',LEFTN],['مسحوبات الشركاء',money(p.draws)],['مصروفات آجلة',money(d.credit)]])+
-    (rows.length>1?'<h2>مقارنة الفروع</h2>'+tb(['الفرع','المبيعات','المصروفات','الصافي قبل المرتبات'],rows.map(r=>[r.name,nf(r.sales),nf(r.exp),sgn(r.net)])):'')+
+    '<h2>الخلاصة</h2>'+tb(['البند','القيمة'],[['المبيعات',p.sales==null?'—':money(p.sales)],['المصروفات',money(p.exTotal)],['المرتبات',p.sal==null?'—':money(p.sal)],[LEFT,p.profit==null?'—':money(p.profit)],['ملحوظة',p.miss?missTxt(p.miss,1):LEFTN],['مسحوبات الشركاء',money(p.draws)],['مصروفات آجلة',money(d.credit)]])+
+    (rows.length>1?'<h2>مقارنة الفروع</h2>'+tb(['الفرع','المبيعات','المصروفات','الصافي قبل المرتبات'],rows.map(r=>[r.name,r.sales==null?'—':nf(r.sales),nf(r.exp),r.net==null?'—':sgn(r.net)])):'')+
     '<h2>المصروفات حسب النوع</h2>'+tb(['النوع','المبلغ'],Object.keys(p.byCat).sort((a,b)=>p.byCat[b]-p.byCat[a]).map(c=>[c,money(p.byCat[c])]))+
     '<h2>تفاصيل المصروفات</h2>'+tb(['التاريخ','البند','النوع','الفرع','المبلغ','اتدفع'],A.ex.slice().sort((a,b)=>a.date<b.date?-1:1).map(x=>[x.date,x.note||'',x.cat,brName(x.branch),nf(n(x.amount)),FROM[x.from]||x.from||'']));
   const w=window.open('','_blank');if(!w){toast('المتصفح منع نافذة الطباعة');return}
@@ -249,8 +258,8 @@ function printReport(){
   w.document.close();w.focus();setTimeout(()=>{try{w.print()}catch(e){}},300);
 }
 function accCsv(){
-  const d=accData(),p=d.p,rows=accRows(d),out=[['تقرير '+fmtMonth(A.month)],['المبيعات',p.sales==null?'':p.sales],['المصروفات',p.exTotal],['المرتبات',p.sal==null?'':p.sal],[LEFT,p.profit==null?'':p.profit],['ملحوظة',LEFTN],['مصروفات آجلة',d.credit],['مسحوبات الشركاء',p.draws],[]];
-  if(rows.length>1){out.push(['مقارنة الفروع'],['الفرع','المبيعات','المصروفات','الصافي قبل المرتبات']);rows.forEach(r=>out.push([r.name,r.sales,r.exp,r.net]));out.push([])}
+  const d=accData(),p=d.p,rows=accRows(d),out=[['تقرير '+fmtMonth(A.month)],['المبيعات',p.sales==null?'':p.sales],['المصروفات',p.exTotal],['المرتبات',p.sal==null?'':p.sal],[LEFT,p.profit==null?'':p.profit],['ملحوظة',p.miss?missTxt(p.miss,1):LEFTN],['مصروفات آجلة',d.credit],['مسحوبات الشركاء',p.draws],[]];
+  if(rows.length>1){out.push(['مقارنة الفروع'],['الفرع','المبيعات','المصروفات','الصافي قبل المرتبات']);rows.forEach(r=>out.push([r.name,r.sales==null?'':r.sales,r.exp,r.net==null?'':r.net]));out.push([])}
   out.push(['تفاصيل المصروفات'],['التاريخ','البند','النوع','الفرع','المبلغ','المورّد','اتدفع']);
   A.ex.slice().sort((a,b)=>a.date<b.date?-1:1).forEach(x=>out.push([x.date,x.note||'',x.cat,brName(x.branch),x.amount,x.supplier||'',FROM[x.from]||x.from||'']));
   saveCsv('accountant-report-'+A.month+'.csv',out);
@@ -280,12 +289,14 @@ document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.tar
 document.addEventListener('change',async e=>{
   const x=e.target;if(!x||!x.dataset||!x.dataset.acfg)return;
   const t=T(),{S,wr,toast}=t;const k=x.dataset.acfg;let doc;
-  if(k.indexOf('salesBr:')===0){doc={salesBr:{[A.month]:{[k.slice(8)]:r2(n(x.value))}}}}
+  if(k.indexOf('salesBr:')===0){const raw=String(x.value).trim();doc={salesBr:{[A.month]:{[k.slice(8)]:raw===''?firebase.firestore.FieldValue.delete():r2(n(raw))}}}}
   else if(k==='sales'){const raw=String(x.value).trim();doc={sales:{[A.month]:raw===''?firebase.firestore.FieldValue.delete():r2(n(raw))}}}
   else doc={[k]:x.value};
   x.blur();
-  if(await wr(()=>S.db.doc('acfg/main').set(doc,{merge:true})))toast('اتحفظ');
+  if(await wr(()=>S.db.doc('acfg/main').set(doc,{merge:true}))){toast('اتحفظ');if(window.ThrillsDash)window.ThrillsDash.invalidate()}   // الرئيسية ماتفضلش بفاضل قديم 5 دقايق
 });
+/* الصفحة مابتتحدّثش والمؤشر جوه خانة. لما يخرج منها الأرقام تتحدّث، عشان مايفضلش فاضل قديم ظاهر */
+document.addEventListener('focusout',e=>{if(e.target.dataset&&e.target.dataset.acfg)setTimeout(refresh,60)});
 
-window.ThrillsAcct={hero:()=>ready()?{month:A.month,cat:A.cat,ex:A.ex,pnl:pnl(),DRAW,range,shiftM}:null,tab,clear,monthPnl:pnlCalc,_t:{r2,pnl,salesOf,accData}};
+window.ThrillsAcct={missTxt,hero:()=>ready()?{month:A.month,cat:A.cat,ex:A.ex,pnl:pnl(),DRAW,range,shiftM}:null,tab,clear,monthPnl:pnlCalc,_t:{r2,pnl,salesOf,accData}};
 })();
