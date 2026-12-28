@@ -281,7 +281,9 @@ document.addEventListener('click',async e=>{
     case 'xqfrom':el.closest('.xq-pay').hidden=true;$('#xq-frl').hidden=false;break;
     case 'xedit':xForm(el.dataset.id);break;
     case 'xsave':await saveX();break;
-    case 'xdel':{const {wr,closeModal}=t;const id=el.dataset.id,x=A.ex.find(e=>e.id===id)||{};if(await wr(()=>{const b=S.db.batch();b.delete(S.db.doc('expenses/'+id));t.olog(b,'exp-del',id,titleOf(x),{amount:x.amount==null?null:x.amount,date:x.date||'',cat:x.cat||''});return b.commit()})){closeModal();toast('اتحذف')}}break;
+    case 'xdel':{const {wr,closeModal}=t;const id=el.dataset.id,x=A.ex.find(e=>e.id===id)||{};
+      if(el.dataset.sure!=='1'){el.dataset.sure='1';el.classList.add('xsure');el.textContent=EN()?'Delete '+titleOf(x)+', '+nf(n(x.amount))+' EGP? Tap again to delete.':'تحذف '+titleOf(x)+'، '+money(n(x.amount))+'؟ اضغط تاني للحذف.';break}
+      if(await wr(()=>{const b=S.db.batch();b.delete(S.db.doc('expenses/'+id));t.olog(b,'exp-del',id,titleOf(x),{amount:x.amount==null?null:x.amount,date:x.date||'',cat:x.cat||''});return b.commit()})){closeModal();toast('اتحذف')}}break;
     case 'xcat':A.cat=el.dataset.c;rerender();break;
     case 'csv':csv();break;
     case 'print':printReport();break;
