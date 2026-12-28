@@ -75,7 +75,7 @@ function tabExps(){
     '<label class="f">النوع<select class="inp" id="xq-cat">'+CATS.concat([DRAW]).map(c=>'<option'+(A.lastCat===c?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select></label>'+
     brSel('xq-br',A.lastBr||(brs()[0]||{}).id)+
     /* T-35: دايمًا من الدرج ومكتوبة. الضغط عليها بيفتح الاختيارات، وبعد كل مصروف بترجع من الدرج */
-    '<div class="f xq-pay"><span>اتدفع إزاي</span><button type="button" class="btn" data-aa="xqfrom">'+FROM.drawer+'</button></div><label class="f" id="xq-frl" hidden>اتدفع إزاي<select class="inp" id="xq-from">'+Object.keys(FROM).map(k=>'<option value="'+k+'">'+FROM[k]+'</option>').join('')+'</select></label>'+
+    '<div class="f xq-pay"><span>اتدفع إزاي</span><button type="button" class="btn" data-aa="xqfrom">'+FROM.drawer+'</button></div><div id="xq-frl" hidden><label class="f">اتدفع إزاي<select class="inp" id="xq-from">'+Object.keys(FROM).map(k=>'<option value="'+k+'">'+FROM[k]+'</option>').join('')+'</select></label></div>'+
     onDay()+'<button type="submit" class="btn pri" data-aa="xquick">+ سجّل</button><div class="err" id="xq-err"></div></form>';
   return monthBar()+quick+(window.TidyChart&&list.length?TidyChart.btn('exps'):'')+
     '<div class="tiles"><div class="stat"><b class="num">'+nf(total)+'</b><span>إجمالي '+(A.cat==='all'?'المصروفات':esc(A.cat))+'</span></div><div class="stat"><b class="num">'+list.length+'</b><span>عدد البنود</span></div></div>'+
