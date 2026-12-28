@@ -19,7 +19,7 @@ const DRAW='مسحوبات الشركاء';
 const CATS=['خامات ومشتريات','مصنع','إيجار','كهرباء ومياه وغاز','صيانة','نظافة وأدوات','تسويق','مواصلات ونقل','أخرى'];
 const FROM={drawer:'من الدرج',owner:'شريك دفع من جيبه',bank:'من البنك / انستاباي',credit:'آجل (لسه متدفعش)'};
 const LEFT='الفاضل بعد المصروفات',LEFTN='المشتريات محسوبة كلها، حتى اللي لسه في المخزن';   // مش ربح: المخزون اللي في الرف مش مخصوم من المشتريات
-const A={month:'',cl:[],ex:[],cfg:{},ok:{c:false,e:false,g:false},unsubs:[],uid:null,subMonth:'',cat:'all',sal:null,salBusy:false,xform:null,lastCat:'أخرى',lastFrom:'drawer'};
+const A={month:'',cl:[],ex:[],cfg:{},ok:{c:false,e:false,g:false},unsubs:[],uid:null,subMonth:'',cat:'all',sal:null,salBusy:false,xform:null,lastCat:'أخرى'};
 
 /* ---------- data ---------- */
 function sub(){
@@ -71,7 +71,10 @@ function tabExps(){
   const quick='<form class="qadd" data-aa-form="xquick" autocomplete="off"><label class="f">إيه المصروف؟<input class="inp" id="xq-note" maxlength="150" data-sug="xq-names" placeholder="مثال: تنظيف زجاج" enterkeyhint="next"><datalist id="xq-names">'+names.map(s=>'<option value="'+esc(s)+'">').join('')+'</datalist></label>'+
     '<label class="f">المبلغ (ج)<input class="inp num" id="xq-amt" type="number" inputmode="decimal" min="0" step="any" placeholder="200" enterkeyhint="done"></label>'+
     '<label class="f">النوع<select class="inp" id="xq-cat">'+CATS.concat([DRAW]).map(c=>'<option'+(A.lastCat===c?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select></label>'+
-    brSel('xq-br',A.lastBr||(brs()[0]||{}).id)+'<button type="submit" class="btn pri" data-aa="xquick">+ سجّل</button><div class="err" id="xq-err"></div></form>';
+    brSel('xq-br',A.lastBr||(brs()[0]||{}).id)+
+    /* T-35: دايمًا من الدرج ومكتوبة. الضغط عليها بيفتح الاختيارات، وبعد كل مصروف بترجع من الدرج */
+    '<div class="f xq-pay"><span>اتدفع إزاي</span><button type="button" class="btn" data-aa="xqfrom">'+FROM.drawer+'</button></div><label class="f" id="xq-frl" hidden>اتدفع إزاي<select class="inp" id="xq-from">'+Object.keys(FROM).map(k=>'<option value="'+k+'">'+FROM[k]+'</option>').join('')+'</select></label>'+
+    '<button type="submit" class="btn pri" data-aa="xquick">+ سجّل</button><div class="err" id="xq-err"></div></form>';
   return monthBar()+quick+(window.TidyChart&&list.length?TidyChart.btn('exps'):'')+
     '<div class="tiles"><div class="stat"><b class="num">'+nf(total)+'</b><span>إجمالي '+(A.cat==='all'?'المصروفات':esc(A.cat))+'</span></div><div class="stat"><b class="num">'+list.length+'</b><span>عدد البنود</span></div></div>'+
     '<div class="chips">'+['all'].concat(cats).map(c=>'<button class="chip" data-aa="xcat" data-c="'+esc(c)+'" aria-pressed="'+(A.cat===c)+'">'+(c==='all'?'الكل':esc(c))+'</button>').join('')+'</div>'+
@@ -110,7 +113,7 @@ if(window.TidyChart){
 }
 function xForm(id){
   const t=T(),{S,esc,openModal}=t;const x=id?A.ex.find(e=>e.id===id):null;
-  const d=x||{date:defDate(),cat:A.lastCat,amount:'',supplier:'',from:A.lastFrom,payer:'',note:''};
+  const d=x||{date:defDate(),cat:A.lastCat,amount:'',supplier:'',from:'drawer',payer:'',note:''};
   A.xform={id:id||null};
   const cats=CATS.concat([DRAW]);if(d.cat&&cats.indexOf(d.cat)<0)cats.push(d.cat);
   openModal('<div class="pf acf"><h2>'+(x?'تعديل مصروف':'مصروف جديد')+'</h2>'+
@@ -138,13 +141,13 @@ async function saveX(){
   const doc=expDoc(old,{date,amount,cat:$('#xf-cat').value,note:$('#xf-note').value.trim(),supplier:$('#xf-sup').value.trim(),from:$('#xf-from').value,payer:$('#xf-payer').value.trim(),branch:$('#xf-br')?$('#xf-br').value:''});
   /* رقم ثابت للمصروف الجديد: لو الضغط اتكرر أو اتعاد الحفظ بيكتب نفس المستند مش واحد تاني */
   const eid=A.xform.id||(A.xform.nid=A.xform.nid||t.uid('ex'));
-  if(await wr(()=>S.db.doc('expenses/'+eid).set(doc))){A.lastCat=doc.cat;A.lastFrom=doc.from;A.xform=null;closeModal();toast('اتحفظ')}
+  if(await wr(()=>S.db.doc('expenses/'+eid).set(doc))){A.lastCat=doc.cat;A.xform=null;closeModal();toast('اتحفظ')}
 }
 async function saveQuick(){
   const t=T(),{S,$,wr,toast}=t;const err=m=>{const e=$('#xq-err');if(e)e.textContent=m};
   const note=$('#xq-note').value.trim(),amount=r2(n($('#xq-amt').value)),cat=$('#xq-cat').value;
   if(!(amount>0))return err('اكتب المبلغ');if(!note&&cat==='أخرى')return err('اكتب إيه المصروف');
-  const brEl=$('#xq-br');const doc=expDoc(null,{date:defDate(),amount,cat,note,from:A.lastFrom,branch:brEl?brEl.value:''});if(brEl)A.lastBr=brEl.value;
+  const brEl=$('#xq-br');const doc=expDoc(null,{date:defDate(),amount,cat,note,from:$('#xq-from').value,branch:brEl?brEl.value:''});if(brEl)A.lastBr=brEl.value;
   const qid=A.qid||(A.qid=t.uid('ex'));
   if(await wr(()=>S.db.doc('expenses/'+qid).set(doc))){
     A.qid=null;A.lastCat=cat;toast('اتسجّل '+money(amount));
@@ -275,6 +278,7 @@ document.addEventListener('click',async e=>{
     case 'mnext':setMonth(shiftM(A.month,1));break;
     case 'mpick':t.pickMonth(A.month,setMonth);break;
     case 'xquick':e.preventDefault();await saveQuick();break;
+    case 'xqfrom':el.closest('.xq-pay').hidden=true;$('#xq-frl').hidden=false;break;
     case 'xedit':xForm(el.dataset.id);break;
     case 'xsave':await saveX();break;
     case 'xdel':{const {wr,closeModal}=t;const id=el.dataset.id,x=A.ex.find(e=>e.id===id)||{};if(await wr(()=>{const b=S.db.batch();b.delete(S.db.doc('expenses/'+id));t.olog(b,'exp-del',id,titleOf(x),{amount:x.amount==null?null:x.amount,date:x.date||'',cat:x.cat||''});return b.commit()})){closeModal();toast('اتحذف')}}break;
