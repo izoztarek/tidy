@@ -58,6 +58,8 @@ const perBr=()=>brs().length>1&&(!window.TIDY||window.TIDY.modOk('acc'));
 /* فرع اتضاف بعد الشهر ما خلص مش ناقص منه: وقت الإضافة جوه رقم الفرع (uid). رقم قديم من غير وقت = الفرع مطلوب */
 const bornAfter=(b,m)=>{const x=/^b([0-9a-z]{8})[0-9a-z]{1,4}$/.exec(b.id);if(!x)return false;const t=parseInt(x[1],36),p=m.split('-').map(Number);return t>17e11&&t<Date.now()+864e5&&t>=new Date(p[0],p[1],1).getTime()};
 const missTxt=(names,ar)=>EN()&&!ar?'Sales for '+names.join(' and ')+' are still missing. Add them to see what is left.':'مبيعات '+names.join(' و')+' لسه ناقصة. اكتبها عشان يظهر الفاضل.';
+/* T-38: المصروف السريع في شهر غير الشهر الحالي بينزل آخر يوم فيه، فالتاريخ يتقال قبل الحفظ */
+const onDay=()=>{const d=defDate(),t=T().S.today;if(d===t)return '';const o={day:'numeric',month:'long'};if(d.slice(0,4)!==t.slice(0,4))o.year='numeric';const s=new Date(d+'T12:00:00').toLocaleDateString(window.TLOC,o);return '<small class="muted" id="xq-day">'+(EN()?'Will be recorded on '+s+'.':'هيتسجّل يوم '+s+'.')+'</small>'};
 const titleOf=x=>(x.note&&String(x.note).trim())||x.cat||'مصروف';
 
 /* ---------- المصروفات ---------- */
@@ -74,7 +76,7 @@ function tabExps(){
     brSel('xq-br',A.lastBr||(brs()[0]||{}).id)+
     /* T-35: دايمًا من الدرج ومكتوبة. الضغط عليها بيفتح الاختيارات، وبعد كل مصروف بترجع من الدرج */
     '<div class="f xq-pay"><span>اتدفع إزاي</span><button type="button" class="btn" data-aa="xqfrom">'+FROM.drawer+'</button></div><label class="f" id="xq-frl" hidden>اتدفع إزاي<select class="inp" id="xq-from">'+Object.keys(FROM).map(k=>'<option value="'+k+'">'+FROM[k]+'</option>').join('')+'</select></label>'+
-    '<button type="submit" class="btn pri" data-aa="xquick">+ سجّل</button><div class="err" id="xq-err"></div></form>';
+    onDay()+'<button type="submit" class="btn pri" data-aa="xquick">+ سجّل</button><div class="err" id="xq-err"></div></form>';
   return monthBar()+quick+(window.TidyChart&&list.length?TidyChart.btn('exps'):'')+
     '<div class="tiles"><div class="stat"><b class="num">'+nf(total)+'</b><span>إجمالي '+(A.cat==='all'?'المصروفات':esc(A.cat))+'</span></div><div class="stat"><b class="num">'+list.length+'</b><span>عدد البنود</span></div></div>'+
     '<div class="chips">'+['all'].concat(cats).map(c=>'<button class="chip" data-aa="xcat" data-c="'+esc(c)+'" aria-pressed="'+(A.cat===c)+'">'+(c==='all'?'الكل':esc(c))+'</button>').join('')+'</div>'+
