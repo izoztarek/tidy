@@ -64,7 +64,7 @@ function todo(){
   const tab=(tn,l)=>'<button class="btn" data-act="tab" data-t="'+tn+'">'+l+'</button>',who=id=>(S.staff||[]).find(x=>x.id===id),nm=n=>esc(U2.first(n||'موظف'));
   const add=(k,key,o)=>out.push(Object.assign({k,key},o));
   if(window.ThrillsSetup&&window.ThrillsSetup.needed())add(0,'setup',{ic:'gear',title:'جهّز المحل في دقايق',note:'اسم المحل والفروع والشيفتات والموظفين',acts:'<button class="btn" data-wz="open">ابدأ الإعداد</button>'});
-  const V=st&&stk.homeVals?stk.homeVals():null,val=v=>v>0?' · قيمتها حوالي '+j(v)+' ج':'';
+  const V=st&&stk.homeVals?stk.homeVals():null,val=v=>v>0?U2.L(' · قيمتها حوالي '+j(v)+' ج',' · worth about '+j(v)+' EGP'):'';
   if(st&&st.expired)add(1,'exp',{ic:'warn',title:st.expired+' دفعة خامات انتهت صلاحيتها',note:'لازم تتشال وتتسجّل هدر'+val(V&&V.expVal),acts:tab('expiry',U2.L('راجعها','Review'))});
   const fl=(D&&D.forgot(H.b))||((t.forgotList?t.forgotList():[]).filter(r=>inBr(r.branch))),flN=new Set(fl.map(r=>r.staffId||r.name)).size;
   if(fl.length)add(1,'forgot',{ic:'clock',title:flN===fl.length?fl.length+' موظف حضوره متسجّل من غير انصراف':fl.length+' تسجيل حضور من غير انصراف (لـ '+flN+' موظف)',note:fl.slice(0,4).map(r=>esc(r.name)+' ('+esc(fmtDate(r.date))+')').join('، '),wide:1,
