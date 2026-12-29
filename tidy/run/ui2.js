@@ -3,7 +3,7 @@
 (function(){
 'use strict';
 let on=true;try{on=localStorage.getItem('tidyrun.ui2')!=='0'}catch(e){}
-window.TidyU2sw={box:()=>'<section class="sec" id="u2sw"><h3>شكل لوحة المدير</h3><small class="muted">بيتغيّر على الجهاز ده بس، وتقدر ترجع في أي وقت. بياناتك وشاشة الحضور زي ما هي.</small><div class="chips" role="group" aria-label="شكل لوحة المدير"><button type="button" class="chip" data-u2set="0" aria-pressed="'+!on+'">الشكل الحالي</button><button type="button" class="chip" data-u2set="1" aria-pressed="'+on+'">الشكل الجديد</button></div></section>'};
+window.TidyU2sw={box:()=>'<section class="sec" id="u2sw"><h3>شكل لوحة المدير</h3><small class="muted">بيتغيّر على الجهاز ده بس، وتقدر ترجع في أي وقت. بياناتك وشاشة الحضور زي ما هي.</small><div class="chips" role="group" aria-label="شكل لوحة المدير"><button type="button" class="chip" data-u2set="0" aria-pressed="'+!on+'">الشكل القديم</button><button type="button" class="chip" data-u2set="1" aria-pressed="'+on+'">الشكل الجديد</button></div></section>'};
 document.addEventListener('click',e=>{
   const b=e.target.closest&&e.target.closest('[data-u2set]');if(!b||(b.dataset.u2set==='1')===on)return;
   try{localStorage.setItem('tidyrun.ui2',b.dataset.u2set)}catch(x){return}
