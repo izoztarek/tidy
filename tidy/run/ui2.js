@@ -295,6 +295,9 @@ function page(b){
   if(tab==='payset'){const s=q('[data-psal]');if(s&&s.closest('.sec')){const x=s.closest('.sec'),n=[...x.querySelectorAll('[data-psal]')],m=n.filter(i=>!i.value).length;fold(x,'ps',L('مرتب كل موظف','Salaries')+(m?' <span class="pill warn">'+L(m+' من غير مرتب',m+' missing')+'</span>':''),m>0)}}
   if(tab==='exps'){const f=q('.qadd');if(f){if(!q('.u2nx')){const x=mk('<button type="button" class="btn pri u2nx">'+L('+ مصروف','+ Expense')+'</button>');f.before(x);x.addEventListener('click',()=>{U.xq=1;f.hidden=false;x.hidden=true;const i=f.querySelector('input');f.querySelectorAll('select.u2hs').forEach(s=>s.__show&&s.__show());i&&i.focus()})}f.hidden=!U.xq;q('.u2nx').hidden=!!U.xq}}
   if(tab==='ledger'){b.querySelectorAll(':scope>.sec').forEach(s=>{const h=s.querySelector('h3');if(!h||s.closest('details'))return;const x=h.textContent.trim(),k=/سجل تعديلات/.test(x)?'la':/البنود المالية/.test(x)?'lf':/تبديلات/.test(x)?'lw':'';if(k){h.classList.add('u2gone');fold(s,k,E(x),false)}});const pb=b.querySelector('#pushbox');if(pb&&!pb.closest('details')){const h=pb.querySelector('h3');h&&h.classList.add('u2gone');fold(pb,'lp',L('إشعارات الموبايل','Phone notifications'),false)}}
+  /* U-07: زرار أسود واحد ظاهر. المخزون: أمر الشراء، وبعده خطوة التجهيز، وبعدها الاستلام */
+  if(tab==='stock'){const K=window.ThrillsStock,h=!!(K&&K.ensure()&&K.attention().low),s=q('.setup .btn[data-sk]'),r=q('[data-sk=recv]');if(s)s.classList.toggle('pri',!h);if(r)r.classList.toggle('pri',!h&&!s)}
+  if(tab==='ledger'){const x=q(':scope>.actions [data-xa=fin-open]');if(x)x.classList.toggle('pri',!window.ThrillsX.pendingLeaves())}
   if(tab==='count'&&!q('[data-ct]')){[...b.querySelectorAll(':scope>.sec')].slice(1).forEach((s,i)=>{const h=s.querySelector('h3');if(h){h.classList.add('u2gone');fold(s,'c'+i,E(h.textContent.trim()),false)}})}
   forms(b);
 }

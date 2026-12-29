@@ -260,9 +260,11 @@ function lvSub(){
 const pendingLeaves=()=>LV.list.filter(r=>r.status==='pending').length;
 function leaveSection(){
   const t=T(),{esc,fmtDate}=t;lvSub();
-  const pend=LV.list.filter(r=>r.status==='pending'),done=LV.list.filter(r=>r.status!=='pending').slice(0,8);
+  /* الشكل الجديد: أول طلب معروض فوق، فهنا الباقي بس */
+  const all=LV.list.filter(r=>r.status==='pending').sort((a,b)=>a.date<b.date?-1:1),u2=!!window.TidyU2&&all.length>0,pend=u2?all.slice(1):all,done=LV.list.filter(r=>r.status!=='pending').slice(0,8);
   const row=(r,btns)=>'<article class="item"><div class="who" style="flex:1 1 200px"><div><b>'+esc(r.staffName||'—')+'</b><small>'+esc(fmtDate(r.date))+' · '+esc(r.kind||'')+'</small></div></div><div class="st">'+btns+'</div></article>';
-  return '<section class="sec"><h3>طلبات الإجازة'+(pend.length?' <span class="pill warn">'+pend.length+'</span>':'')+'</h3>'+
+  if(u2&&!pend.length)return done.length?'<section class="sec"><h3>آخر القرارات</h3><div class="list">'+done.map(r=>row(r,'<span class="pill '+(LS[r.status]||LS.pending)[1]+'">'+(LS[r.status]||LS.pending)[0]+'</span>')).join('')+'</div></section>':'';
+  return '<section class="sec"><h3>'+(u2?'باقي طلبات الإجازة':'طلبات الإجازة')+(pend.length?' <span class="pill warn">'+pend.length+'</span>':'')+'</h3>'+
     (pend.length?'<div class="list">'+pend.map(r=>row(r,'<button class="btn sm ok" data-xa="lv-ok" data-id="'+esc(r.id)+'">موافقة</button><button class="btn sm bad" data-xa="lv-no" data-id="'+esc(r.id)+'">رفض</button>')).join('')+'</div>':'<div class="empty">مفيش طلبات مستنية.</div>')+
     (done.length?'<small class="muted">آخر القرارات</small><div class="list">'+done.map(r=>row(r,'<span class="pill '+(LS[r.status]||LS.pending)[1]+'">'+(LS[r.status]||LS.pending)[0]+'</span>')).join('')+'</div>':'')+
     '<small>الموافقة بتسجّل اليوم ده "إجازة بإذن" في المرتبات تلقائي (من غير خصم غياب).</small></section>';
