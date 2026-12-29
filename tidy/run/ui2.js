@@ -195,7 +195,7 @@ const NET=()=>L('الصافي المتوقع آخر الشهر','Expected net at
 /* كارتين الرئيسية */
 function two(dr,M){
   const c=dr.c,R=dr.rows.filter(x=>!x.st.orphan),inn=R.filter(x=>x.status==='in'),exp=R.filter(x=>x.status!=='off'&&x.status!=='future').length,p=M&&M.week&&M.week.pay;
-  return '<div class="u2two"><button type="button" class="b" data-act="tab" data-t="today"><strong>'+(c.in+c.done)+'/'+exp+'</strong><span>'+L('حضروا النهارده','came in today')+'</span><span class="fs">'+inn.slice(0,3).map(x=>av(x.st)).join('')+(inn.length>3?'<span class="av mr">+'+(inn.length-3)+'</span>':'')+'</span></button>'+
+  return '<div class="u2two"><button type="button" class="b" data-act="tab" data-t="today">'+(R.length&&!exp&&!(c.in+c.done)?'<strong>'+L('النهارده إجازة','Day off today')+'</strong>':'<strong>'+(c.in+c.done)+'/'+exp+'</strong><span>'+L('حضروا النهارده','came in today')+'</span>')+'<span class="fs">'+inn.slice(0,3).map(x=>av(x.st)).join('')+(inn.length>3?'<span class="av mr">+'+(inn.length-3)+'</span>':'')+'</span></button>'+
     (p?'<button type="button" class="l" data-act="tab" data-t="payroll" data-pm="'+E(p.forMonth)+'"><strong>'+(p.overdue||p.left<0?L('متأخرة','Late'):p.left===0?L('النهارده','Today'):p.left+' '+L(p.left>2&&p.left<11?'أيام':'يوم','days'))+'</strong><span>'+L('على مرتبات ','to pay ')+mon(p.forMonth)+'</span><span class="fs"><small>'+(p.locked?L('الشهر مقفول وجاهز','Closed and ready'):L('الشهر لسه مفتوح','Still open'))+'</small></span></button>':'')+'</div>';
 }
 /* تحريك السلايدر بيغيّر الجزء المتغيّر بس */
