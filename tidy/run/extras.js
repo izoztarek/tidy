@@ -247,11 +247,12 @@ async function swapCancelReq(id){const t=T();if(await t.wr(()=>t.S.db.doc('swapr
 /* ---------- طلبات الإجازة: الموظف بيطلب، والمدير بيوافق (بتتحوّل لبند "إجازة بإذن" في المرتبات) ---------- */
 const LK=['إجازة عادية','ظرف طارئ','مرضي'];
 const LS={pending:['مستنية','warn'],approved:['اتوافق عليها','ok'],rejected:['اترفضت','bad']};
-const LV={list:[],uid:null,unsub:null};
+const LV={list:[],uid:null,unsub:null,ok:false};
 function lvSub(){
   const t=T(),S=t.S;const u=S.fbUser&&S.fbUser.uid;if(!S.isAdmin||!u||!S.db||LV.uid===u)return;
-  if(LV.unsub){try{LV.unsub()}catch(e){}}LV.uid=u;
-  LV.unsub=S.db.collection('leavereqs').orderBy('ts','desc').limit(40).onSnapshot(q=>{
+  if(LV.unsub){try{LV.unsub()}catch(e){}}LV.uid=u;LV.ok=false;
+  LV.unsub=S.db.collection('leavereqs').orderBy('ts','desc').limit(40).onSnapshot({includeMetadataChanges:true},q=>{
+    if(!q.metadata.fromCache)LV.ok=true;   // رد السيرفر وصل، مش نسخة المتصفح بس
     LV.list=t.mapDocs(q);const a=document.activeElement;
     if(S.view==='admin'&&!document.querySelector('#modal .sheet')&&!(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))){if(S.tab==='ledger')t.adminBody();else if(S.tab==='home'&&window.ThrillsHome)window.ThrillsHome.refresh()}
   },()=>{});
@@ -266,6 +267,8 @@ function leaveSection(){
     (done.length?'<small class="muted">آخر القرارات</small><div class="list">'+done.map(r=>row(r,'<span class="pill '+(LS[r.status]||LS.pending)[1]+'">'+(LS[r.status]||LS.pending)[0]+'</span>')).join('')+'</div>':'')+
     '<small>الموافقة بتسجّل اليوم ده "إجازة بإذن" في المرتبات تلقائي (من غير خصم غياب).</small></section>';
 }
+/* زراير السطر بتتقفل لحد ما الحفظ يخلص */
+const hold=(id,f)=>window.TidyU2?window.TidyU2.hold(id,f):f();
 async function leaveDecide(id,ok){
   const t=T(),{S,wr,toast,uid}=t;const r=LV.list.find(x=>x.id===id);if(!r||r.status!=='pending')return;
   const b=S.db.batch();
@@ -371,8 +374,8 @@ document.addEventListener('click',async e=>{
     case 'leave-me':leaveOpen(t.S.me);break;
     case 'lv-kind':if(state.lv){state.lv.kind=b.dataset.k;document.querySelectorAll('#lv-k .chip').forEach(c=>c.setAttribute('aria-pressed',String(c===b)))}break;
     case 'lv-go':await leaveGo();break;
-    case 'lv-ok':await leaveDecide(b.dataset.id,true);break;
-    case 'lv-no':await leaveDecide(b.dataset.id,false);break;
+    case 'lv-ok':await hold(b.dataset.id,()=>leaveDecide(b.dataset.id,true));break;
+    case 'lv-no':await hold(b.dataset.id,()=>leaveDecide(b.dataset.id,false));break;
     case 'who-pick':whoPick(b.dataset.kind,b.dataset.id);break;
     case 'swap-me':swapOpen(t.S.me);break;
     case 'swap-go':await swapGo();break;
@@ -388,5 +391,5 @@ document.addEventListener('click',async e=>{
   }
 });
 
-window.ThrillsX={leaves:()=>LV.list,bestBox,pendingLeaves,leaveSub:lvSub,tabLedger,themeBox,bestBanner,myRecord,whoOpen};
+window.ThrillsX={leaves:()=>LV.list,leavesOk:()=>LV.ok,bestBox,pendingLeaves,leaveSub:lvSub,tabLedger,themeBox,bestBanner,myRecord,whoOpen};
 })();

@@ -11,7 +11,7 @@ document.addEventListener('click',e=>{
 });
 if(!on)return;
 
-const T=()=>window.__T,U={i:0,q:'',last:'',html:'',fp:false,pid:null},LTR=()=>window.__lang==='en';
+const T=()=>window.__T,U={q:'',last:'',html:'',fp:false,pid:null,all:false,rows:[],bz:new Map()},LTR=()=>window.__lang==='en';
 const nf=x=>Number(x).toLocaleString(window.TLOC);
 const first=n=>{const p=String(n||'').trim().split(/\s+/);return /^(عبد|أبو|ابو|أم|ام)$/.test(p[0])&&p[1]?p[0]+' '+p[1]:p[0]};
 /* عدد بالعربي: واحد، اتنين، 3-10، 11+ */
@@ -30,13 +30,15 @@ A0.h=(s,x)=>bg(h0(s,x),s);A0.row=r=>bg(r0(r),window.__T&&window.__T.S.staff.find
 
 /* ---------- الجملة الكبيرة فوق (من الداتا الموجودة) ---------- */
 const H={
+  /* U-04: كل المستني في قايمة، الأخطر الأول. السطر اللي بيتحفظ (U.bz) بيفضل مكانه وزرايره مقفولة لحد ما الحفظ يخلص */
   home(){
-    const HM=window.ThrillsHome;if(!HM||!HM.need)return '';
-    const L=HM.need();if(!L.length)return '<h2>كله تمام. مفيش حاجة مستنياك.</h2>';
-    U.i=(U.i%L.length+L.length)%L.length;const x=L[U.i],who=(x.who||[]).filter(Boolean).slice(0,3);
-    return '<div class="u2pile"><article class="c"><div class="tp">'+(who.length?'<span class="fc3" aria-hidden="true">'+who.map(av).join('')+'</span>':'<span class="ico '+x.lvl+'">'+HM.icon(x.ic)+'</span>')+
-      (L.length>1?'<button type="button" class="nx" data-u2="next" aria-label="اللي بعده"><span class="num">'+(U.i+1)+(LTR()?' / ':' من ')+L.length+'</span></button>':'')+'</div>'+
-      '<h2>'+x.title+'</h2><p class="nt">'+x.note+'</p><div class="ac">'+x.acts+'</div></article>'+(L.length>1?'<s></s>':'')+(L.length>2?'<s></s>':'')+'</div>';
+    const HM=window.ThrillsHome;if(!HM||!HM.todo)return '';
+    const q=HM.todo(),R=q.rows.slice();U.bz.forEach((b,key)=>{const i=R.findIndex(x=>x.key===key);if(i<0)R.splice(Math.min(b.i,R.length),0,b.x)});U.rows=R;
+    if(!R.length)return q.ready?'<h2 tabindex="-1">'+L('كله تمام','All good')+'</h2><p>'+L('مفيش حاجة مستنياك دلوقتي.','Nothing is waiting for you right now.')+'</p>':'<h2 tabindex="-1">'+L('بيحمّل…','Loading…')+'</h2>';
+    const W=['',L('مشكلة','Problem'),L('محتاج ردك','Needs your reply'),L('خد بالك','Heads up')],C=['','bad','ask','warn'],show=U.all?R:R.slice(0,5),n=R.length;
+    return '<h2 tabindex="-1">'+L(cnt(n,'حاجة واحدة مستنياك','حاجتين مستنيينك','حاجات مستنياك','حاجة مستنياك'),n===1?'1 thing is waiting for you':n+' things are waiting for you')+'</h2><div class="u2ls"><ul>'+
+      show.map(x=>{const bz=U.bz.has(x.key),b=bz&&U.bz.get(x.key);return '<li class="'+C[x.k]+(x.wide?' wd':'')+(b&&b.bye?' bye':'')+'" data-key="'+E(x.key)+'" tabindex="-1"'+(bz?' aria-busy="true"':'')+'><span class="ci"'+(x.who?' style="background:'+rc(x.who)+'"':'')+' aria-hidden="true">'+(x.who?av(x.who):HM.icon(x.ic))+'</span><div class="tx">'+(W[x.k]?'<small>'+W[x.k]+'</small>':'')+'<b>'+x.title+'</b><span>'+x.note+'</span></div><div class="ac">'+(bz?x.acts.replace(/<button /g,'<button disabled '):x.acts)+'</div></li>'}).join('')+'</ul>'+
+      (n>show.length?'<button type="button" class="mo" data-u2="more">'+L('وكمان '+(n-5),(n-5)+' more')+'</button>':'')+'</div>';
   },
   today(){
     const t=T(),S=t.S,k=S.adm.date,d=t.dayRows(k,S.adm.branch),R=d.rows.filter(x=>!x.st.orphan&&x.status!=='off'&&x.status!=='future');
@@ -81,15 +83,20 @@ function hours(R){
   const mx=Math.max(1,...H1.map(q=>q[0])),n=new Date(),nh=n.getHours()+(n.getHours()<a?24:0),v=clamp(gv('hr',nh),a,b-1),c=H1[v-a];
   return dyn('<div class="u2bars hrs">'+H1.map((q,i)=>'<span class="'+(i===v-a?'on':'')+'">'+(q[1]?'<s style="height:'+q[1]/mx*100+'%"></s>':'')+'<i style="height:'+(q[0]-q[1])/mx*100+'%"></i></span>').join('')+'</div><div class="u2ax"><span>'+hm12(a)+'</span><b>'+L('الساعة ','')+hm12(v)+': '+(c[0]-c[1])+L(' من ',' of ')+c[0]+'</b><span>'+hm12(b)+'</span></div>')+'<input type="range" class="u2ov" id="u2r" data-k="hr" min="'+a+'" max="'+(b-1)+'" step="1" value="'+v+'" aria-label="'+L('اختار الساعة','Pick an hour')+'">';
 }
+/* أثر الإجازة: الفرع هيشتغل بكام لو اتوافق */
+function lvOn(r){
+  const t=T(),S=t.S,X=window.ThrillsX,s=S.staff.find(x=>x.id===r.staffId),b=s&&s.branch,nd=k=>S.staff.filter(x=>x.active!==false&&x.branch===b&&!t.isOffOn(x,k)&&!X.leaves().some(l=>l.status==='approved'&&l.date===k&&l.staffId===x.id)).length;
+  return {s,nd,off:!!s&&t.isOffOn(s,r.date),n0:s?nd(r.date):0};
+}
+function lvFx(r){const o=lvOn(r);return !o.s?'':o.off?L('اليوم ده إجازته أصلًا.','Already a day off.'):L('الفرع هيشتغل بـ '+(o.n0-1)+' بدل '+o.n0+'.','The branch runs with '+(o.n0-1)+' instead of '+o.n0+'.')}
 H.ledger=()=>{
   const t=T(),S=t.S,X=window.ThrillsX,Q=((X&&X.leaves&&X.leaves())||[]).filter(r=>r.status==='pending').sort((a,b)=>a.date<b.date?-1:1);
   if(!Q.length)return '<h2>'+L('مفيش طلبات إجازة مستنياك','No leave requests waiting')+'</h2>';
-  const r=Q[0],s=S.staff.find(x=>x.id===r.staffId),b=s&&s.branch,nd=k=>S.staff.filter(x=>x.active!==false&&x.branch===b&&!t.isOffOn(x,k)&&!X.leaves().some(l=>l.status==='approved'&&l.date===k&&l.staffId===x.id)).length;
-  const off=s&&t.isOffOn(s,r.date),n0=nd(r.date),days=[-3,-2,-1,0,1,2,3].map(i=>t.addDays(r.date,i));
+  const r=Q[0],{s,nd,off,n0}=lvOn(r),bz=U.bz.has(r.id)?' disabled':'',days=[-3,-2,-1,0,1,2,3].map(i=>t.addDays(r.date,i));
   return '<div class="u2who">'+(s?'<button type="button" data-pf="'+E(s.id)+'" aria-label="بروفايل '+E(s.name)+'">'+av(s)+'</button>':'')+'<h2>'+L('طلب إجازة: '+E(first(r.staffName||'موظف'))+'، '+E(t.fmtDate(r.date)),'Leave request: '+E(first(r.staffName||''))+', '+E(t.fmtDate(r.date)))+'</h2></div><p>'+
     (s?(off?L('اليوم ده إجازته أصلًا.','Already a day off.'):L('لو وافقت، الفرع هيشتغل بـ '+(n0-1)+' بدل '+n0+'.','If you approve, the branch runs with '+(n0-1)+' instead of '+n0+'.')):'')+(Q.length>1?' '+L('وفي '+(Q.length-1)+' طلب كمان تحت.',(Q.length-1)+' more below.'):'')+'</p>'+
     (s?'<div class="u2wk">'+days.map(k=>'<span class="'+(k===r.date?'on':'')+'"><small>'+E(new Date(t.fromKey(k)).toLocaleDateString(window.TLOC,{weekday:'short'}))+'</small><b>'+(nd(k)-(k===r.date&&!off?1:0))+'</b><small>'+(+k.slice(8))+'</small></span>').join('')+'</div><small class="u2nt">'+L('الرقم: كام واحد في الشيفت لو وافقت.','Number: people on shift if you approve.')+'</small>':'')+
-    '<div class="u2ac"><button class="btn pri" data-xa="lv-ok" data-id="'+E(r.id)+'">'+L('موافق','Approve')+'</button><button class="btn" data-xa="lv-no" data-id="'+E(r.id)+'">'+L('لأ','Decline')+'</button></div>';
+    '<div class="u2ac"><button class="btn pri" data-xa="lv-ok" data-id="'+E(r.id)+'"'+bz+'>'+L('موافق','Approve')+'</button><button class="btn" data-xa="lv-no" data-id="'+E(r.id)+'"'+bz+'>'+L('لأ','Decline')+'</button></div>';
 };
 /* التقارير: مين محتاج كلام في الفترة المختارة */
 H.report=()=>{
@@ -313,10 +320,12 @@ function sync(){
   const t=T(),el=document.getElementById('u2h');if(!t||!el||U.drag)return;memo={};
   const S=t.S,sh=el.closest('.shell'),tab=S.tab;
   document.body.dataset.sec=sh.dataset.sec;
-  if(U.last!==tab){U.last=tab;U.i=0;sh.classList.add('go');setTimeout(()=>sh.classList.remove('go'),700);
+  if(U.last!==tab){U.last=tab;U.all=false;sh.classList.add('go');setTimeout(()=>sh.classList.remove('go'),700);
     const c=sh.querySelector('.subtabs [aria-pressed=true]');if(c&&c.parentNode.scrollWidth>c.parentNode.clientWidth)c.scrollIntoView({inline:'center',block:'nearest'})}
   let h='';try{const lk=window.TIDY&&window.TIDY.locked&&window.TIDY.locked(tab);h=H[tab]&&!lk?H[tab]():''}catch(e){h=''}
-  if(el.__h!==h&&!(el.querySelector('.dr'))){el.__h=h;el.innerHTML=h;sh.classList.toggle('hh',!!h)}
+  if(el.__h!==h){const f=el.contains(document.activeElement)&&document.activeElement,li=f&&f.closest('li[data-key]'),fk=li&&li.dataset.key,fi=li?[...li.querySelectorAll('button,a')].indexOf(f):-1;
+    el.__h=h;el.innerHTML=h;sh.classList.toggle('hh',!!h);
+    if(fk){const l=el.querySelector('li[data-key="'+CSS.escape(fk)+'"]');if(l){const b=l.querySelectorAll('button,a')[fi];(b&&!b.disabled?b:l).focus({preventScroll:true})}}}
   if(tab==='staff')filt();
 }
 let q=0;const later=()=>{if(!q)q=requestAnimationFrame(()=>{q=0;sync()})};
@@ -374,16 +383,25 @@ document.addEventListener('click',e=>{
   const b=e.target.closest&&e.target.closest('[data-u2]');if(!b)return;
   if(b.dataset.u2==='inc'){const q=document.getElementById('u2r');const v=clamp(Number(q.value)+b.dataset.d*q.step,+q.min,+q.max);q.value=v;V[q.dataset.k]=v;redo()}
   else if(b.dataset.u2==='pick'){V[b.dataset.k]=b.dataset.v;const l=b.parentNode.scrollLeft;sync();const n=document.querySelector('#u2h [data-u2=pick][data-v="'+CSS.escape(b.dataset.v)+'"]');if(n){n.parentNode.scrollLeft=l;n.focus({preventScroll:true})}}
-  else if(b.dataset.u2==='next'){U.i++;sync();const n=document.querySelector('#u2h .nx');if(n)n.focus({preventScroll:true})}
+  else if(b.dataset.u2==='more'){U.all=true;sync();const n=document.querySelectorAll('#u2h li')[5];if(n)n.focus({preventScroll:true})}
   else if(b.dataset.u2==='flip'){U.fp=!U.fp;const d=document.getElementById('u2bd');d.classList.toggle('on',U.fp);d.querySelector('.a').inert=U.fp;d.querySelector('.b').inert=!U.fp;d.querySelector(U.fp?'.b .u2fl':'.a .u2fl').focus({preventScroll:true})}
   else if(b.dataset.u2==='day'){document.querySelectorAll('.u2cm button').forEach(x=>x.setAttribute('aria-pressed',x===b));document.getElementById('u2dl').innerHTML=dayLine(b.dataset.id,b.dataset.k)}
 });
-/* سحب كارت الرئيسية بالجنب (زرار "1 من 5" بيعمل نفس الحاجة) */
-let g=null;
-document.addEventListener('pointerdown',e=>{const c=e.target.closest&&e.target.closest('.u2pile>.c');if(!c||e.target.closest('button,a')||!document.querySelector('#u2h .nx'))return;g={c,x:e.clientX,y:e.clientY,d:0}});
-document.addEventListener('pointermove',e=>{if(!g)return;const d=e.clientX-g.x;if(!g.on){if(Math.abs(d)<8)return;if(Math.abs(e.clientY-g.y)>Math.abs(d)){g=null;return}g.on=1;g.c.classList.add('dr')}g.d=d;g.c.style.transform='translateX('+d+'px) rotate('+d/30+'deg)'});
-const end=ok=>{if(!g)return;const {c,d,on:o}=g;g=null;if(!o)return;c.classList.remove('dr');c.style.transform='';if(ok&&Math.abs(d)>70){U.i+=(d>0)!==LTR()?1:-1;sync()}};
-document.addEventListener('pointerup',()=>end(true));document.addEventListener('pointercancel',()=>end(false));
-
-window.TidyU2={sync,card,open,search,two,more,home};
+/* حفظ من سطر: الزراير تتقفل، والسطر يختفي بعد نجاح الحفظ بس. لو فشل يفضل مكانه */
+async function hold(key,f){
+  if(U.bz.has(key))return;const i=U.rows.findIndex(x=>x.key===key),home=T().S.tab==='home'&&i>=0,row=U.rows[i];
+  const h=document.getElementById('u2h'),foc=home&&h&&h.contains(document.activeElement);
+  U.bz.set(key,home?{i,x:row}:{i:1e9,x:null});
+  if(!home)U.bz.get(key).x={k:2,key,ic:'cal',title:'',note:'',acts:''};
+  try{const p=f();sync();await p}
+  finally{
+    const b=U.bz.get(key),still=()=>window.ThrillsHome.todo().rows.some(x=>x.key===key);
+    if(home&&T().S.tab==='home'&&!still()){
+      if(!matchMedia('(prefers-reduced-motion:reduce)').matches){b.bye=true;sync();await new Promise(r=>setTimeout(r,200))}
+      U.bz.delete(key);sync();
+      if(foc){const l=document.querySelectorAll('#u2h li'),n=l[Math.min(i,l.length-1)]||document.querySelector('#u2h h2');if(n)n.focus({preventScroll:true})}
+    }else{U.bz.delete(key);sync()}
+  }
+}
+window.TidyU2={L,first,lvFx,hold,sync,card,open,search,two,more,home};
 })();

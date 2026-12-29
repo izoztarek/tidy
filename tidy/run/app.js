@@ -1513,8 +1513,7 @@ document.addEventListener('click',async e=>{
     case 'swap-go':await swapGo();break;
     case 'swap-cancel':await swapCancel(t.dataset.d,t.dataset.a,t.dataset.b);break;
     case 'ff-go':await fixForgotGo(t.dataset.id,t.dataset.m);break;
-    case 'perm-ok':await permDecide(t.dataset.id,'ok');break;
-    case 'perm-no':await permDecide(t.dataset.id,'no');break;
+    case 'perm-ok':case 'perm-no':{const f=()=>permDecide(t.dataset.id,a.slice(5));await(window.TidyU2?window.TidyU2.hold(t.dataset.id,f):f());break}
     case 'rec-fix':{const r=(S.att.concat(recordsFor(S.adm.date))).find(x=>x.id===t.dataset.id)||olderRec(t.dataset.id);if(r)await fixForgot(r)}break;
     case 'rec-edit':{const r=recordsFor(S.adm.date).find(x=>x.id===t.dataset.id);if(r)recModal(r)}break;
     case 'preset':{const p=preset(t.dataset.p);S.rep.from=p[0];S.rep.to=p[1];runReport()}break;

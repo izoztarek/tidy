@@ -57,6 +57,34 @@ function items(){
   return {list:out,dr,hasStock:!!st};
 }
 
+/* قايمة الشكل الجديد (U-04): كل المستني في قايمة واحدة، الأخطر الأول. k: 0 تجهيز، 1 مشكلة، 2 محتاج ردك، 3 خد بالك.
+   ready=false لحد ما الطلبات والمخزون والمرتبات يوصلوا، عشان "كله تمام" ماتظهرش بدري */
+function todo(){
+  const t=T(),{S,esc,fmtT,fmtDate}=t,D=dash(),M=D?D.metrics(H.b):null,stk=window.ThrillsStock,inv=!!stk&&invOk(),stOk=!inv||stk.ensure(),st=inv&&stOk?stk.attention():null,X=window.ThrillsX,U2=window.TidyU2,out=[];
+  const tab=(tn,l)=>'<button class="btn" data-act="tab" data-t="'+tn+'">'+l+'</button>',who=id=>(S.staff||[]).find(x=>x.id===id),nm=n=>esc(U2.first(n||'موظف'));
+  const add=(k,key,o)=>out.push(Object.assign({k,key},o));
+  if(window.ThrillsSetup&&window.ThrillsSetup.needed())add(0,'setup',{ic:'gear',title:'جهّز المحل في دقايق',note:'اسم المحل والفروع والشيفتات والموظفين',acts:'<button class="btn" data-wz="open">ابدأ الإعداد</button>'});
+  const V=st&&stk.homeVals?stk.homeVals():null,val=v=>v>0?' · قيمتها حوالي '+j(v)+' ج':'';
+  if(st&&st.expired)add(1,'exp',{ic:'warn',title:st.expired+' دفعة خامات انتهت صلاحيتها',note:'لازم تتشال وتتسجّل هدر'+val(V&&V.expVal),acts:tab('expiry',U2.L('راجعها','Review'))});
+  const fl=(D&&D.forgot(H.b))||((t.forgotList?t.forgotList():[]).filter(r=>inBr(r.branch))),flN=new Set(fl.map(r=>r.staffId||r.name)).size;
+  if(fl.length)add(1,'forgot',{ic:'clock',title:flN===fl.length?fl.length+' موظف حضوره متسجّل من غير انصراف':fl.length+' تسجيل حضور من غير انصراف (لـ '+flN+' موظف)',note:fl.slice(0,4).map(r=>esc(r.name)+' ('+esc(fmtDate(r.date))+')').join('، '),wide:1,
+    acts:fl.slice(0,3).map(r=>'<button class="btn" data-act="rec-fix" data-id="'+esc(r.id)+'">اقفل '+esc(r.name.split(' ')[0])+'</button>').join('')});
+  if(X&&X.leaveSub)X.leaveSub();
+  const yn=(k,id,l)=>'<button class="btn pri" data-'+k[0]+'="'+k[1]+'" data-id="'+esc(id)+'" aria-label="'+U2.L('موافق، ','Approve, ')+l+'">'+U2.L('موافق','Approve')+'</button><button class="btn" data-'+k[0]+'="'+k[2]+'" data-id="'+esc(id)+'" aria-label="'+U2.L('لأ، ','Decline, ')+l+'">'+U2.L('لأ','Decline')+'</button>';
+  ((X&&X.leaves&&X.leaves())||[]).filter(r=>r.status==='pending').sort((a,b)=>a.date<b.date?-1:1).forEach(r=>{const l=U2.L('إجازة '+nm(r.staffName)+'، ',nm(r.staffName)+"'s leave, ")+esc(fmtDate(r.date)),fx=U2.lvFx(r);
+    add(2,r.id,{who:who(r.staffId),ic:'cal',title:l,note:esc(r.kind||'')+(fx?(r.kind?'. ':'')+fx:''),wide:1,acts:yn(['xa','lv-ok','lv-no'],r.id,l)})});
+  (t.permNeed?t.permNeed():[]).filter(r=>inBr(r.branch)).forEach(r=>{const l=esc(r.name)+' استأذن '+fmtT(r.outAt);
+    add(2,r.id,{who:who(r.staffId),ic:'door',title:l+(r.earlyLeave&&r.earlyLeave.mins?' لمدة '+esc(t.fmtDur(r.earlyLeave.mins)):' (مدة مش معروفة)'),note:esc(fmtDate(r.date))+' · محدش اتبلّغ'+t.permLeft(r),wide:1,acts:yn(['act','perm-ok','perm-no'],r.id,l)})});
+  const LD=window.ThrillsLeads;if(LD){LD.sub();const nl=LD.fresh();if(nl)add(2,'leads',{ic:'mail',title:nl+' طلب جديد من موقع Tidy',note:'تواصل مع صاحب الطلب على واتساب',acts:'<button class="btn" data-ld="open">افتح الطلبات</button>'})}
+  if(window.TIDY&&window.TIDY.isOwner&&window.TIDY.ask)add(2,'team',{ic:'lock',title:'المدير بتاعك بيشوف المرتبات',note:'تسيبها مفتوحة له ولا تقفلها؟',acts:'<a class="btn" href="../app/?tab=team">افتح المديرين</a>'});
+  const ab=t.dayRows(S.today,H.b).rows.filter(x=>x.status==='absent');
+  if(ab.length)add(3,'absent',{who:ab.length===1?ab[0].st:null,ic:'user',title:ab.length+' غايب النهارده',note:ab.slice(0,5).map(x=>esc(x.st.name)).join('، '),acts:tab('today',U2.L('شوفها','View'))});
+  if(st&&st.soon)add(3,'soon',{ic:'warn',title:st.soon+' دفعة قربت تنتهي',note:(esc(stk.exList().filter(x=>x.d>=0).slice(0,4).map(x=>x.b.name).join('، '))||'استخدمها الأول')+val(V&&V.soonVal),acts:tab('expiry',U2.L('شوفها','View'))});
+  if(st&&st.low)add(3,'low',{ic:'box',title:st.low+' خامة تحت الحد الأدنى',note:'محتاجة طلبية',acts:'<button class="btn" data-sk="po-from-stock">'+U2.L('اطلبها','Order')+'</button>'});
+  const ds=D&&D.state?D.state():{};
+  return {rows:out.map((x,i)=>[x,i]).sort((a,b)=>a[0].k-b[0].k||a[1]-b[1]).map(x=>x[0]),ready:!!(stOk&&ds.loaded&&!ds.err&&(!X||!X.leavesOk||X.leavesOk()))};
+}
+
 /* ---------- كروت (تصميم Tidy: حدود حبر + ظل صلب، ألوان الأقسام) ---------- */
 const IC={
   cal:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/>',
@@ -256,5 +284,5 @@ document.addEventListener('click',e=>{
   }
 });
 
-window.ThrillsHome={tab:tabFresh,refresh,need:()=>items().list,icon:n=>svg(n,28)};
+window.ThrillsHome={tab:tabFresh,refresh,todo,icon:n=>svg(n,28)};
 })();
