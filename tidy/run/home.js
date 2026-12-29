@@ -77,12 +77,14 @@ function todo(){
     add(2,r.id,{who:who(r.staffId),ic:'door',title:l+(r.earlyLeave&&r.earlyLeave.mins?' لمدة '+esc(t.fmtDur(r.earlyLeave.mins)):' (مدة مش معروفة)'),note:esc(fmtDate(r.date))+' · محدش اتبلّغ'+t.permLeft(r),wide:1,acts:yn(['act','perm-ok','perm-no'],r.id,l)})});
   const LD=window.ThrillsLeads;if(LD){LD.sub();const nl=LD.fresh();if(nl)add(2,'leads',{ic:'mail',title:nl+' طلب جديد من موقع Tidy',note:'تواصل مع صاحب الطلب على واتساب',acts:'<button class="btn" data-ld="open">افتح الطلبات</button>'})}
   if(window.TIDY&&window.TIDY.isOwner&&window.TIDY.ask)add(2,'team',{ic:'lock',title:'المدير بتاعك بيشوف المرتبات',note:'تسيبها مفتوحة له ولا تقفلها؟',acts:'<a class="btn" href="../app/?tab=team">افتح المديرين</a>'});
+  ((M&&M.pend)||[]).forEach(p=>add(2,'pend-'+p.m,{ic:'cal',title:U2.L(U2.cnt(p.n,'يوم واحد مستني قرارك في المرتبات','يومين مستنيين قرارك في المرتبات','أيام مستنية قرارك في المرتبات','يوم مستنيين قرارك في المرتبات'),p.n===1?'1 day is waiting for your payroll decision':p.n+' days are waiting for your payroll decision'),
+    note:E(monthName(p.m))+' · '+p.names.slice(0,4).map(nm).join('، '),acts:'<button class="btn" data-act="tab" data-t="payroll" data-pm="'+E(p.m)+'">'+U2.L('راجعها','Review')+'</button>'}));
   const ab=t.dayRows(S.today,H.b).rows.filter(x=>x.status==='absent');
   if(ab.length)add(3,'absent',{who:ab.length===1?ab[0].st:null,ic:'user',title:ab.length+' غايب النهارده',note:ab.slice(0,5).map(x=>esc(x.st.name)).join('، '),acts:tab('today',U2.L('شوفها','View'))});
   if(st&&st.soon)add(3,'soon',{ic:'warn',title:st.soon+' دفعة قربت تنتهي',note:(esc(stk.exList().filter(x=>x.d>=0).slice(0,4).map(x=>x.b.name).join('، '))||'استخدمها الأول')+val(V&&V.soonVal),acts:tab('expiry',U2.L('شوفها','View'))});
   if(st&&st.low)add(3,'low',{ic:'box',title:st.low+' خامة تحت الحد الأدنى',note:'محتاجة طلبية',acts:'<button class="btn" data-sk="po-from-stock">'+U2.L('اطلبها','Order')+'</button>'});
   const ds=D&&D.state?D.state():{};
-  return {rows:out.map((x,i)=>[x,i]).sort((a,b)=>a[0].k-b[0].k||a[1]-b[1]).map(x=>x[0]),ready:!!(stOk&&ds.loaded&&!ds.err&&(!X||!X.leavesOk||X.leavesOk()))};
+  return {rows:out.map((x,i)=>[x,i]).sort((a,b)=>a[0].k-b[0].k||a[1]-b[1]).map(x=>x[0]),ready:!!(M&&(M.hid||(M.ok.pay&&M.pendOk))&&stOk&&ds.loaded&&!ds.err&&(!X||!X.leavesOk||X.leavesOk()))};
 }
 
 /* ---------- كروت (تصميم Tidy: حدود حبر + ظل صلب، ألوان الأقسام) ---------- */

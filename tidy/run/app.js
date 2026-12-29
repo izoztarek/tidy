@@ -913,7 +913,7 @@ function tabToday(){
 /* سجل تدقيق: كل تعديل/حذف/تسجيل يدوي من المدير بيتسجل (مين، إيه، قبل وبعد) */
 const snap=r=>r?{inAt:r.inAt||null,outAt:r.outAt||null}:null;
 const auditDoc=(action,rec,before,after)=>({action,recId:rec.id||'',staffId:rec.staffId||'',name:rec.name||'',date:rec.date||'',before:before||null,after:after||null,by:(S.fbUser&&S.fbUser.uid)||'',email:(S.fbUser&&S.fbUser.email)||'',ts:firebase.firestore.FieldValue.serverTimestamp()});
-function auditLog(action,rec,before,after){try{S.db.collection('audit').add(auditDoc(action,rec,before,after)).catch(()=>{})}catch(e){}}
+function auditLog(action,rec,before,after){if(window.ThrillsDash)window.ThrillsDash.touched(rec.date);try{S.db.collection('audit').add(auditDoc(action,rec,before,after)).catch(()=>{})}catch(e){}}
 /* T-06: سجل المالك (مرتبات، قفل وفتح شهر، حذف، إعدادات). بيتكتب في نفس العملية، والقواعد بترفض أي اسم أو وقت مش من السيرفر. بيرجّع رقم السطر */
 function olog(b,kind,ref,name,before,after){
   const id=uid('g');
@@ -956,7 +956,7 @@ function recModal(rec,staffId){
   const del=$('#r-del');
   if(del)del.onclick=async()=>{
     if(del.dataset.sure!=='1'){del.dataset.sure='1';del.textContent='اضغط تاني للتأكيد';return}
-    if(await wr(()=>{const b=S.db.batch();b.delete(S.db.doc('attendance/'+rec.id));b.set(S.db.doc('audit/'+uid('a')),auditDoc('delete',rec,snap(rec),null));return b.commit()})){S.dayCache={};closeModal();adminBody();toast('اتحذف')}
+    if(await wr(()=>{const b=S.db.batch();b.delete(S.db.doc('attendance/'+rec.id));b.set(S.db.doc('audit/'+uid('a')),auditDoc('delete',rec,snap(rec),null));return b.commit()})){S.dayCache={};if(window.ThrillsDash)window.ThrillsDash.touched(rec.date);closeModal();adminBody();toast('اتحذف')}
   };
 }
 

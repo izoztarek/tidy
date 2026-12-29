@@ -403,5 +403,5 @@ async function hold(key,f){
     }else{U.bz.delete(key);sync()}
   }
 }
-window.TidyU2={L,first,lvFx,hold,sync,card,open,search,two,more,home};
+window.TidyU2={L,cnt,first,lvFx,hold,sync,card,open,search,two,more,home};
 })();

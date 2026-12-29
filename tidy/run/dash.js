@@ -7,7 +7,7 @@ const T=()=>window.__T;
 const pad=x=>String(x).padStart(2,'0');
 const rangeOf=m=>{const p=m.split('-').map(Number);return [m+'-01',m+'-'+pad(new Date(p[0],p[1],0).getDate())]};
 const shiftM=(m,d)=>{const p=m.split('-').map(Number);const x=new Date(p[0],p[1]-1+d,1);return x.getFullYear()+'-'+pad(x.getMonth()+1)};
-const D={key:'',ts:0,busy:null,base:null,err:false,hidden:new Set(),TTL:300000};
+const D={key:'',ts:0,busy:null,base:null,err:false,prev:null,hidden:new Set(),TTL:300000};
 
 function keyNow(){const t=T();if(!t)return '';const S=t.S,u=S.fbUser&&S.fbUser.uid;return u&&S.today?u+'|'+S.today:''}
 const inv=()=>!window.TIDY||window.TIDY.modOk('inv');
@@ -54,8 +54,18 @@ function load(force){
 }
 /* مرة تانية من الأول (بعد تعديل حضور قديم) */
 function invalidate(id){if(id)D.hidden.add(id);D.ts=0}
-function clear(){D.key='';D.ts=0;D.busy=null;D.base=null;D.err=false;D.hidden=new Set()}
+function clear(){D.prev=null;D.key='';D.ts=0;D.busy=null;D.base=null;D.err=false;D.hidden=new Set()}
 
+/* T-40: أول الشهر، قرارات الشهر اللي فات لسه مطلوبة لحد ما يتقفل. حضوره بيتقرا مرة كل نص ساعة، مش مع كل تحميل */
+function prevRecs(pm){
+  const key=keyNow()+'|'+pm,x=D.prev;if(x&&x.key===key&&(x.busy||Date.now()-x.ts<(x.recs?1800000:60000)))return x.recs;
+  const [a,b]=rangeOf(pm),me=D.prev={key,busy:true,ts:0,recs:x&&x.key===key?x.recs:null},t=T();
+  const done=recs=>{if(D.prev!==me)return;me.busy=false;me.ts=Date.now();if(recs)me.recs=recs;const H=window.ThrillsHome;if(H&&H.refresh)H.refresh()};
+  t.S.db.collection('attendance').where('date','>=',a).where('date','<=',b).get({source:'server'}).then(q=>done(t.mapDocs(q)),()=>done(null));
+  return me.recs;
+}
+/* حضور قديم اتعدّل (برا الأيام اللي الشاشة سامعاها): نقرا من الأول */
+function touched(k){if(!k||k>=(T().S.attFrom||''))return;D.ts=0;if(D.prev&&D.prev.key.slice(-7)===k.slice(0,7))D.prev=null}
 /* حضور الشهر: اللي اتحمّل + الحي من S.att (إمبارح والنهارده دايمًا الأحدث) */
 function recsNow(){
   const t=T(),S=t.S,B=D.base;if(!B||!B.recs)return null;
@@ -91,6 +101,11 @@ function metrics(branch){
       add:sum(rows,r=>(r.ot||0)+(r.bonus||0)+Math.max(0,r.cover||0)),
       late:-sum(rows,r=>r.late),absent:-sum(rows,r=>r.absent),salCents:sal};
     M.ok.pay=true;
+    /* T-40: نفس عدد "أيام مستنية قرارك" في الكشف، لكل شهر مفتوح */
+    const pd=(m,rs)=>{const w=rs.filter(r=>inBr(r.branch)&&r.cnt&&r.cnt.pend);if(w.length)M.pend.push({m,n:sum(w,r=>r.cnt.pend),names:w.map(r=>r.name)})};
+    M.pend=[];M.pendOk=true;
+    if(!Pay.isLocked(B.pm)&&(S.staff||[]).some(s=>s.createdAt&&t.dkey(s.createdAt)<ms)){const pr=prevRecs(B.pm);if(pr)pd(B.pm,Pay.monthRows(B.pm,pr.filter(r=>r.date>=B.pms&&r.date<ms)));else M.pendOk=false}
+    if(!M.pay.locked)pd(month,all);
   }
   /* ---- المصروفات والربح ---- */
   if(B.ex&&B.cfg){
@@ -157,5 +172,5 @@ function staffMonth(){
   }catch(e){return null}
   D._sm={k:ck,map};return map;
 }
-window.ThrillsDash={load,metrics,forgot,rec,invalidate,clear,staffMonth,state:()=>({loaded:!!D.base,busy:!!D.busy,err:D.err})};
+window.ThrillsDash={load,metrics,forgot,rec,invalidate,clear,staffMonth,touched,state:()=>({loaded:!!D.base,busy:!!D.busy,err:D.err})};
 })();
