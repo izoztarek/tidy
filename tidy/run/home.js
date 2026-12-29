@@ -144,7 +144,7 @@ function monthSec(M,D){
   else if(P){const cl=P.rows.reduce((a,r)=>a+(r.cnt?r.cnt.late:0),0),ca=P.rows.reduce((a,r)=>a+(r.cnt?r.cnt.absent:0),0),tot=P.late+P.absent;
     hero='<button type="button" class="dh-c dh-k c hero" data-hm="d" data-k="lateabs"><span class="lb">خصومات الغياب والتأخير</span><b class="n">'+c2(tot)+' ج</b><span class="sb">'+(tot>0?cl+' تأخير و'+ca+' غياب · محسوبة من قواعد مرتباتك':'مفيش تأخير ولا غياب بتكلفة الشهر ده')+'</span></button>'}
   else hero=loadKc('خصومات الغياب والتأخير');
-  if(!hid)cards.push(P?kc({cls:'l',k:'pay',l:'مرتبات مستحقة لحد دلوقتي',v:c2(P.net)+' ج',sub:P.locked?'الشهر مقفول':'الصافي لو الشهر اتقفل النهارده'}):loadKc('مرتبات مستحقة لحد دلوقتي'));
+  if(!hid)cards.push(P?kc({cls:'l',k:'pay',l:P.locked?'الصافي':'الصافي المتوقع آخر الشهر',v:c2(P.net)+' ج',sub:P.locked?'الشهر مقفول':'محسوب على إن الأيام الجاية حضور كامل.'}):loadKc('الصافي المتوقع آخر الشهر'));
   if(!hid)cards.push(P?kc({k:'adv',l:'السلف',v:c2(P.adv)+' ج'}):loadKc('السلف'));
   if(!hid)cards.push(P?kc({k:'ded',l:'خصومات / إضافي',v:'<span dir="ltr">−'+c2(P.ded)+'</span> / <span dir="ltr">+'+c2(P.add)+'</span>',sub:'جنيه · الخصومات من غير السلف'}):loadKc('خصومات / إضافي'));
   cards.push(X?kc({k:'exp',l:'مصروفات الشهر',v:j(X.month)+' ج',sub:X.n+' بند',ar:arrow(Math.round(X.month),Math.round(X.prev),false,' ج')}):loadKc('مصروفات الشهر'));
@@ -229,8 +229,8 @@ function detail(k){
     const one=r=>row(E(r.name),c2(Math.abs(f(r)))+' ج',E((r.branch?t.brName(r.branch):'')+(r.salary>0?'':' · من غير مرتب')));
     return sub+listH(rs.map(one),'مفيش.')};
   switch(k){
-    case 'pay':title='المرتبات لحد دلوقتي';g=go('payroll','افتح كشف المرتبات');
-      body=P?'<p class="muted" style="margin:0 0 6px">'+(P.locked?'الشهر مقفول، الأرقام ثابتة.':'ده نفس كشف المرتبات لو الشهر اتقفل النهارده: المرتب الأساسي كامل، والتأخير والغياب والسلف لحد النهارده.')+'</p>'+
+    case 'pay':title=P&&P.locked?'الصافي':'الصافي المتوقع آخر الشهر';g=go('payroll','افتح كشف المرتبات');
+      body=P?'<p class="muted" style="margin:0 0 6px">'+(P.locked?'الشهر مقفول، الأرقام ثابتة.':'محسوب على إن الأيام الجاية حضور كامل.')+'</p>'+
         listH(P.rows.filter(r=>r.salary>0).sort((a,b)=>b.net-a.net).map(r=>row(E(r.name),c2(r.net)+' ج',E(r.branch?t.brName(r.branch):''))))+
         '<div class="sr" style="margin-top:8px"><span>إجمالي الصافي</span><b class="num">'+c2(P.net)+' ج</b></div>'+(P.owed?'<small class="muted">صافي بالسالب: '+c2(P.owed)+' ج. مش مطروح من إجمالي الصافي.</small><br>':'')+(P.noSalary?'<small class="muted">'+P.noSalary+' موظف من غير مرتب مسجّل مش داخلين هنا.</small>':''):'<p class="muted">لسه بيحمّل…</p>';break;
     case 'adv':title='السلف (والأجل)';g=go('payroll','افتح كشف المرتبات');body=perEmp(r=>-(r.adv||0),'', '');break;

@@ -68,8 +68,8 @@ function open(id){
       '<div class="pf-l"><span>سلف</span><b class="num">'+(c.adv?'−'+nf(Math.abs(c.adv)/100):'0')+' ج</b></div>'+
       '<div class="pf-l"><span>خصومات (تأخير وغياب وغيره)</span><b class="num">'+(c.ded?'−'+nf(Math.abs(c.ded)/100):'0')+' ج</b></div>'+
       '<div class="pf-l"><span>إضافي ومكافآت</span><b class="num">'+(c.add?'+'+nf(c.add/100):'0')+' ج</b></div>'+
-      '<div class="pf-l net"><span>الصافي لحد دلوقتي</span><b class="num">'+nf(c.net/100)+' ج</b></div>'+
-      (P&&P.isLocked(month)?'':'<small class="muted">الأرقام مبدئية لحد ما الشهر يتقفل.</small>')+'</div>':
+      '<div class="pf-l net"><span>'+(P&&P.isLocked(month)?'الصافي':'الصافي المتوقع آخر الشهر')+'</span><b class="num">'+nf(c.net/100)+' ج</b></div>'+
+      (P&&P.isLocked(month)?'':'<small class="muted">محسوب على إن الأيام الجاية حضور كامل.</small><small class="muted">الأرقام مبدئية لحد ما الشهر يتقفل.</small>')+'</div>':
       '<div class="pf-box"><small class="muted">المرتب لسه متحددش للموظف ده. حدده من المالية.</small></div>');
   t.openModal('<div class="pf" style="--pfb:'+band+'"><div class="pf-cover"><i class="a"></i><i class="b"></i><i class="c"></i>'+
     (best?'<span class="pf-best"><span aria-hidden="true">★</span> موظف مثالي</span>':'')+
