@@ -183,6 +183,8 @@ function refresh(){
   const h=tab();if(h===H.last&&$('#abody').firstChild)return;   // مفيش تغيير: ماتعيدش الرسم (ماينفعش نرعش الصفحة)
   H.last=h;$('#abody').innerHTML=h;
 }
+/* أي زرار عليه data-pm بيفتح كشف الشهر ده، قبل ما التبويب يترسم */
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-pm]');if(b&&window.ThrillsPay)window.ThrillsPay.openMonth(b.dataset.pm)},true);
 /* tab() بتتنادي من app.js مباشرة، فبنفضّي الكاش عشان أول رسم يترسم دايمًا */
 const tabFresh=()=>{const h=tab();H.last=h;return h};
 
@@ -231,7 +233,7 @@ function detail(k){
     case 'off':{title='إجازات أسبوعية الأسبوع الجاي';const W=M&&M.week;
       body=W?listH(W.days.map(d=>{const ns=W.off.filter(x=>x.k===d).map(x=>x.name);return ns.length?row(E(fmtDate(d)),'',E(ns.join('، '))):''}).filter(Boolean),'مفيش إجازات أسبوعية.'):'';g=go('staff','افتح الموظفين');break}
     case 'payd':{title='ميعاد المرتبات';const p=M&&M.week&&M.week.pay;
-      body=p?'<p style="margin:0">مرتبات <b>'+E(monthName(p.forMonth))+'</b> بتتصرف يوم <b>'+E(fmtDate(p.due))+'</b>.</p><p class="muted">'+(p.locked?'الشهر مقفول وجاهز للصرف.':p.overdue?'الشهر لسه مفتوح وميعاده عدّى. راجع الكشف واقفله.':'الشهر لسه مفتوح. راجع الكشف واقفله قبل الميعاد.')+'</p>':'<p class="muted">لسه بيحمّل…</p>';g=go('payroll','افتح كشف المرتبات');break}
+      body=p?'<p style="margin:0">مرتبات <b>'+E(monthName(p.forMonth))+'</b> بتتصرف يوم <b>'+E(fmtDate(p.due))+'</b>.</p><p class="muted">'+(p.locked?'الشهر مقفول وجاهز للصرف.':p.overdue?'الشهر لسه مفتوح وميعاده عدّى. راجع الكشف واقفله.':'الشهر لسه مفتوح. راجع الكشف واقفله قبل الميعاد.')+'</p>':'<p class="muted">لسه بيحمّل…</p>';g=go('payroll','افتح كشف المرتبات');if(p)g.pm=p.forMonth;break}
     case 'trend':{title='التزام الحضور';const Tr=M&&M.trend;
       body=Tr?'<p class="muted" style="margin:0 0 6px">أيام حضور ÷ (أيام حضور + غياب من غير إذن) آخر 7 أيام لحد إمبارح، مقابل الـ 7 اللي قبلهم. الإجازات والأيام الأسبوعية مش محسوبة.</p>'+
         '<div class="sr"><span>آخر 7 أيام</span><b class="num">'+(Tr.cur==null?'—':Tr.cur+'٪')+'</b></div><div class="sr"><span>الـ 7 اللي قبلهم</span><b class="num">'+(Tr.prev==null?'—':Tr.prev+'٪')+'</b></div>'+
@@ -239,7 +241,7 @@ function detail(k){
     default:return;
   }
   H.open=k;
-  t.openModal('<h2>'+title+'</h2>'+body+'<div class="actions">'+(g?'<button class="btn pri" data-hm="go" data-t="'+g.tn+'">'+g.l+'</button>':'')+'<button class="btn" data-act="close">إغلاق</button></div>');
+  t.openModal('<h2>'+title+'</h2>'+body+'<div class="actions">'+(g?'<button class="btn pri" data-hm="go" data-t="'+g.tn+'"'+(g.pm?' data-pm="'+E(g.pm)+'"':'')+'>'+g.l+'</button>':'')+'<button class="btn" data-act="close">إغلاق</button></div>');
 }
 
 document.addEventListener('click',e=>{
