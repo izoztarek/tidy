@@ -142,8 +142,8 @@ function monthSec(M,D){
   let hero;const hid=M&&M.hid;   // مفتاح المرتبات مقفول: مصروفات وهالك بس
   if(hid)hero='';
   else if(P){const cl=P.rows.reduce((a,r)=>a+(r.cnt?r.cnt.late:0),0),ca=P.rows.reduce((a,r)=>a+(r.cnt?r.cnt.absent:0),0),tot=P.late+P.absent;
-    hero='<button type="button" class="dh-c dh-k c hero" data-hm="d" data-k="lateabs"><span class="lb">التأخير والغياب كلّفوك</span><b class="n">'+c2(tot)+' ج</b><span class="sb">'+(tot>0?cl+' تأخير و'+ca+' غياب · محسوبة من قواعد مرتباتك':'مفيش تأخير ولا غياب بتكلفة الشهر ده')+'</span></button>'}
-  else hero=loadKc('التأخير والغياب كلّفوك');
+    hero='<button type="button" class="dh-c dh-k c hero" data-hm="d" data-k="lateabs"><span class="lb">خصومات الغياب والتأخير</span><b class="n">'+c2(tot)+' ج</b><span class="sb">'+(tot>0?cl+' تأخير و'+ca+' غياب · محسوبة من قواعد مرتباتك':'مفيش تأخير ولا غياب بتكلفة الشهر ده')+'</span></button>'}
+  else hero=loadKc('خصومات الغياب والتأخير');
   if(!hid)cards.push(P?kc({cls:'l',k:'pay',l:'مرتبات مستحقة لحد دلوقتي',v:c2(P.net)+' ج',sub:P.locked?'الشهر مقفول':'الصافي لو الشهر اتقفل النهارده'}):loadKc('مرتبات مستحقة لحد دلوقتي'));
   if(!hid)cards.push(P?kc({k:'adv',l:'السلف',v:c2(P.adv)+' ج'}):loadKc('السلف'));
   if(!hid)cards.push(P?kc({k:'ded',l:'خصومات / إضافي',v:'<span dir="ltr">−'+c2(P.ded)+'</span> / <span dir="ltr">+'+c2(P.add)+'</span>',sub:'جنيه · الخصومات من غير السلف'}):loadKc('خصومات / إضافي'));
@@ -237,7 +237,7 @@ function detail(k){
     case 'ded':title='الخصومات (من غير السلف)';g=go('payroll','افتح كشف المرتبات');
       body=perEmp(r=>-((r.late||0)+(r.early||0)+(r.absent||0)+(r.forgot||0)+(r.short||0)+(r.pen||0)+Math.min(0,r.cover||0)),'', '<p class="muted" style="margin:0 0 6px">تأخير وأيام ناقصة وغياب ونسيان انصراف وعجز كاشير وجزاءات.</p>');break;
     case 'add':title='إضافي ومكافآت';g=go('payroll','افتح كشف المرتبات');body=perEmp(r=>(r.ot||0)+(r.bonus||0)+Math.max(0,r.cover||0),'', '');break;
-    case 'lateabs':title='تكلفة التأخير والغياب';g=go('payroll','افتح كشف المرتبات');
+    case 'lateabs':title='خصومات الغياب والتأخير';g=go('payroll','افتح كشف المرتبات');
       body=P?'<p class="muted" style="margin:0 0 6px">نفس معادلة المرتبات بالظبط (مفيش معادلة تانية).</p>'+listH(P.rows.filter(r=>r.late||r.absent).sort((a,b)=>(a.late+a.absent)-(b.late+b.absent)).map(r=>row(E(r.name),c2(-(r.late+r.absent))+' ج','تأخير '+c2(-r.late)+' · غياب '+c2(-r.absent)+(r.cnt?' ('+r.cnt.late+' تأخير، '+r.cnt.absent+' غياب)':''))),'مفيش تأخير ولا غياب بتكلفة.'):'<p class="muted">لسه بيحمّل…</p>';break;
     case 'exp':{title='مصروفات الشهر';g=go('exps','افتح المصروفات');const X=M&&M.exp;
       if(!X){body='<p class="muted">لسه بيحمّل…</p>';break}
