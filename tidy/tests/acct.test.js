@@ -69,3 +69,38 @@ describe('T-36: مبيعات الفروع ومبيعات الشهر', () => {
     assert.deepEqual(calc({ salesBr: sales({ [branches[0].id]: 80000 }, '2026-11') }, { branches, month: '2026-11' }).miss, ['الدقي']);
   });
 });
+
+/* ---------- v175.2 ---------- */
+const NB = { id: uidAt(2026, 12, 20), name: 'زايد' };   // اتضاف 20 ديسمبر
+const DQ = { ...TWO[1], closed: '2027-01-05' };
+function calc2(cfg, { branches = TWO, closedBr, ex = [], month = M, plan = 'Business' } = {}) {
+  win.__T = { S: { cfg: closedBr ? { branches, closedBr } : { branches } } };
+  win.TIDY = { modOk: (m) => m !== 'acc' || plan === 'Business' };
+  return pnlOf(ex, cfg, [], month, 2700000);
+}
+const both = (m, a, b) => ({ salesBr: { [m]: { b1: a, ...(b == null ? {} : { b2: b }) } } });
+
+describe('T-75: فرع عليه مصروف = مبيعاته مطلوبة', () => {
+  const ex = (cat, amount = 20000) => [{ cat, amount, branch: NB.id }];
+  const nov = both('2026-11', 80000, 70000), B = [...TWO, NB];
+  test('نوفمبر، ومصروف 20,000 على زايد: ناقصة ومفيش فاضل', () => { const p = calc2(nov, { branches: B, month: '2026-11', ex: ex('إيجار') }); assert.deepEqual(p.miss, ['زايد']); assert.equal(p.profit, null); });
+  test('من غير مصروف: مش مطلوبة. 150,000 − 27,000 = 123,000', () => assert.equal(calc2(nov, { branches: B, month: '2026-11' }).profit, 123000));
+  test('اتكتبت صفر: 150,000 − 20,000 − 27,000 = 103,000', () => assert.equal(calc2({ salesBr: { '2026-11': { b1: 80000, b2: 70000, [NB.id]: 0 } } }, { branches: B, month: '2026-11', ex: ex('إيجار') }).profit, 103000));
+  test('مسحوبات شركاء بس: مش مصروف، فمش مطلوبة', () => assert.equal(calc2(nov, { branches: B, month: '2026-11', ex: ex('مسحوبات الشركاء') }).profit, 123000));
+});
+
+describe('T-74: فرع مقفول', () => {
+  const o = { branches: ONE, closedBr: [DQ] };
+  test('80,000 + 70,000 وقفل الدقي: 150,000، والفاضل 123,000', () => { const p = calc2(both(M, 80000, 70000), o); assert.equal(p.sales, 150000); assert.equal(p.profit, 123000); });
+  test('ديسمبر والدقي لسه ما اتكتبش: ناقصة زي قبل القفل', () => assert.deepEqual(calc2(both(M, 80000), o).miss, ['الدقي']));
+  test('يناير (اتقفل يوم 5): اشتغل فيه، فمطلوب', () => assert.deepEqual(calc2(both('2027-01', 80000), { ...o, month: '2027-01' }).miss, ['الدقي']));
+  test('فبراير: مش مطلوب، وخانة واحدة للشهر', () => assert.equal(calc2({ sales: { '2027-02': 90000 } }, { ...o, month: '2027-02' }).sales, 90000));
+  test('فبراير وعليه مصروف 1,000: مطلوب', () => assert.deepEqual(calc2(both('2027-02', 80000), { ...o, month: '2027-02', ex: [{ cat: 'إيجار', amount: 1000, branch: 'b2' }] }).miss, ['الدقي']));
+  test('اتقفل أول يوم في الشهر: مش مطلوب في نفس الشهر', () => assert.equal(calc2({ sales: { '2027-01': 50000 } }, { branches: ONE, closedBr: [{ ...DQ, closed: '2027-01-01' }], month: '2027-01' }).sales, 50000));
+  test('مصروفات الدقي عليه في مقارنة الفروع', () => {
+    calc2(both(M, 80000, 70000), o); const src = fs.readFileSync(path.join(DIR, 'acct.js'), 'utf8').replace('window.ThrillsAcct=', 'window.__A=A;window.ThrillsAcct=');
+    const w = { TLOC: 'en', TIDY: win.TIDY, __T: win.__T }; new Function('window', 'document', src)(w, doc);
+    Object.assign(w.__A, { month: M, cfg: both(M, 80000, 70000), ex: [{ cat: 'إيجار', amount: 5000, branch: 'b2' }, { cat: 'صيانة', amount: 300, branch: 'b1' }] });
+    const d = w.ThrillsAcct._t.accData(); assert.deepEqual(d.ids, ['b1', 'b2']); assert.deepEqual(d.by, { b1: 300, b2: 5000 });
+  });
+});
