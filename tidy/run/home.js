@@ -232,7 +232,7 @@ function detail(k){
     case 'pay':title=P&&P.locked?'الصافي':'الصافي المتوقع آخر الشهر';g=go('payroll','افتح كشف المرتبات');
       body=P?'<p class="muted" style="margin:0 0 6px">'+(P.locked?'الشهر مقفول، الأرقام ثابتة.':'محسوب على إن الأيام الجاية حضور كامل.')+'</p>'+
         listH(P.rows.filter(r=>r.salary>0).sort((a,b)=>b.net-a.net).map(r=>row(E(r.name),c2(r.net)+' ج',E(r.branch?t.brName(r.branch):''))))+
-        '<div class="sr" style="margin-top:8px"><span>إجمالي الصافي</span><b class="num">'+c2(P.net)+' ج</b></div>'+(P.owed?'<small class="muted">صافي بالسالب: '+c2(P.owed)+' ج. مش مطروح من إجمالي الصافي.</small><br>':'')+(P.noSalary?'<small class="muted">'+P.noSalary+' موظف من غير مرتب مسجّل مش داخلين هنا.</small>':''):'<p class="muted">لسه بيحمّل…</p>';break;
+        '<div class="sr" style="margin-top:8px"><span>'+(P.locked?'إجمالي الصافي':title)+'</span><b class="num">'+c2(P.net)+' ج</b></div>'+(P.owed?'<small class="muted">صافي بالسالب: '+c2(P.owed)+' ج. مش مطروح من '+(P.locked?'إجمالي الصافي':title)+'.</small><br>':'')+(P.noSalary?'<small class="muted">'+P.noSalary+' موظف من غير مرتب مسجّل مش داخلين هنا.</small>':''):'<p class="muted">لسه بيحمّل…</p>';break;
     case 'adv':title='السلف (والأجل)';g=go('payroll','افتح كشف المرتبات');body=perEmp(r=>-(r.adv||0),'', '');break;
     case 'ded':title='الخصومات (من غير السلف)';g=go('payroll','افتح كشف المرتبات');
       body=perEmp(r=>-((r.late||0)+(r.early||0)+(r.absent||0)+(r.forgot||0)+(r.short||0)+(r.pen||0)+Math.min(0,r.cover||0)),'', '<p class="muted" style="margin:0 0 6px">تأخير وأيام ناقصة وغياب ونسيان انصراف وعجز كاشير وجزاءات.</p>');break;

@@ -115,7 +115,10 @@ function donut(c,data,top,H,fmt,R,Lf,kind){
   });
   var tt=String(kind.total!=null?kind.total:fmt(tot)),fs=70;c.font='800 '+fs+'px '+HF;while(fs>28&&c.measureText(tt).width>2*ri-44){fs-=4;c.font='800 '+fs+'px '+HF}
   txt(c,tt,cx,cy+10,'800 '+fs+'px '+HF,B.ink,'center');
-  txt(c,kind.totalLabel||'الإجمالي',cx,cy+56,'500 26px '+TF,B.muted,'center');
+  /* الاسم الطويل على سطرين جوه الدايرة */
+  var tl=String(kind.totalLabel||'الإجمالي'),ws=tl.split(' ');c.font='500 26px '+TF;
+  if(c.measureText(tl).width>2*ri-30&&ws.length>1){var h2=Math.ceil(ws.length/2);[ws.slice(0,h2),ws.slice(h2)].forEach(function(w,i){txt(c,w.join(' '),cx,cy+48+i*32,'500 26px '+TF,B.muted,'center')})}
+  else txt(c,tl,cx,cy+56,'500 26px '+TF,B.muted,'center');
   var ly=cy+ro+70;
   data.forEach(function(d,i){
     var y=ly+i*62;
