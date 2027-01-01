@@ -136,7 +136,11 @@ function recordsFor(k){
 }
 const openRec=id=>S.att.filter(a=>a.staffId===id&&!a.outAt&&Date.now()-a.inAt<OPEN_MAX).sort((a,b)=>b.inAt-a.inAt)[0];
 const lastClosedToday=id=>S.att.filter(a=>a.staffId===id&&a.outAt&&a.date===S.today).sort((a,b)=>b.outAt-a.outAt)[0];
-const brName=id=>{const b=(S.cfg.branches||[]).find(x=>x.id===id);return b?b.name:''};
+/* T-74: الفرع المقفول محفوظ في config/main جوه branches ومعاه closed = يوم القفل. في الذاكرة بيتفصل في closedBr،
+   فكل الاختيارات بتشوف المفتوح بس، والأسماء والشهور القديمة بتلاقي الاتنين. نسخة قديمة من الصفحة بتشوفه فرع عادي، فمفيش حاجة بتضيع */
+const cfgIn=c=>{if(!c||!Array.isArray(c.branches)||!c.branches.some(b=>b.closed))return c;return Object.assign({},c,{branches:c.branches.filter(b=>!b.closed),closedBr:c.branches.filter(b=>b.closed)})};
+const cfgOut=c=>{if(!c||!c.closedBr)return c;const o=Object.assign({},c,{branches:(c.branches||[]).concat(c.closedBr)});delete o.closedBr;return o};
+const brName=id=>{const b=(S.cfg.branches||[]).concat(S.cfg.closedBr||[]).find(x=>x.id===id);return b?b.name:''};
 const shiftOf=id=>(S.cfg.shifts||[]).find(x=>x.id===id);
 /* تبديل الشيفت: staff.swaps = {'yyyy-mm-dd':{shift,off,with,withId}} بيغلب الشيفت ويوم الإجازة الأساسيين في اليوم ده بس */
 /* شيفت بمواعيد خاصة في أي يوم من الأسبوع: shift.days = {5:{start:'12:00',hours:11}} (5 = الجمعة) */
@@ -923,7 +927,7 @@ function olog(b,kind,ref,name,before,after){
 /* اللي اتغيّر بس، قبل وبعد */
 function chg(a,b){const x={},y={};a=a||{};Object.keys(Object.assign({},a,b)).forEach(k=>{if(k==='createdAt'||k==='updatedAt'||k==='setupDone'||JSON.stringify(a[k])===JSON.stringify(b[k]))return;x[k]=a[k]===undefined?null:a[k];y[k]=b[k]===undefined?null:b[k]});return Object.keys(y).length?[x,y]:null}
 /* حفظ config/main ومعاه سطر في السجل */
-function cfgWrite(next){const b=S.db.batch(),d=chg(S.cfg,next);b.set(S.db.doc('config/main'),next);if(d)olog(b,'settings','main','',d[0],d[1]);return b.commit()}
+function cfgWrite(next){next=cfgOut(next);const b=S.db.batch(),d=chg(cfgOut(S.cfg),next);b.set(S.db.doc('config/main'),next);if(d)olog(b,'settings','main','',d[0],d[1]);return b.commit()}
 /* records */
 function recModal(rec,staffId){
   const isNew=!rec;
@@ -1352,22 +1356,32 @@ async function swapCancel(k,aid,bid){
 function newDraft(c){
   c=c||{};const al=c.alertOn||{};
   return{branches:(c.branches&&c.branches.length?c.branches:[{id:uid('b'),name:'الفرع الرئيسي'}]).map(b=>({id:b.id,name:b.name,lat:b.lat==null?null:b.lat,lng:b.lng==null?null:b.lng})),
-    geoLock:!!c.geoLock,permitOn:c.permitOn!==false,geoRadius:c.geoRadius==null?150:c.geoRadius,
+    closedBr:(c.closedBr||[]).map(b=>Object.assign({},b)),geoLock:!!c.geoLock,permitOn:c.permitOn!==false,geoRadius:c.geoRadius==null?150:c.geoRadius,
     shifts:(c.shifts&&c.shifts.length?c.shifts:[{id:uid('sh'),name:'صباحي',start:'09:00'},{id:uid('sh'),name:'مسائي',start:'17:00'}]).map(x=>({id:x.id,name:x.name,start:x.start,sd:Object.keys(x.days||{}).map(k=>({day:String(k),start:(x.days[k]||{}).start||'',hours:(x.days[k]||{}).hours||''}))})),
     grace:c.grace==null?10:c.grace,earlyMin:c.earlyMin==null?30:c.earlyMin,absentAfter:c.absentAfter==null?60:c.absentAfter,forgotHours:c.forgotHours==null?12:c.forgotHours,shiftHours:c.shiftHours==null?9:c.shiftHours,earlyTol:c.earlyTol==null?10:c.earlyTol,owners:Array.isArray(c.owners)?c.owners.join('، '):(c.owners||''),
     alertOn:{late:al.late!==false,early:al.early!==false,absent:al.absent!==false,forgot:al.forgot!==false},
     email:'',pw:'',pw2:''};
 }
+const savedBr=id=>!!S.cfg&&(S.cfg.branches||[]).concat(S.cfg.closedBr||[]).some(b=>b.id===id);
+/* فرع متسجّل: لو عليه أي حركة (أو ماعرفناش نتأكد) يتقفل، ولو عمره ما اتستخدم يتشال خالص */
+async function brUsed(id){
+  const one=(c,f)=>S.db.collection(c).where(f||'branch','==',id).limit(1).get({source:'server'}).then(q=>!q.empty);
+  try{
+    const a=await Promise.race([Promise.all([S.db.doc('acfg/main').get({source:'server'}).then(s=>{const o=(s.exists&&s.data().salesBr)||{};return Object.keys(o).some(m=>o[m]&&o[m][id]!=null&&o[m][id]!=='')}),one('expenses'),one('attendance'),one('closings'),one('inv_batches'),one('orders')]),new Promise((_,no)=>setTimeout(no,6000))]);
+    return a.some(Boolean);
+  }catch(e){return true}
+}
 function cfgForm(setup,acct,tools){
-  const d=S.draft;
+  const d=S.draft,en=window.__lang==='en';d.closedBr=d.closedBr||[];
   const num=(k,label,hint,max)=>'<label class="f">'+label+'<input class="inp num" type="number" min="0" max="'+max+'" data-k="'+k+'" value="'+esc(d[k])+'">'+(hint?'<small>'+hint+'</small>':'')+'</label>';
   const ck=(k,label)=>'<label class="f" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" data-ck="'+k+'"'+(d.alertOn[k]?' checked':'')+' style="width:24px;height:24px"> '+label+'</label>';
   const grp=(g,title,sum,body)=>'<details class="sgrp" id="sg-'+g+'" data-g="'+g+'"'+(setup||(S.setOpen&&S.setOpen[g])?' open':'')+'><summary><span class="sg-t">'+title+'</span><small class="sg-s">'+sum+'</small></summary><div class="sg-b">'+body+'</div></details>';
   const nAl=['late','early','absent','forgot'].filter(k=>d.alertOn[k]).length;
   const shop=
     '<section class="sec"><h3>الفروع</h3>'+d.branches.map((b,i)=>'<div class="line"><label class="f">اسم الفرع<input class="inp" data-list="branches" data-i="'+i+'" data-f="name" value="'+esc(b.name)+'" placeholder="مثلاً: فرع المعادي"></label>'+
-      (d.branches.length>1?'<button class="btn sm bad" data-act="cfg-del" data-l="branches" data-i="'+i+'">شيل</button>':'')+
+      (d.branches.length<2?'':savedBr(b.id)?'<div style="display:grid;gap:6px;justify-items:start;width:100%"><button class="btn sm bad" data-act="br-close" data-i="'+i+'">'+(en?'Close branch':'اقفل الفرع')+'</button><small class="muted">'+(en?'It will not show in the choices, and its old months stay as they are.':'مش هيظهر في الاختيارات، وشهوره القديمة تفضل زي ما هي.')+'</small></div>':'<button class="btn sm bad" data-act="cfg-del" data-l="branches" data-i="'+i+'">شيل</button>')+
       '<div class="geo"><span class="pill'+(b.lat!=null?' ok':'')+'">'+(b.lat!=null?'المكان متحدد':'المكان لسه ماتحددش')+'</span><button class="btn sm" data-act="cfg-loc" data-i="'+i+'">حدد مكان الفرع من هنا</button></div></div>').join('')+
+    d.closedBr.map((b,i)=>'<div class="line" style="align-items:center"><b style="flex:1 1 118px">'+esc(b.name)+'</b><span class="pill">'+(en?'Closed':'مقفول')+'</span><button class="btn sm" data-act="br-open" data-i="'+i+'">'+(en?'Undo':'تراجع')+'</button></div>').join('')+
     '<div><button class="btn sm" data-act="cfg-add" data-l="branches">+ فرع</button></div></section>'+
     '<section class="sec"><h3>قفل الحضور على المحل</h3>'+
       '<label class="f" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" data-geo="1"'+(d.geoLock?' checked':'')+' style="width:24px;height:24px"> الحضور والانصراف ما يتسجلوش إلا من جوه المحل</label>'+
@@ -1430,7 +1444,8 @@ function mgrSettings(){
 function tabSettings(){if(!isBoss())return mgrSettings();if(!S.draft)S.draft=newDraft(S.cfg);const acct=(window.TIDY&&window.TIDY.isOwner?'<div id="tidy-acctbox">'+window.TIDY.acctTab()+'</div>':(window.TIDY?'<section class="sec"><h3>الاشتراك</h3><small class="muted">الباقة والدفع وتجديد الاشتراك.</small><div class="actions"><a class="btn" href="../app/?tab=bill">فتح صفحة الاشتراك</a></div></section>':''))+'<section class="sec"><h3>حساب المدير</h3><small>داخل بـ <b dir="ltr">'+esc(S.fbUser&&S.fbUser.email||'')+'</b></small><div class="actions"><button class="btn sm" data-act="reset-pw">ابعتلي لينك تغيير الباسورد</button></div></section>',tools=(window.ThrillsSetup?window.ThrillsSetup.button():'')+(window.ThrillsLeads?window.ThrillsLeads.button():''),LY=window.ThrillsLayout,tn=window.TIDY&&window.TIDY.tenant,lim=staffLimit(),strip=LY&&tn?LY.sum([{v:tn.plan||'Starter',l:'الباقة',tone:'warn'},{v:S.staff.length+(lim===Infinity?'':'/'+lim),l:'الموظفين',tone:lim!==Infinity&&S.staff.length>=lim?'bad':''}]):'';return strip+(window.TidyU2sw?window.TidyU2sw.box():'')+cfgForm(false,acct,tools)}
 async function saveCfg(setup){
   const d=S.draft,err=m=>{const e=$('#c-err');if(e)e.textContent=m};
-  const branches=d.branches.map(b=>({id:b.id,name:b.name.trim(),lat:b.lat==null?null:b.lat,lng:b.lng==null?null:b.lng})).filter(b=>b.name);
+  const was=id=>((S.cfg&&S.cfg.branches)||[]).find(x=>x.id===id);   // مسح اسم فرع متسجّل مش معناه يتشال: الاسم القديم يفضل
+  const branches=d.branches.map(b=>({id:b.id,name:b.name.trim()||(was(b.id)||{}).name||'',lat:b.lat==null?null:b.lat,lng:b.lng==null?null:b.lng})).filter(b=>b.name);
   if(!branches.length)return err('اكتب اسم فرع واحد على الأقل');
   let sdErr='';
   const shifts=d.shifts.map(x=>{const o={id:x.id,name:x.name.trim(),start:x.start},days={};
@@ -1454,6 +1469,7 @@ async function saveCfg(setup){
   if(!setup){const gone=(S.cfg.branches||[]).filter(b=>!branches.some(x=>x.id===b.id));
     if(gone.some(b=>S.staff.some(s=>s.branch===b.id)))return err('في موظفين على فرع عايز تشيله. انقلهم لفرع تاني الأول.')}
   const next={shopName:(S.cfg&&S.cfg.shopName)||(window.TIDY&&window.TIDY.tenant&&window.TIDY.tenant.name)||'',geoLock:!!d.geoLock,permitOn:!!d.permitOn,geoRadius:Math.min(2000,Math.max(30,Number(d.geoRadius)||150)),branches,shifts,grace,earlyMin,absentAfter,forgotHours,shiftHours,earlyTol,owners,alertOn:Object.assign({},d.alertOn),createdAt:setup?Date.now():(S.cfg.createdAt||Date.now())};
+  if(d.closedBr&&d.closedBr.length)next.closedBr=d.closedBr;
   const btn=$('#c-save');
   if(setup){
     if(!S.fbUser){err('لازم تدخل بحساب Tidy الأول');return}
@@ -1537,6 +1553,11 @@ document.addEventListener('click',async e=>{
     case 'sd-add':{const x=S.draft.shifts[Number(t.dataset.i)];x.sd=x.sd||[];const used=x.sd.map(r=>String(r.day)),free=[5,6,0,1,2,3,4].find(n=>!used.includes(String(n)));x.sd.push({day:String(free==null?5:free),start:'',hours:''});S.view==='admin'?adminBody():render()}break;
     case 'sd-del':{S.draft.shifts[Number(t.dataset.i)].sd.splice(Number(t.dataset.j),1);S.view==='admin'?adminBody():render()}break;
     case 'cfg-del':{S.draft[t.dataset.l].splice(Number(t.dataset.i),1);S.view==='admin'?adminBody():render()}break;
+    case 'br-close':{const d=S.draft,b=d.branches[Number(t.dataset.i)];if(!b||t.disabled)break;t.disabled=true;
+      const used=await brUsed(b.id);if(S.draft!==d||d.branches.indexOf(b)<0||d.branches.length<2){t.disabled=false;break}
+      d.branches.splice(d.branches.indexOf(b),1);if(used){const o=(S.cfg.branches||[]).find(x=>x.id===b.id);d.closedBr.push({id:b.id,name:b.name.trim()||(o&&o.name)||'',lat:b.lat==null?null:b.lat,lng:b.lng==null?null:b.lng,closed:S.today})}
+      if(S.view==='admin'&&S.tab==='settings')adminBody()}break;
+    case 'br-open':{const b=S.draft.closedBr.splice(Number(t.dataset.i),1)[0];if(b){const o=Object.assign({},b);delete o.closed;S.draft.branches.push(o)}adminBody()}break;
     case 'cfg-save':await saveCfg(!S.cfg);break;
   }
 });
@@ -1654,7 +1675,7 @@ if(window.TIDY)window.TIDY.onRole=()=>{
 function startData(){
   if(S.dataOn)return;S.dataOn=true;
   if(window.TIDY)window.TIDY.init(S.db.__real,()=>{if((S.view==='admin'||S.view==='kiosk')&&!document.querySelector('#modal .sheet')){if(S.view==='admin'&&typingNow()){S.pendInval=true;return}render()}});
-  S.db.doc('config/main').onSnapshot(s=>{S.cfg=s.exists?s.data():null;S.loaded.cfg=true;S.cfgErr='';
+  S.db.doc('config/main').onSnapshot(s=>{S.cfg=s.exists?cfgIn(s.data()):null;S.loaded.cfg=true;S.cfgErr='';
     if(S.view==='admin'&&S.tab==='settings'&&S.cfg&&$('#abody'))return;
     if(S.view==='admin'&&S.cfg&&$('#abody')&&typingNow()){S.pendInval=true;return}
     render()},e=>{S.loaded.cfg=true;S.cfgErr=(e&&e.code==='permission-denied')?'مفيش صلاحية قراءة. لازم تنشر قواعد Firestore (ملف firestore.rules) من خطوات README.':'مفيش اتصال بقاعدة البيانات. اتأكد من النت.';render()});
@@ -1670,7 +1691,7 @@ function startData(){
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 document.addEventListener('click',e=>{const i=e.target;if(i&&i.matches&&i.matches('.stp-date input')&&i.showPicker){try{i.showPicker()}catch(x){}}});
-window.__T={olog,chg,isBoss,seePay,dayOpts,offNote,OFF_ERR,reportRows,tilesHtml,staffLimit,staffRoom,freeSlots,limitModal,inTenant,monthStepper,pickMonth,dayStatus,dayRows,forgotList,permNeed,permLeft,swapOf,swTxt,shiftIdOn,hoursOf,shiftAt,doAction,isOffOn,openPin,S,$,esc,toast,wr,offsetOf,atTime,addDays,fromKey,OPEN_MAX,DAYS,fmtDateY,shiftOf,fmtHM,hm,push,openModal,closeModal,mapDocs,fmtT,fmtDate,fmtDur,dkey,uid,brName,hashPin,newTopic,setApp,head,render,norm,adminBody};
+window.__T={cfgOut,olog,chg,isBoss,seePay,dayOpts,offNote,OFF_ERR,reportRows,tilesHtml,staffLimit,staffRoom,freeSlots,limitModal,inTenant,monthStepper,pickMonth,dayStatus,dayRows,forgotList,permNeed,permLeft,swapOf,swTxt,shiftIdOn,hoursOf,shiftAt,doAction,isOffOn,openPin,S,$,esc,toast,wr,offsetOf,atTime,addDays,fromKey,OPEN_MAX,DAYS,fmtDateY,shiftOf,fmtHM,hm,push,openModal,closeModal,mapDocs,fmtT,fmtDate,fmtDur,dkey,uid,brName,hashPin,newTopic,setApp,head,render,norm,adminBody};
 boot();
 
 

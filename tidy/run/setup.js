@@ -83,11 +83,12 @@ function addStaff(){
 async function finish(){
   const t=T(),{S,wr,toast,uid,hashPin,closeModal}=t;if(!W||W.busy)return;W.busy=true;
   const btn=document.querySelector('[data-wz=finish]');if(btn)btn.disabled=true;
-  const branches=W.branches.filter(b=>b.name.trim()).map(b=>({id:b.id,name:b.name.trim(),lat:b.lat==null?null:b.lat,lng:b.lng==null?null:b.lng}));
+  const was=id=>(((S.cfg||{}).branches)||[]).find(x=>x.id===id);
+  const branches=W.branches.map(b=>Object.assign({},b,{name:b.name.trim()||(was(b.id)||{}).name||''})).filter(b=>b.name).map(b=>({id:b.id,name:b.name,lat:b.lat==null?null:b.lat,lng:b.lng==null?null:b.lng}));
   const shifts=W.shifts.filter(x=>x.name.trim()).map(x=>{const o={id:x.id,name:x.name.trim(),start:x.start};if(x.days)o.days=x.days;return o});
   if(t.inTenant()&&W.staff.length>t.staffRoom()){W.busy=false;if(btn)btn.disabled=false;t.limitModal(W.staff.length);return}
   const b=S.db.batch();
-  const cf={shopName:W.shopName,branches,shifts,grace:num(W.grace),shiftHours:num(W.shiftHours),setupDone:true},cd=t.chg(S.cfg,Object.assign({},S.cfg,cf));
+  const cf={shopName:W.shopName,branches:branches.concat((S.cfg&&S.cfg.closedBr)||[]),shifts,grace:num(W.grace),shiftHours:num(W.shiftHours),setupDone:true},c0=t.cfgOut(S.cfg),cd=t.chg(c0,Object.assign({},c0,cf));
   b.set(S.db.doc('config/main'),cf,{merge:true});if(cd)t.olog(b,'settings','main','',cd[0],cd[1]);
   /* كل موظف ياخد خانة (حد الباقة)، وبنكتبهم على دفعات صغيرة عشان حد قواعد Firestore في العملية الواحدة */
   const slots=t.inTenant()?t.freeSlots(W.staff.length):[],chunks=[[]];

@@ -166,7 +166,7 @@ function loadUsage(){
       u.ingr=ing?ing.docs.filter(function(x){return x.data().stock!==false}).length:null;
       u.invBatches=ib?ib.size:null;
       u.invUsed=(ing===null&&ib===null)?null:((u.ingr>0)||(ib&&ib.size>0));
-      var c=cf&&cf.exists?cf.data():null;u.branches=c&&c.branches?c.branches.length:(cf?0:null);u.hasCfg=!!c;
+      var c=cf&&cf.exists?cf.data():null;u.branches=c&&c.branches?c.branches.filter(function(b){return !b.closed}).length:(cf?0:null);u.hasCfg=!!c;
       S.usage[t.id]=u;
     });
   });

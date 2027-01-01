@@ -50,11 +50,16 @@ function monthBar(){
   return '<div class="ctrl stp-row">'+T().monthStepper(A.month,fmtMonth(A.month),'data-aa="mprev"','data-aa="mnext"','data-aa="mpick"')+'</div>';
 }
 const brs=()=>(T().S.cfg&&T().S.cfg.branches)||[];
-const brSel=(id,sel)=>brs().length>1?'<label class="f">الفرع<select class="inp" id="'+id+'">'+brs().map(b=>'<option value="'+T().esc(b.id)+'"'+(b.id===sel?' selected':'')+'>'+T().esc(b.name)+'</option>').join('')+'</select></label>':'';
+/* فروع الشهر (T-74): المفتوحة، ومعاها أي فرع مقفول كان شغال في الشهر ده أو عليه مبيعات أو مصروفات */
+const shut=()=>(T().S.cfg&&T().S.cfg.closedBr)||[];
+const wasOpen=(b,m)=>b.closed>m+'-01'&&!bornAfter(b,m);
+const monthBrs=(m,cfg,ex)=>brs().concat(shut().filter(b=>{const s=cfg&&cfg.salesBr&&cfg.salesBr[m]&&cfg.salesBr[m][b.id];return s!=null&&s!==''||wasOpen(b,m)||spent(ex,b.id)}));
+/* keep: تعديل مصروف قديم على فرع مقفول، فرعه يفضل في الاختيارات عشان الحفظ ماينقلوش لفرع تاني */
+const brSel=(id,sel,keep)=>{const B=brs().concat(keep?shut().filter(b=>b.id===sel):[]);return B.length>1?'<label class="f">الفرع<select class="inp" id="'+id+'">'+B.map(b=>'<option value="'+T().esc(b.id)+'"'+(b.id===sel?' selected':'')+'>'+T().esc(b.name)+'</option>').join('')+'</select></label>':''};
 const defDate=()=>{const S=T().S,[a,b]=range(A.month);return S.today<a||S.today>b?b:S.today};
 const EN=()=>window.__lang==='en';
 /* T-36: مكان واحد لكتابة المبيعات. خانة لكل فرع لو المحل أكتر من فرع والباقة بتسمح (القواعد بتقبل مبيعات الفروع من Business بس)، وغير كده خانة واحدة للشهر */
-const perBr=()=>brs().length>1&&(!window.TIDY||window.TIDY.modOk('acc'));
+const perBr=(m,cfg,ex)=>monthBrs(m,cfg,ex).length>1&&(!window.TIDY||window.TIDY.modOk('acc'));
 /* فرع اتضاف بعد الشهر ما خلص مش ناقص منه: وقت الإضافة جوه رقم الفرع (uid). رقم قديم من غير وقت = الفرع مطلوب */
 const bornAfter=(b,m)=>{const x=/^b([0-9a-z]{8})[0-9a-z]{1,4}$/.exec(b.id);if(!x)return false;const t=parseInt(x[1],36),p=m.split('-').map(Number);return t>17e11&&t<Date.now()+864e5&&t>=new Date(p[0],p[1],1).getTime()};
 const missTxt=(names,ar)=>EN()&&!ar?'Sales for '+names.join(' and ')+' are still missing. Add them to see what is left.':'مبيعات '+names.join(' و')+' لسه ناقصة. اكتبها عشان يظهر الفاضل.';
@@ -123,7 +128,7 @@ function xForm(id){
     '<label class="f">المبلغ (ج)<input class="inp num" id="xf-amt" type="number" inputmode="decimal" min="0" step="any" value="'+esc(d.amount)+'"></label>'+
     '<label class="f">التاريخ<input class="inp" id="xf-date" type="date" value="'+esc(d.date)+'"></label>'+
     '<label class="f">النوع<select class="inp" id="xf-cat">'+cats.map(c=>'<option'+(d.cat===c?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select><small>"'+DRAW+'" مش بتتحسب مصروف في ملخص الشهر.</small></label>'+
-    brSel('xf-br',d.branch||(brs()[0]||{}).id)+
+    brSel('xf-br',d.branch||(brs()[0]||{}).id,1)+
     '<details class="adv"><summary>تفاصيل تانية (اختياري)</summary>'+
     '<label class="f">المورّد / اللي اشتريت منه<input class="inp" id="xf-sup" maxlength="60" value="'+esc(d.supplier||'')+'"></label>'+
     '<label class="f">اتدفع إزاي<select class="inp" id="xf-from">'+['drawer','owner','bank','credit'].map(k=>'<option value="'+k+'"'+(d.from===k?' selected':'')+'>'+FROM[k]+'</option>').join('')+'</select></label>'+
@@ -158,12 +163,12 @@ async function saveQuick(){
 }
 
 /* ---------- ملخص الشهر ---------- */
-function brSales(cfg,month){const o=cfg.salesBr&&cfg.salesBr[month]||{},m={};let sum=0;brs().forEach(b=>{const w=o[b.id]!=null&&o[b.id]!=='';m[b.id]=w?r2(n(o[b.id])):null;sum+=m[b.id]||0});return {m,sum:r2(sum)}}   // null = لسه ما اتكتبتش، و0 = اتكتبت صفر
+function brSales(cfg,month,ex){const o=cfg.salesBr&&cfg.salesBr[month]||{},m={};let sum=0;monthBrs(month,cfg,ex).forEach(b=>{const w=o[b.id]!=null&&o[b.id]!=='';m[b.id]=w?r2(n(o[b.id])):null;sum+=m[b.id]||0});return {m,sum:r2(sum)}}   // null = لسه ما اتكتبتش، و0 = اتكتبت صفر
 /* نفس منطق المبيعات بس من غير ما يعتمد على حالة التبويب (للرئيسية): cfg=acfg/main, cl=إقفالات الشهر */
 /* T-75: فرع عليه مصروف في الشهر = مبيعاته مطلوبة، حتى لو اتضاف بعده */
 const spent=(ex,id)=>(ex||[]).some(x=>x.branch===id&&x.cat!==DRAW&&n(x.amount)>0);
 function salesCalc(cfg,cl,month,ex){
-  const sb=brSales(cfg,month),old1=brs().filter(b=>!bornAfter(b,month)||spent(ex,b.id)),miss=(old1.length?old1:brs()).filter(b=>sb.m[b.id]==null).map(b=>b.name),per=perBr();
+  const all=monthBrs(month,cfg,ex),sb=brSales(cfg,month,ex),old1=all.filter(b=>spent(ex,b.id)||(b.closed?wasOpen(b,month):!bornAfter(b,month))),miss=(old1.length?old1:all).filter(b=>sb.m[b.id]==null).map(b=>b.name),per=perBr(month,cfg,ex);
   if(per&&sb.sum>0)return miss.length?{v:null,src:'branches',miss}:{v:sb.sum,src:'branches'};
   const m=cfg.sales&&cfg.sales[month];
   if(m!==undefined&&m!==null&&m!=='')return {v:r2(n(m)),src:'manual'};
@@ -193,9 +198,9 @@ function tabPnl(){
   const p=pnl(),cats=Object.keys(p.byCat).sort((a,b)=>p.byCat[b]-p.byCat[a]);
   const row=(l,v,cls)=>'<div class="sr'+(cls?' '+cls:'')+'"><span>'+l+'</span><b class="num">'+v+'</b></div>';
   const pc=v=>p.sales?' <small class="muted">'+Math.round(v/p.sales*100)+'٪</small>':'';
-  const sv=A.cfg.sales&&A.cfg.sales[A.month],salesVal=sv!=null&&sv!==''?sv:p.salesSrc==='branches'&&p.sales!=null?p.sales:'',per=perBr(),sb=brSales(A.cfg,A.month);
+  const sv=A.cfg.sales&&A.cfg.sales[A.month],salesVal=sv!=null&&sv!==''?sv:p.salesSrc==='branches'&&p.sales!=null?p.sales:'',per=perBr(A.month,A.cfg,A.ex),sb=brSales(A.cfg,A.month,A.ex);
   const oldNote='الرقم ده جاي من التقفيلات القديمة. اكتب رقم عشان يحل مكانها.',miss=p.miss?'<div class="fnote" data-miss>'+esc(missTxt(p.miss))+'</div>':'';
-  const salesBox=per?brs().map(b=>'<label class="f">'+esc(b.name)+'<input class="inp num" type="number" inputmode="decimal" min="0" step="any" data-acfg="salesBr:'+esc(b.id)+'" value="'+(sb.m[b.id]==null?'':sb.m[b.id])+'" placeholder="من تقرير الكاشير"></label>').join('')+(miss||(p.sales!=null?row('مبيعات الشهر',money(p.sales),'big'):''))+'<small class="muted">'+(p.salesSrc==='closings'?oldNote:'اكتبها مرة واحدة في الشهر. مجموعها هو مبيعات الشهر في الملخص.')+'</small>':
+  const salesBox=per?monthBrs(A.month,A.cfg,A.ex).map(b=>'<label class="f">'+esc(b.name)+'<input class="inp num" type="number" inputmode="decimal" min="0" step="any" data-acfg="salesBr:'+esc(b.id)+'" value="'+(sb.m[b.id]==null?'':sb.m[b.id])+'" placeholder="من تقرير الكاشير"></label>').join('')+(miss||(p.sales!=null?row('مبيعات الشهر',money(p.sales),'big'):''))+'<small class="muted">'+(p.salesSrc==='closings'?oldNote:'اكتبها مرة واحدة في الشهر. مجموعها هو مبيعات الشهر في الملخص.')+'</small>':
     '<label class="f">مبيعات الشهر (ج)<input class="inp num" type="number" inputmode="decimal" min="0" step="any" data-acfg="sales" value="'+esc(salesVal)+'" placeholder="'+(p.salesSrc==='closings'?esc(String(p.sales)):'اكتب إجمالي مبيعات الشهر')+'"><small>'+(p.salesSrc==='closings'?oldNote:'من تقرير الكاشير. بيتسجّل مرة واحدة في الشهر.')+'</small></label>';
   return monthBar()+(window.TidyChart&&(p.exTotal>0||p.sales>0)?TidyChart.btn('pnl'):'')+
     '<section class="sum"><h3>المبيعات</h3>'+salesBox+'</section>'+
@@ -224,13 +229,13 @@ function csv(){
 
 
 /* ---------- تقرير المحاسب ومقارنة الفروع ---------- */
-const brName=id=>{const b=brs().find(x=>x.id===id);return b?b.name:(id?String(id):'—')};
+const brName=id=>{const b=brs().concat(shut()).find(x=>x.id===id);return b?b.name:(id?String(id):'—')};
 function accData(){
   const p=pnl(),by={},pay={};let credit=0;
-  const ids=brs().map(b=>b.id);
+  const ids=monthBrs(A.month,A.cfg,A.ex).map(b=>b.id);
   A.ex.forEach(x=>{if(x.cat===DRAW)return;const id=x.branch&&ids.indexOf(x.branch)>=0?x.branch:(ids[0]||'');by[id]=r2((by[id]||0)+n(x.amount));const f=x.from||'drawer';pay[f]=r2((pay[f]||0)+n(x.amount))});
   credit=pay.credit||0;
-  const sb=brSales(A.cfg,A.month);
+  const sb=brSales(A.cfg,A.month,A.ex);
   return {p,by,pay,credit,sb,ids};
 }
 function accRows(d){
