@@ -111,7 +111,7 @@ exports.sendPush = onCall({ maxInstances: 10 }, async (req) => {
   const res = await admin.messaging().sendEachForMulticast({
     tokens,
     data: { title: String(d.title || 'Tidy').slice(0, 80), body: String(d.msg || '').slice(0, 300), link, tag: String(d.kind || 'tidy').slice(0, 30) },
-    webpush: { headers: { Urgency: 'high', TTL: '3600' } }
+    webpush: { headers: { Urgency: 'high', TTL: '86400' } }
   });
   const dead = [];
   res.responses.forEach((r, i) => { if (!r.success && r.error && /registration-token-not-registered|invalid-argument|invalid-registration/.test(r.error.code || '')) dead.push(tk.docs[i].ref.delete()); });

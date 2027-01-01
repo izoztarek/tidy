@@ -303,7 +303,7 @@ async function leaveGo(){
   w.busy=true;const btn=document.querySelector('[data-xa=lv-go]');if(btn)btn.disabled=true;
   const ok=await wr(()=>S.db.doc('leavereqs/'+uid('lv')).set({staffId:w.id,staffName:w.name,date:d,kind:w.kind,status:'pending',by:w.id,ts:firebase.firestore.FieldValue.serverTimestamp()}));
   w.busy=false;
-  if(ok){push('🏖️ '+w.name+' طلب إجازة يوم '+fmtDate(d)+' ('+w.kind+')','leave');toast('اتبعت الطلب للمدير');await leaveOpen(w.id)}else if(btn)btn.disabled=false;
+  if(ok){push('🏖️ '+w.name+' طلب إجازة يوم '+fmtDate(d)+' ('+w.kind+')','ask');toast('اتبعت الطلب للمدير');await leaveOpen(w.id)}else if(btn)btn.disabled=false;
 }
 
 

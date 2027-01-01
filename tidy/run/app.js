@@ -230,6 +230,7 @@ function render(){
     return;
   }
   if(S.view==='admin'&&S.isAdmin){
+    if(window.__go){const g=window.__go;window.__go='';if(['home','today','ledger'].includes(g))S.tab=g}   // T-41: فتحنا من إشعار
     if(hid(S.tab))S.tab='home';
     const sec=SECT_().find(x=>x[2].indexOf(S.tab)>=0)||SECT_()[0];
     setApp(adminShell(sec));
@@ -520,7 +521,7 @@ async function finishOut(st,o,early){
     catch(e){if(e&&e.code==='permission-denied'){const e2=Object.assign({},early);delete e2.mins;saved=await wr(()=>ref.update({outAt,earlyLeave:e2}))}else saved=await wr(()=>ref.update(patch))}
   }else saved=await wr(()=>ref.update(patch));
   if(!saved)return showResult({kind:'err'});
-  if(early&&early.perm)push('🙋 '+st.name+' استأذن '+fmtT(outAt)+' وهيرجع'+(early.mins?' بعد '+fmtDur(early.mins):'')+' (باقي '+fmtDur(early.rem)+' على نهاية الشيفت)'+(brName(o.branch)?' ('+brName(o.branch)+')':'')+(permInformed(early)?' - استأذن من '+early.to:' - لسه ماستأذنش، محتاج قرارك'),'leave');
+  if(early&&early.perm)push('🙋 '+st.name+' استأذن '+fmtT(outAt)+' وهيرجع'+(early.mins?' بعد '+fmtDur(early.mins):'')+' (باقي '+fmtDur(early.rem)+' على نهاية الشيفت)'+(brName(o.branch)?' ('+brName(o.branch)+')':'')+(permInformed(early)?' - استأذن من '+early.to:' - لسه ماستأذنش، محتاج قرارك'),permInformed(early)?'leave':'perm');
   else if(early)push('🚪 '+st.name+' انصرف بدري '+fmtDur(early.rem)+' قبل نهاية الشيفت'+(brName(o.branch)?' ('+brName(o.branch)+')':'')+' وبلّغ '+early.to+' - الساعة '+fmtT(outAt),'leave');
   showResult({kind:'out',st,rec:o,outAt,early,undo:()=>ref.update({outAt:null,earlyLeave:null})});
 }
@@ -1359,7 +1360,7 @@ function newDraft(c){
     closedBr:(c.closedBr||[]).map(b=>Object.assign({},b)),geoLock:!!c.geoLock,permitOn:c.permitOn!==false,geoRadius:c.geoRadius==null?150:c.geoRadius,
     shifts:(c.shifts&&c.shifts.length?c.shifts:[{id:uid('sh'),name:'صباحي',start:'09:00'},{id:uid('sh'),name:'مسائي',start:'17:00'}]).map(x=>({id:x.id,name:x.name,start:x.start,sd:Object.keys(x.days||{}).map(k=>({day:String(k),start:(x.days[k]||{}).start||'',hours:(x.days[k]||{}).hours||''}))})),
     grace:c.grace==null?10:c.grace,earlyMin:c.earlyMin==null?30:c.earlyMin,absentAfter:c.absentAfter==null?60:c.absentAfter,forgotHours:c.forgotHours==null?12:c.forgotHours,shiftHours:c.shiftHours==null?9:c.shiftHours,earlyTol:c.earlyTol==null?10:c.earlyTol,owners:Array.isArray(c.owners)?c.owners.join('، '):(c.owners||''),
-    alertOn:{late:al.late!==false,early:al.early!==false,absent:al.absent!==false,forgot:al.forgot!==false},
+    alertOn:{late:al.late!==false,early:c.branches?al.early!==false:!!al.early,absent:al.absent!==false,forgot:al.forgot!==false},   // "حضر بدري" مقفول للمحل الجديد بس
     email:'',pw:'',pw2:''};
 }
 const savedBr=id=>!!S.cfg&&(S.cfg.branches||[]).concat(S.cfg.closedBr||[]).some(b=>b.id===id);
@@ -1688,7 +1689,11 @@ function startData(){
   window.addEventListener('online',()=>toast('النت رجع. بيرفع البصمات اللي كانت مستنية.'));
   setInterval(tick,5000);
   setInterval(sweep,60000);setTimeout(sweep,10000);
-  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+  if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});
+    /* الضغط على إشعار والتطبيق مفتوح */
+    navigator.serviceWorker.addEventListener('message',e=>{const d=e.data||{};if(!d.tidyGo)return;
+      if(S.view==='admin'&&S.isAdmin){closeModal();window.__go=d.tidyGo;render()}
+      else if(d.url){location.replace(d.url);location.reload()}})}
 }
 document.addEventListener('click',e=>{const i=e.target;if(i&&i.matches&&i.matches('.stp-date input')&&i.showPicker){try{i.showPicker()}catch(x){}}});
 window.__T={cfgOut,olog,chg,isBoss,seePay,dayOpts,offNote,OFF_ERR,reportRows,tilesHtml,staffLimit,staffRoom,freeSlots,limitModal,inTenant,monthStepper,pickMonth,dayStatus,dayRows,forgotList,permNeed,permLeft,swapOf,swTxt,shiftIdOn,hoursOf,shiftAt,doAction,isOffOn,openPin,S,$,esc,toast,wr,offsetOf,atTime,addDays,fromKey,OPEN_MAX,DAYS,fmtDateY,shiftOf,fmtHM,hm,push,openModal,closeModal,mapDocs,fmtT,fmtDate,fmtDur,dkey,uid,brName,hashPin,newTopic,setApp,head,render,norm,adminBody};
