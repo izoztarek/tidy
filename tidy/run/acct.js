@@ -160,8 +160,10 @@ async function saveQuick(){
 /* ---------- ملخص الشهر ---------- */
 function brSales(cfg,month){const o=cfg.salesBr&&cfg.salesBr[month]||{},m={};let sum=0;brs().forEach(b=>{const w=o[b.id]!=null&&o[b.id]!=='';m[b.id]=w?r2(n(o[b.id])):null;sum+=m[b.id]||0});return {m,sum:r2(sum)}}   // null = لسه ما اتكتبتش، و0 = اتكتبت صفر
 /* نفس منطق المبيعات بس من غير ما يعتمد على حالة التبويب (للرئيسية): cfg=acfg/main, cl=إقفالات الشهر */
-function salesCalc(cfg,cl,month){
-  const sb=brSales(cfg,month),old1=brs().filter(b=>!bornAfter(b,month)),miss=(old1.length?old1:brs()).filter(b=>sb.m[b.id]==null).map(b=>b.name),per=perBr();
+/* T-75: فرع عليه مصروف في الشهر = مبيعاته مطلوبة، حتى لو اتضاف بعده */
+const spent=(ex,id)=>(ex||[]).some(x=>x.branch===id&&x.cat!==DRAW&&n(x.amount)>0);
+function salesCalc(cfg,cl,month,ex){
+  const sb=brSales(cfg,month),old1=brs().filter(b=>!bornAfter(b,month)||spent(ex,b.id)),miss=(old1.length?old1:brs()).filter(b=>sb.m[b.id]==null).map(b=>b.name),per=perBr();
   if(per&&sb.sum>0)return miss.length?{v:null,src:'branches',miss}:{v:sb.sum,src:'branches'};
   const m=cfg.sales&&cfg.sales[month];
   if(m!==undefined&&m!==null&&m!=='')return {v:r2(n(m)),src:'manual'};
@@ -169,13 +171,13 @@ function salesCalc(cfg,cl,month){
   const old=r2(cl.reduce((a,c)=>a+n(c.pos&&c.pos.total),0));
   return old>0?{v:old,src:'closings'}:{v:null,src:''};
 }
-function salesOf(){return salesCalc(A.cfg,A.cl,A.month)}
+function salesOf(){return salesCalc(A.cfg,A.cl,A.month,A.ex)}
 function dim(m){const y=+m.slice(0,4),mo=+m.slice(5,7);return new Date(y,mo,0).getDate()}
 function pnlCalc(ex,cfg,cl,month,salCents){
   const byCat={};let draws=0,exTotal=0;
   ex.forEach(x=>{const a=n(x.amount);if(x.cat===DRAW)draws+=a;else{byCat[x.cat]=(byCat[x.cat]||0)+a;exTotal+=a}});
   const sal=salCents==null?null:r2(salCents/100);
-  const s=salesCalc(cfg,cl,month),cost=sal==null?null:r2(exTotal+sal);
+  const s=salesCalc(cfg,cl,month,ex),cost=sal==null?null:r2(exTotal+sal);
   const profit=(s.v==null||cost==null)?null:r2(s.v-cost);
   return {sales:s.v,salesSrc:s.src,miss:s.miss||null,byCat,draws:r2(draws),exTotal:r2(exTotal),sal,cost,profit};
 }
@@ -284,7 +286,9 @@ document.addEventListener('click',async e=>{
     case 'xedit':xForm(el.dataset.id);break;
     case 'xsave':await saveX();break;
     case 'xdel':{const {wr,closeModal}=t;const id=el.dataset.id,x=A.ex.find(e=>e.id===id)||{};
-      if(el.dataset.sure!=='1'){el.dataset.sure='1';el.classList.add('xsure');el.textContent=EN()?'Delete '+titleOf(x)+', '+nf(n(x.amount))+' EGP? Tap again to delete.':'تحذف '+titleOf(x)+'، '+money(n(x.amount))+'؟ اضغط تاني للحذف.';break}
+      /* ضغطتين ورا بعض بسرعة مش تأكيد: التانية تتحسب بعد نص ثانية */
+      if(el.dataset.sure==='1'&&Date.now()-el.dataset.at<500)break;
+      if(el.dataset.sure!=='1'){el.dataset.sure='1';el.dataset.at=Date.now();el.classList.add('xsure');el.textContent=EN()?'Delete '+titleOf(x)+', '+nf(n(x.amount))+' EGP? Tap again to delete.':'تحذف '+titleOf(x)+'، '+money(n(x.amount))+'؟ اضغط تاني للحذف.';break}
       if(await wr(()=>{const b=S.db.batch();b.delete(S.db.doc('expenses/'+id));t.olog(b,'exp-del',id,titleOf(x),{amount:x.amount==null?null:x.amount,date:x.date||'',cat:x.cat||''});return b.commit()})){closeModal();toast('اتحذف')}}break;
     case 'xcat':A.cat=el.dataset.c;rerender();break;
     case 'csv':csv();break;
