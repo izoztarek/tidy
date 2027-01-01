@@ -223,7 +223,8 @@ const row=(l,r,s)=>'<div class="tl-r"><span><b>'+l+'</b>'+(s?'<small class="mute
 const listH=(rows,empty)=>rows.length?'<div class="tl-list">'+rows.join('')+'</div>':'<p class="muted" style="margin:0">'+(empty||'مفيش.')+'</p>';
 function detail(k){
   const t=T(),{S,fmtDate}=t,D=dash(),M=D?D.metrics(H.b):null,P=M&&M.pay;
-  const go=(tn,l)=>({tn,l});let title='',body='',g=null;
+  /* T-76: أي رقم مرتبات في الرئيسية يفتح كشف شهره هو، مش آخر شهر كان مفتوح */
+  const go=(tn,l)=>({tn,l,pm:tn==='payroll'?(M?M.month:S.today.slice(0,7)):''});let title='',body='',g=null;
   const perEmp=(f,ttl,sub)=>{if(!P)return '<p class="muted">لسه بيحمّل…</p>';
     const rs=P.rows.filter(r=>f(r)).sort((a,b)=>Math.abs(f(b))-Math.abs(f(a)));
     const one=r=>row(E(r.name),c2(Math.abs(f(r)))+' ج',E((r.branch?t.brName(r.branch):'')+(r.salary>0?'':' · من غير مرتب')));
