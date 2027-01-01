@@ -153,7 +153,7 @@ function monthSec(M,D){
     cards.push(W?kc({cls:'yy',k:'waste',l:'الهالك والمنتهي',v:j(W.cur.v)+' ج',sub:V&&V.expVal>0?'منتهي على الرف: '+j(V.expVal)+' ج':'',ar:arrow(Math.round(W.cur.v),Math.round(W.prev.v),false,' ج')}):loadKc('الهالك والمنتهي'))}
   /* صافي الربح: بيظهر بس لو مبيعات الشهر متسجّلة، وغير كده زرار يودّي لمكان تسجيلها */
   if(hid);else if(PN&&PN.profit!=null)cards.push(kc({cls:PN.profit<0?'p':'m',k:'profit',l:'الفاضل بعد المصروفات',v:j(PN.profit)+' ج',sub:'المشتريات محسوبة كلها، حتى اللي لسه في المخزن'+(P&&!P.locked?' (تقديري)':'')+(H.b!=='all'?' · للمحل كله':'')}));
-  else if(PN&&PN.sales==null)cards.push('<div class="dh-c dh-cta"><b>الفاضل بعد المصروفات</b><span class="lb">'+(PN.miss?E(window.ThrillsAcct.missTxt(PN.miss)):'دخّل مبيعات الشهر عشان تعرف فاضلك كام.')+'</span><button type="button" class="btn sm pri" data-act="tab" data-t="pnl">دخّل المبيعات</button></div>');
+  else if(PN&&PN.sales==null)cards.push('<div class="dh-c dh-cta"><b>الفاضل بعد المصروفات</b><span class="lb">'+(PN.miss?E(window.ThrillsAcct.missTxt(PN.miss)):'دخّل مبيعات الشهر عشان تعرف فاضلك كام.')+'</span><button type="button" class="btn sm pri" data-act="tab" data-t="pnl" data-pm="'+E(M.month)+'">دخّل المبيعات</button></div>');
   else cards.push(loadKc('الفاضل بعد المصروفات'));
   return '<section class="dh-s"><h3 class="dh-h">الشهر لحد دلوقتي</h3>'+hero+'<div class="dh-g dh-gm">'+cards.join('')+'</div>'+
     (st.err&&!(M&&M.pay)?'<div class="fnote">مقدرتش أحمّل أرقام الشهر. <button class="btn sm" data-hm="retry">جرّب تاني</button></div>':'')+
@@ -213,8 +213,8 @@ function refresh(){
   const h=tab();if(h===H.last&&$('#abody').firstChild)return;   // مفيش تغيير: ماتعيدش الرسم (ماينفعش نرعش الصفحة)
   H.last=h;$('#abody').innerHTML=h;
 }
-/* أي زرار عليه data-pm بيفتح كشف الشهر ده، قبل ما التبويب يترسم */
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-pm]');if(b&&window.ThrillsPay)window.ThrillsPay.openMonth(b.dataset.pm)},true);
+/* أي زرار عليه data-pm بيفتح التبويب على الشهر ده (المرتبات، المصروفات، ملخص الشهر، تقرير الهدر)، قبل ما يترسم */
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-pm]');if(!b)return;const x={payroll:window.ThrillsPay,exps:window.ThrillsAcct,pnl:window.ThrillsAcct,count:window.ThrillsStock}[b.dataset.t];if(x)x.openMonth(b.dataset.pm)},true);
 /* tab() بتتنادي من app.js مباشرة، فبنفضّي الكاش عشان أول رسم يترسم دايمًا */
 const tabFresh=()=>{const h=tab();H.last=h;return h};
 
@@ -223,8 +223,8 @@ const row=(l,r,s)=>'<div class="tl-r"><span><b>'+l+'</b>'+(s?'<small class="mute
 const listH=(rows,empty)=>rows.length?'<div class="tl-list">'+rows.join('')+'</div>':'<p class="muted" style="margin:0">'+(empty||'مفيش.')+'</p>';
 function detail(k){
   const t=T(),{S,fmtDate}=t,D=dash(),M=D?D.metrics(H.b):null,P=M&&M.pay;
-  /* T-76: أي رقم مرتبات في الرئيسية يفتح كشف شهره هو، مش آخر شهر كان مفتوح */
-  const go=(tn,l)=>({tn,l,pm:tn==='payroll'?(M?M.month:S.today.slice(0,7)):''});let title='',body='',g=null;
+  /* T-76 وT-77: أي رقم شهري في الرئيسية يفتح شهره هو، مش آخر شهر كان مفتوح */
+  const go=(tn,l)=>({tn,l,pm:['payroll','exps','pnl','count'].includes(tn)?(M?M.month:S.today.slice(0,7)):''});let title='',body='',g=null;
   const perEmp=(f,ttl,sub)=>{if(!P)return '<p class="muted">لسه بيحمّل…</p>';
     const rs=P.rows.filter(r=>f(r)).sort((a,b)=>Math.abs(f(b))-Math.abs(f(a)));
     const one=r=>row(E(r.name),c2(Math.abs(f(r)))+' ج',E((r.branch?t.brName(r.branch):'')+(r.salary>0?'':' · من غير مرتب')));

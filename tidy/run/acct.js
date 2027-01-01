@@ -306,5 +306,7 @@ document.addEventListener('change',async e=>{
 /* الصفحة مابتتحدّثش والمؤشر جوه خانة. لما يخرج منها الأرقام تتحدّث، عشان مايفضلش فاضل قديم ظاهر */
 document.addEventListener('focusout',e=>{if(e.target.dataset&&e.target.dataset.acfg)setTimeout(refresh,60)});
 
-window.ThrillsAcct={missTxt,hero:()=>ready()?{month:A.month,cat:A.cat,ex:A.ex,pnl:pnl(),DRAW,range,shiftM}:null,tab,clear,monthPnl:pnlCalc,_t:{r2,pnl,salesOf,accData}};
+/* T-77: رقم الرئيسية يفتح شهره. والنوع بيرجع "الكل" عشان الإجمالي يبقى نفس رقم الرئيسية */
+function openMonth(m){if(!/^\d{4}-\d{2}$/.test(m||''))return;A.cat='all';if(A.month!==m){A.month=m;A.sal=null}}
+window.ThrillsAcct={openMonth,missTxt,hero:()=>ready()?{month:A.month,cat:A.cat,ex:A.ex,pnl:pnl(),DRAW,range,shiftM}:null,tab,clear,monthPnl:pnlCalc,_t:{r2,pnl,salesOf,accData}};
 })();
